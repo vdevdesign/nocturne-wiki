@@ -186,6 +186,18 @@ function navigateBack() {
 window.navigateBack = navigateBack;
 window.navigateTo = navigateTo;
 
+// Shared by the sidebar palette button and the mobile top-bar button.
+function toggleThemeStudio() {
+  // Toggles: pressing the palette again hides the studio and
+  // returns you to the page you came from.
+  if (currentPage === 'theme-studio') {
+    renderPage(window.localStorage.getItem('nocturne-active-page') === 'theme-studio' ? 'home' : (window.localStorage.getItem('nocturne-pre-studio-page') || 'home'));
+  } else {
+    window.localStorage.setItem('nocturne-pre-studio-page', currentPage || 'home');
+    navigateTo('theme-studio', true);
+  }
+}
+
 window.addEventListener('popstate', event => {
   const { nocturnePage, nocturneIndex, nocturneShowBack } = event.state || {};
   if (typeof nocturnePage !== 'string' || !document.getElementById(nocturnePage)) return;
@@ -1822,16 +1834,7 @@ function Sidebar() {
                 ['mystic', 'Mystic'], ['potion', 'Potion'], ['underdark', 'Underdark']
               ].map(([value, label]) => h('option', { key: value, value }, label))
             ),
-            h('button', { type: 'button', className: 'theme-studio-link inbox-button', id: 'themeStudioBtn', title: 'Open Theme Studio', 'aria-label': 'Open Theme Studio', onClick: () => {
-              // Toggles: pressing the palette again hides the studio and
-              // returns you to the page you came from.
-              if (currentPage === 'theme-studio') {
-                renderPage(window.localStorage.getItem('nocturne-active-page') === 'theme-studio' ? 'home' : (window.localStorage.getItem('nocturne-pre-studio-page') || 'home'));
-              } else {
-                window.localStorage.setItem('nocturne-pre-studio-page', currentPage || 'home');
-                navigateTo('theme-studio', true);
-              }
-            } },
+            h('button', { type: 'button', className: 'theme-studio-link inbox-button', id: 'themeStudioBtn', title: 'Open Theme Studio', 'aria-label': 'Open Theme Studio', onClick: () => toggleThemeStudio() },
               h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', 'aria-hidden': true, fill: 'none' },
                 h('path', { d: 'M12 3a9 9 0 1 0 0 18c1.2 0 2-.9 2-2 0-.6-.2-1-.5-1.4-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h1.6A4.4 4.4 0 0 0 21 9.9C20.6 6 16.7 3 12 3Z', stroke: 'currentColor', 'stroke-width': 1.5 }),
                 h('circle', { cx: 8, cy: 10, r: 1.3, fill: 'currentColor' }),
@@ -1966,7 +1969,15 @@ function App() {
       h('button', { type: 'button', className: 'mobile-nav-toggle', id: 'mobileNavToggle', 'aria-label': 'Open navigation menu', 'aria-controls': 'appSidebar', 'aria-expanded': 'false', onClick: () => window.setMobileNavOpen(true) },
         h('span', { 'aria-hidden': true }, '☰')
       ),
-      h('span', { className: 'mobile-nav-title' }, 'Nocturne')
+      h('span', { className: 'mobile-nav-title' }, 'Nocturne'),
+      h('button', { type: 'button', className: 'mobile-theme-studio-btn inbox-button', id: 'mobileThemeStudioBtn', title: 'Open Theme Studio', 'aria-label': 'Open Theme Studio', onClick: () => { window.setMobileNavOpen(false); toggleThemeStudio(); } },
+        h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', 'aria-hidden': true, fill: 'none' },
+          h('path', { d: 'M12 3a9 9 0 1 0 0 18c1.2 0 2-.9 2-2 0-.6-.2-1-.5-1.4-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h1.6A4.4 4.4 0 0 0 21 9.9C20.6 6 16.7 3 12 3Z', stroke: 'currentColor', 'stroke-width': 1.5 }),
+          h('circle', { cx: 8, cy: 10, r: 1.3, fill: 'currentColor' }),
+          h('circle', { cx: 12, cy: 7.5, r: 1.3, fill: 'currentColor' }),
+          h('circle', { cx: 16, cy: 10, r: 1.3, fill: 'currentColor' })
+        )
+      )
     ),
     h('button', { type: 'button', className: 'mobile-nav-backdrop', id: 'mobileNavBackdrop', 'aria-label': 'Close navigation menu', onClick: () => window.setMobileNavOpen(false) }),
     h('div', { className: 'full-page-pattern', 'aria-hidden': true },
