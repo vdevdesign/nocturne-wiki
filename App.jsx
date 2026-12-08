@@ -122,9 +122,9 @@ function AuthScreen() {
 
 const navigation = [
   ['home', 'Home', '⌂'], ['characters', 'Players', '♙'],
-  ['loot', 'Inventory', '◈'], ['npcs', 'NPCs & Friendship Points', '♧'],
+  ['classes', 'Classes', '✧'], ['loot', 'Inventory', '◈'], ['npcs', 'NPCs & Friendship Points', '♧'],
   ['common-rooms', 'Common Rooms', '✧'], ['games', 'House Games', '✦'], ['quest-board', 'Quest & Rumor Board', '⚑'], ['summaries', 'Session Summaries', '≡'],
-  ['worldbook', 'Worldbook', '◇'], ['primer', 'Player Primer', '✦']
+  ['worldbook', 'Worldbook', '◇'], ['library', 'Library', '▤'], ['primer', 'Player Primer', '✦']
 ];
 
 let currentPage = window.history.state?.nocturnePage || null;
@@ -1867,7 +1867,7 @@ function Sidebar() {
 
 function ContentSections() {
   return h('main', { id: 'appMain', className: 'site-main', style: { display: 'none' } },
-    h(HomePage), h(WorldbookPage), h(NpcsPage), h(CharactersPage),
+    h(HomePage), h(WorldbookPage), h(LibraryPage), h(NpcsPage), h(CharactersPage), h(ClassesPage),
     h(CommonRoomsPage), h(GamesHub), h(SummariesPage), h(QuestBoardPage), h(LootPage), h(PrimerPage), h(RestrictedPage),
     h(SessionChatsPage), h(ThemeStudio)
   );

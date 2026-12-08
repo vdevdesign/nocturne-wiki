@@ -1448,6 +1448,8 @@
 .inventory-system-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
 .inventory-system-heading h3 { margin: 0; padding: 0; border: 0; }
 .inventory-system-heading p { max-width: 520px; margin-top: 6px; color: var(--text-faint); font-size: 13px; }
+.inventory-gold-balance { display: grid; justify-items: end; gap: 2px; min-width: 72px; color: var(--text-faint); font-size: 10px; text-transform: uppercase; }
+.inventory-gold-balance strong { color: var(--gold); font-family: var(--font-mono); font-size: 20px; }
 .inventory-toolbar { display: flex; align-items: end; gap: 12px; margin-bottom: 16px; }
 .inventory-player-select { display: grid; flex: 0 1 300px; gap: 6px; }
 .inventory-player-select label, .inventory-search label { color: var(--text-faint); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
@@ -1527,6 +1529,8 @@
 .character-bio-section .block-body > :last-child { margin-bottom: 0; }
 .character-details { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .character-detail { padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-dim); background: var(--surface-2); font-size: 11px; }
+.character-course-schedule { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text-dim); font-size: 13px; line-height: 1.55; text-align: left; }
+.character-course-schedule strong { color: var(--gold); }
 .character-edit-section { padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .character-edit-section.private { border-color: rgba(138,104,214,0.4); }
 .character-edit-section h5 { margin: 0 0 8px; color: var(--gold); font-family: var(--font-title); font-size: 18px; }
@@ -2062,6 +2066,7 @@
 .ashborn-kicker, .ashborn-label { color: #d29d5e; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .ashborn-status { flex: 0 0 auto; padding: 7px 9px; border: 2px solid #625748; color: #b7ad9c; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; }
 .ashborn-status.live { border-color: #b84942; color: #f09b78; }
+.ashborn-gold-reward { align-self: flex-start; padding: 7px 9px; border: 2px solid #d7bd77; color: #f2d785; font-size: 10px; font-weight: 700; }
 .ashborn-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(210px, 0.8fr); gap: 16px; margin-top: 18px; }
 .ashborn-stage-wrap { min-width: 0; padding: 7px; border: 3px solid #4d4338; background: #141519; box-shadow: inset 0 0 0 2px #29272a; }
 .ashborn-stage { display: block; width: 100%; height: auto; aspect-ratio: 20 / 11; image-rendering: pixelated; image-rendering: crisp-edges; background: #171a22; }
@@ -2291,6 +2296,7 @@
 <script type="text/babel" src="pages/ThemeStudio.jsx?v=20261111-savelayout"></script>
 <script type="text/babel" src="pages/HomePage.jsx"></script>
 <script type="text/babel" src="pages/WorldbookPage.jsx?v=20261117-places-fix"></script>
+<script type="text/babel" src="pages/LibraryPage.jsx"></script>
 <script type="text/babel" src="pages/NpcsPage.jsx"></script>
 <script type="text/babel" src="pages/CharactersPage.jsx"></script>
 <script type="text/babel" src="pages/SessionZeroPage.jsx"></script>
@@ -2298,6 +2304,7 @@
 <script type="text/babel" src="pages/QuestBoardPage.jsx"></script>
 <script type="text/babel" src="pages/LootPage.jsx"></script>
 <script type="text/babel" src="pages/PrimerPage.jsx"></script>
+<script type="text/babel" src="pages/ClassesPage.jsx"></script>
 <script type="text/babel" src="pages/RestrictedPage.jsx"></script>
 <script type="text/babel" src="pages/CommonRoomsPage.jsx?v=20261102-all-house-games"></script>
 <script type="text/babel" src="pages/games/useMatch.jsx"></script>
@@ -4749,9 +4756,21 @@ async function loadPlayerPrivateInventory() {
   }
 
   // Fetch inventory joined with the loot table for details
-  const { data, error } = await sb.from('player_inventories')
-    .select('*, loot(*)')
-    .eq('user_id', targetUserId);
+  const [{ data, error }, { data: wallet, error: walletError }] = await Promise.all([
+    sb.from('player_inventories')
+      .select('*, loot(*)')
+      .eq('user_id', targetUserId),
+    sb.from('gold_wallets')
+      .select('balance')
+      .eq('user_id', targetUserId)
+      .maybeSingle()
+  ]);
+
+  const goldBalance = document.getElementById('inventoryGoldBalance');
+  if (goldBalance) {
+    goldBalance.textContent = walletError ? '—' : String(wallet?.balance ?? 0);
+    goldBalance.title = walletError ? 'Gold balance is unavailable. Check the gold-gambling setup.' : `${wallet?.balance ?? 0} gold`;
+  }
 
   if (error) {
     container.innerHTML = `<p class="error-msg">Error loading private inventory: ${escapeHtml(error.message)}</p>`;
@@ -5964,6 +5983,20 @@ function renderCharacterCard(char) {
   const detailsDisplay = characterDetails.length
     ? `<div class="character-details">${characterDetails.map(([label, value]) => `<span class="character-detail">${label}: ${escapeHtml(String(value))}</span>`).join('')}</div>`
     : '';
+  const courseNames = {
+    flight: 'Flight', arcane: 'Arcane Foundations', herb: 'Herbology', potions: 'Potions',
+    monster: 'Monster Studies and Combat', history: 'History of Nocturne', fae: 'Fae Etiquette and Kirael Court Studies',
+    draconic: 'Draconic Languages and Culture', heal: 'Healing and Restoration', alchemy: 'Alchemy and Crafting',
+    nav: 'Navigation and Cartography', duel: 'House Games and Dueling'
+  };
+  const schedule = char.course_schedule && typeof char.course_schedule === 'object' ? char.course_schedule : null;
+  const courseScheduleDisplay = schedule
+    ? `<div class="character-course-schedule"><strong>Academy Courses</strong><br>${escapeHtml([
+        'Flight', 'Arcane Foundations',
+        ...(Array.isArray(schedule.core) ? schedule.core.map(id => courseNames[id]).filter(Boolean) : []),
+        ...(Array.isArray(schedule.elective) ? schedule.elective.map(id => courseNames[id]).filter(Boolean) : [])
+      ].join(' · '))}${schedule.major ? `<br><strong>Major Focus:</strong> ${escapeHtml(courseNames[schedule.major] || schedule.major)}` : ''}</div>`
+    : '';
   const houseBadge = house
     ? `<span class="character-house-badge house-${house.toLowerCase()}"><span aria-hidden="true">${houseEmblems[house]}</span> House ${escapeHtml(house)}</span>`
     : '';
@@ -6040,6 +6073,8 @@ function renderCharacterCard(char) {
               ${cardBadges}
             </div>
             ${char.appearance ? `<p class="character-public-appearance"><strong>Appearance</strong><br>${renderMarkdown(char.appearance, '')}</p>` : ''}
+            ${detailsDisplay}
+            ${courseScheduleDisplay}
           </div>
         </div>
         <div class="character-bios">

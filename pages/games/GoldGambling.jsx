@@ -86,7 +86,7 @@ window.GoldGambling = function GoldGambling() {
           <strong>{balance === null ? '—' : balance}</strong>
         </div>
       </div>
-      <p className="games-note">Rune Duel victories earn 10 gold, up to 50 per day. Call heads or tails: a correct call returns your stake plus an equal prize.</p>
+      <p className="games-note">Rune Duel victories and Ashborn escapes earn 10 gold each, up to 50 game-win gold per day. Ashborn gold can be claimed once daily. Call heads or tails: a correct call returns your stake plus an equal prize.</p>
       <form className="gold-wager-form" onSubmit={placeWager}>
         <label className="gold-wager-amount">
           <span>Wager</span>

@@ -6,6 +6,7 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
   };
   const canvasRef = React.useRef(null);
   const hasKeyRef = React.useRef(false);
+  const rewardClaimedRef = React.useRef(false);
   const [pickedClass, setPickedClass] = React.useState('rogue');
   const [status, setStatus] = React.useState('ready');
   const [alertLevel, setAlertLevel] = React.useState(0);
@@ -20,6 +21,7 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
   const [flashlightLit, setFlashlightLit] = React.useState(false);
   const [visualThreat, setVisualThreat] = React.useState(false);
   const [hasKey, setHasKey] = React.useState(false);
+  const [goldReward, setGoldReward] = React.useState(null);
   const [camera, setCamera] = React.useState('off');
   const [power, setPower] = React.useState(100);
   const [message, setMessage] = React.useState('Find the front door. Stay out of the family’s way.');
@@ -582,7 +584,30 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
           running = false;
           setHidden(false);
           setStatus('escaped');
-          setMessage(`You escaped the mansion as a ${classes[pickedClass].name.toLowerCase()}!`);
+          const escapeMessage = `You escaped the mansion as a ${classes[pickedClass].name.toLowerCase()}!`;
+          setMessage(`${escapeMessage} Claiming your gold reward...`);
+          if (!rewardClaimedRef.current) {
+            rewardClaimedRef.current = true;
+            if (!window.currentUserId || typeof sb === 'undefined') {
+              setMessage(`${escapeMessage} Sign in to claim gold from this run.`);
+            } else {
+              sb.rpc('claim_ashborn_gold')
+                .then(({ data, error }) => {
+                  if (error) {
+                    setMessage(`${escapeMessage} Gold reward failed: ${error.message}`);
+                    return;
+                  }
+                  const awarded = Number(data?.awarded) || 0;
+                  const balance = Number(data?.balance) || 0;
+                  setGoldReward(awarded);
+                  setMessage(awarded
+                    ? `${escapeMessage} You earned ${awarded} gold. Wallet: ${balance}.`
+                    : `${escapeMessage} Today's game gold limit has been reached. Wallet: ${balance}.`);
+                  window.dispatchEvent(new CustomEvent('nocturne-games-refresh'));
+                })
+                .catch(error => setMessage(`${escapeMessage} Gold reward failed: ${error.message}`));
+            }
+          }
           return;
         }
         player.x = 18.15;
@@ -623,6 +648,8 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
     setDoorSeconds(0);
     setHasKey(false);
     hasKeyRef.current = false;
+    setGoldReward(null);
+    rewardClaimedRef.current = false;
     setCamera('off');
     cameraRef.current = 'off';
     setPower(100);
@@ -658,6 +685,7 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
           <p>One old mansion. One very watchful dragonborn family. Find the front door.</p>
         </div>
         <span className={`ashborn-status ${playing ? 'live' : ''}`}>{playing ? 'IN THE HOUSE' : status === 'escaped' ? 'ESCAPED' : status === 'caught' ? 'CAUGHT' : 'READY'}</span>
+        {status === 'escaped' && goldReward > 0 ? <span className="ashborn-gold-reward">+{goldReward} GOLD</span> : null}
       </header>
 
       <div className="ashborn-layout">

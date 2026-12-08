@@ -705,6 +705,10 @@ function blockOrigin(l){ // logical px of a level block
   const order=[2,1,0]; const i=order.indexOf(l);
   return layout==='h' ? [i*(BW+GAP),0] : [0,i*(BH+GAP)];
 }
+function notifyHostHeight(){
+  if(window.parent===window) return;
+  requestAnimationFrame(()=>window.parent.postMessage({type:'dragonchess:resize',height:document.documentElement.scrollHeight},window.location.origin));
+}
 function sqPos(s){ const l=sqL(s); let x=sqX(s), y=sqY(s); if(flip){x=11-x;} else {y=7-y;} if(flip) y=y; const o=blockOrigin(l);
   return [o[0]+LBL+x*CELL, o[1]+TOP+(flip?y:y)*CELL]; }
 function posToSq(px,py){
@@ -725,6 +729,7 @@ function doLayout(){
   cv.width=LW*K; cv.height=LH*K; cv.style.width=Math.round(LW*cssScale)+'px'; cv.style.height=Math.round(LH*cssScale)+'px';
   document.documentElement.style.setProperty('--bw', Math.round(LW*cssScale)+'px');
   draw();
+  notifyHostHeight();
 }
 
 /* ---------- drawing ---------- */
@@ -879,7 +884,7 @@ function refresh(){
   for(let c=0;c<2;c++){ const el=$('cap'+c); el.innerHTML=''; G.caps[c].slice().sort((a,b)=>VAL[b&15]-VAL[a&15]).forEach(p=>{ const k=spriteCanvas(p&15,p>>4,2); const im=document.createElement('canvas'); im.width=32; im.height=32; im.getContext('2d').drawImage(k,0,0); im.title=PNAME[p&15]; el.appendChild(im); }); }
   $('undo').disabled = !G.hist.length || thinking;
   $('mute').textContent = muted?'Sound: off':'Sound: on';
-  showInfo(); draw();
+  showInfo(); draw(); notifyHostHeight();
 }
 const SHORT={1:'Sky flier. Steps diagonally forward, captures straight ahead or straight down.',2:'Leaps 3+2 in the Sky; dives diagonally to the Ground and back.',3:'Sky only. Bishop slides, one step straight, breathes fire on the Ground below.',4:'Ground footsoldier. Forward one, captures diagonally. Becomes a Hero.',5:'Ground rook: slides straight.',6:'Ground knight jump.',7:'Leaps 1 or 2 diagonally; hops diagonally between levels.',8:'Ground bishop: slides diagonally.',9:'One step any way, or straight up or down a level.',10:'Queen on the Ground; climbs or sinks one or two levels.',11:'Protect him. One step on the Ground, or up and down.',12:'King steps, knight jumps, and 3D knight jumps between levels.',13:'Underground digger. Captures diagonally forward or straight up.',14:'Freezes the enemy piece directly above it on the Ground.',15:'Underworld force. Rises and sinks between Underworld and Ground.'};
 function showInfo(){

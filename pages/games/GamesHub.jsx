@@ -11,6 +11,8 @@ window.GamesHub = function GamesHub() {
   const [isDM, setIsDM] = React.useState(window.currentUserIsDM === true);
   const [selectedGame, setSelectedGame] = React.useState('rune_duel');
   const [selectedScene, setSelectedScene] = React.useState(null);
+  const [dragonchessHeight, setDragonchessHeight] = React.useState(720);
+  const dragonchessFrame = React.useRef(null);
   const [waitingMatches, setWaitingMatches] = React.useState([]);
   const [ownWaitingMatch, setOwnWaitingMatch] = React.useState(null);
   const [tournamentSessions, setTournamentSessions] = React.useState([]);
@@ -52,6 +54,21 @@ window.GamesHub = function GamesHub() {
       window.removeEventListener('nocturne-games-refresh', refresh);
       window.removeEventListener('nocturne-auth-changed', refresh);
     };
+  }, []);
+
+  React.useEffect(() => {
+    function resizeDragonchessFrame(event) {
+      const height = Number(event.data?.height);
+      if (
+        event.origin !== window.location.origin
+        || event.source !== dragonchessFrame.current?.contentWindow
+        || event.data?.type !== 'dragonchess:resize'
+        || !Number.isFinite(height)
+      ) return;
+      setDragonchessHeight(Math.max(680, Math.min(height, 10000)));
+    }
+    window.addEventListener('message', resizeDragonchessFrame);
+    return () => window.removeEventListener('message', resizeDragonchessFrame);
   }, []);
 
   React.useEffect(() => {
@@ -314,7 +331,7 @@ window.GamesHub = function GamesHub() {
             <div className="game-launch-topline"><span className="games-kicker">Pixel-art escape</span><span className="games-session-status">Solo game</span></div>
             <h3>Five Nights at Ashborn's</h3>
             <p>Choose a classic class, track the dragonborn family on security feeds, and slip out of the manor.</p>
-            <div className="game-launch-activity"><span>Three camera feeds · Limited monitor power</span><span>Move, hide, and escape</span></div>
+            <div className="game-launch-activity"><span>Three camera feeds · Limited monitor power</span><span>Escape for 10 gold once per day</span></div>
             <button className="btn game-launch-action" type="button" onClick={() => setSelectedScene('ashborn')}>Enter mansion</button>
           </article>
 
@@ -364,9 +381,10 @@ window.GamesHub = function GamesHub() {
       {selectedScene === 'ashborn' && window.FiveNightsAtAshborns ? <window.FiveNightsAtAshborns /> : null}
       {selectedScene === 'dragonchess' ? (
         <iframe
+          ref={dragonchessFrame}
           title="Dragonchess: a Nocturne minigame"
           src="pages/games/Dragonchess.html"
-          style={{ width: '100%', height: 'min(88vh, 920px)', minHeight: '680px', border: 0, background: '#0b0612' }}
+          style={{ width: '100%', height: `${dragonchessHeight}px`, border: 0, background: '#0b0612' }}
         />
       ) : null}
       {selectedScene === 'fortune' ? (
