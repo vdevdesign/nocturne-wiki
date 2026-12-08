@@ -2083,11 +2083,19 @@
 .ashborn-alert span { display: block; height: 100%; background: #c35345; transition: width 120ms linear; }
 .ashborn-readout { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 7px; color: #d1c3ac; font-size: 9px; }
 .ashborn-readout b { color: #e58b71; font-size: 13px; }
+.ashborn-key-status { margin: 8px 0 0; color: #d7bd77; font: 700 9px 'Courier New', monospace; }
+.ashborn-visual-cue, .ashborn-door-status { margin: 8px 0 0; padding: 6px 7px; border-left: 2px solid #75664d; background: rgba(215,189,119,0.06); color: #c9bc9d; font: 700 9px 'Courier New', monospace; }
+.ashborn-visual-cue.threat { border-color: #d4554a; background: rgba(190,64,54,0.14); color: #f19a81; }
+.ashborn-door-status.closed { border-color: #d7bd77; color: #f0d596; }
 .ashborn-monitor { margin-bottom: 12px; padding-bottom: 11px; border-bottom: 1px solid #494039; }
 .ashborn-monitor-heading { display: flex; justify-content: space-between; gap: 8px; color: #b7ad9c; font-size: 9px; }
 .ashborn-monitor-heading b { color: #d7bd77; }
 .ashborn-power { height: 8px; margin-top: 6px; border: 1px solid #54483d; background: #292529; }
 .ashborn-power span { display: block; height: 100%; background: #85a778; transition: width 180ms linear; }
+.ashborn-flashlight-heading { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; color: #b7ad9c; font-size: 9px; }
+.ashborn-flashlight-heading b { color: #e6d18b; }
+.ashborn-flashlight-bar { height: 6px; margin-top: 4px; border: 1px solid #54483d; background: #292529; }
+.ashborn-flashlight-bar span { display: block; height: 100%; background: #e4c875; transition: width 140ms linear; }
 .ashborn-cams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
 .ashborn-cams button { display: grid; gap: 3px; min-height: 34px; padding: 4px 2px; border: 1px solid #51483d; border-radius: 0; background: #232329; color: #a9a092; font: 8px 'Courier New', monospace; cursor: pointer; }
 .ashborn-cams button b { color: #d4c08e; font-size: 8px; }
@@ -2103,14 +2111,15 @@
   .ashborn-layout { grid-template-columns: 1fr; }
   .ashborn-heading { flex-direction: column-reverse; }
   .ashborn-controls { padding: 11px; }
-  .ashborn-mobile-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+  .ashborn-mobile-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   .ashborn-dpad { display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(2, 36px); gap: 3px; }
   .ashborn-dpad button { border: 2px solid #594d3d; border-radius: 0; background: #29262a; color: #f0d596; font-size: 16px; touch-action: none; }
   .ashborn-dpad button:first-child { grid-column: 2; }
   .ashborn-dpad button:nth-child(2) { grid-column: 1; grid-row: 2; }
   .ashborn-dpad button:nth-child(3) { grid-column: 2; grid-row: 2; }
   .ashborn-dpad button:nth-child(4) { grid-column: 3; grid-row: 2; }
-  .ashborn-action { flex: 1; min-height: 42px; padding: 6px; }
+  .ashborn-action { flex: 1 1 92px; min-height: 42px; padding: 6px; }
+  .ashborn-action.flashlight-on { border-color: #efdb91; background: #655531; color: #fff0ba; }
   .ashborn-action.hide-action { flex: 0 0 auto; }
   .ashborn-keyguide { display: none; }
   .games-section-heading { align-items: flex-start; flex-direction: column; }
@@ -2515,7 +2524,38 @@
   /* ===================== CONFIG ===================== */
   const SUPABASE_URL = "https://xpsaorwxjminbnmooojc.supabase.co";
   const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inhwc2Fvcnd4am1pbmJubW9vb2pjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQ4MTgwMjQsImV4cCI6MjEwMDM5NDAyNH0.2E2cKbl9OgYQWp0pbTG1b3U5UMR3gEoIbGg533u2KpM";
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    global: {
+      fetch: async (input, init = {}) => {
+        const requestUrl = typeof input === 'string' ? input : input.url;
+        const isLoginRequest = /\/auth\/v1\/(token|signup|user)(?:\?|$)/.test(requestUrl);
+        const isProfileRequest = /\/rest\/v1\/profiles(?:\?|$)/.test(requestUrl);
+        if (!isLoginRequest && !isProfileRequest) return fetch(input, init);
+
+        const controller = new AbortController();
+        const upstreamSignal = init.signal;
+        const abortUpstream = () => controller.abort(upstreamSignal.reason);
+        if (upstreamSignal?.aborted) abortUpstream();
+        else upstreamSignal?.addEventListener('abort', abortUpstream, { once: true });
+        const timeoutId = setTimeout(() => controller.abort(), 12000);
+        try {
+          return await fetch(input, { ...init, signal: controller.signal });
+        } catch (error) {
+          if (controller.signal.aborted && !upstreamSignal?.aborted) {
+            return new Response(JSON.stringify({ message: 'Request timed out' }), {
+              status: 504,
+              statusText: 'Gateway Timeout',
+              headers: { 'Content-Type': 'application/json' }
+            });
+          }
+          throw error;
+        } finally {
+          clearTimeout(timeoutId);
+          upstreamSignal?.removeEventListener('abort', abortUpstream);
+        }
+      }
+    }
+  });
 
   let currentUser = null;
   let isDM = false;
@@ -2591,6 +2631,7 @@
   /* ===================== AUTH ===================== */
   const DEV_MODE = window.location.protocol === 'file:';
   let authMode = 'signin';
+  let authRequestInProgress = false;
   function setAuthMode(mode) {
     authMode = mode;
     document.getElementById('tabSignIn').classList.toggle('active', mode === 'signin');
@@ -2633,32 +2674,45 @@
 
   async function handleAuthSubmit(e) {
     e.preventDefault();
+    if (authRequestInProgress) return;
+    authRequestInProgress = true;
     document.getElementById('authError').textContent = '';
     const username = document.getElementById('authUsername').value.trim().toLowerCase();
     const password = document.getElementById('authPass').value;
-    
     const email = `${username}@campaign.local`;
+    const submittingMode = authMode;
+    const submitButton = document.getElementById('authSubmitBtn');
+    submitButton.disabled = true;
+    submitButton.textContent = submittingMode === 'signin' ? 'Signing in…' : 'Creating account…';
 
     try {
-      let result;
-      if (authMode === 'signin') {
-        result = await sb.auth.signInWithPassword({ email, password });
-      } else {
-        result = await sb.auth.signUp({
+      const requestAuth = () => submittingMode === 'signin'
+        ? sb.auth.signInWithPassword({ email, password })
+        : sb.auth.signUp({
           email,
           password,
           options: { data: { username: username } }
         });
-      }
+      const result = await requestAuth();
 
       if (result.error) {
-        document.getElementById('authError').textContent = result.error.message;
+        const finalStatus = Number(result.error.status);
+        document.getElementById('authError').textContent = [502, 503, 504].includes(finalStatus)
+          ? 'The sign-in service timed out. Please wait a moment and try again.'
+          : result.error.message;
         return;
       }
       await onSignedIn();
     } catch (error) {
       console.error('Authentication failed:', error);
-      document.getElementById('authError').textContent = error?.message || 'Could not complete sign in. Please try again.';
+      const status = Number(error?.status);
+      document.getElementById('authError').textContent = [502, 503, 504].includes(status)
+        ? 'The sign-in service timed out. Please wait a moment and try again.'
+        : error?.message || 'Could not complete sign in. Please try again.';
+    } finally {
+      authRequestInProgress = false;
+      submitButton.disabled = false;
+      submitButton.textContent = authMode === 'signin' ? 'Sign In' : 'Create Account';
     }
   }
 

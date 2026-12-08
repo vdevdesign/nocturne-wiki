@@ -5,11 +5,21 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
     wizard: { name: 'Wizard', role: 'Bend the light', ability: 'Glamour', color: '#8fa9dc' }
   };
   const canvasRef = React.useRef(null);
+  const hasKeyRef = React.useRef(false);
   const [pickedClass, setPickedClass] = React.useState('rogue');
   const [status, setStatus] = React.useState('ready');
   const [alertLevel, setAlertLevel] = React.useState(0);
   const [hidden, setHidden] = React.useState(false);
   const [nearbyHideout, setNearbyHideout] = React.useState(false);
+  const [nearbyChest, setNearbyChest] = React.useState(null);
+  const [nearbyDoor, setNearbyDoor] = React.useState(null);
+  const [doorLabel, setDoorLabel] = React.useState('');
+  const [doorClosed, setDoorClosed] = React.useState(false);
+  const [doorSeconds, setDoorSeconds] = React.useState(0);
+  const [flashlightCharge, setFlashlightCharge] = React.useState(100);
+  const [flashlightLit, setFlashlightLit] = React.useState(false);
+  const [visualThreat, setVisualThreat] = React.useState(false);
+  const [hasKey, setHasKey] = React.useState(false);
   const [camera, setCamera] = React.useState('off');
   const [power, setPower] = React.useState(100);
   const [message, setMessage] = React.useState('Find the front door. Stay out of the family’s way.');
@@ -29,20 +39,30 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
       '####################',
       '#........#.........#',
       '#........#.........#',
-      '#........#.........#',
+      '###.#####.#####.####',
       '#..................#',
+      '#...######.######..#',
       '#........#.........#',
-      '#........#.........#',
-      '#........#.........#',
+      '######.###.###.#####',
       '#........#.........#',
       '#........#.........#',
       '####################'
     ];
     const hideouts = [{ x: 3.5, y: 2.5 }, { x: 6.5, y: 8.5 }, { x: 13.5, y: 2.5 }, { x: 15.5, y: 8.5 }];
-    const player = { x: 1.5, y: 5.5, hidden: false, invisibleUntil: 0, stunnedUntil: 0 };
+    const chests = [{ x: 5.5, y: 1.5 }, { x: 2.5, y: 8.5 }, { x: 12.5, y: 1.5 }, { x: 17.5, y: 8.5 }];
+    const doors = [
+      { x: 3.5, y: 3.5, label: 'WEST STAIR', closedUntil: 0 },
+      { x: 10.5, y: 4.5, label: 'MAIN HALL', closedUntil: 0 },
+      { x: 15.5, y: 3.5, label: 'EAST STAIR', closedUntil: 0 },
+      { x: 6.5, y: 7.5, label: 'WEST LOWER', closedUntil: 0 },
+      { x: 14.5, y: 7.5, label: 'EAST LOWER', closedUntil: 0 }
+    ];
+    const keyChest = Math.floor(Math.random() * chests.length);
+    const openedChests = new Set();
+    const player = { x: 1.5, y: 5.5, facingX: 1, facingY: 0, hidden: false, invisibleUntil: 0, stunnedUntil: 0 };
     const guards = [
-      { x: 4.5, y: 3.5, route: [{ x: 4.5, y: 3.5 }, { x: 7.5, y: 3.5 }, { x: 7.5, y: 7.5 }, { x: 4.5, y: 7.5 }], target: 1, speed: 0.82, mode: 'seek', pauseUntil: 0, tint: '#d48c67' },
-      { x: 13.5, y: 4.5, route: [{ x: 13.5, y: 4.5 }, { x: 17.5, y: 4.5 }, { x: 17.5, y: 7.5 }, { x: 13.5, y: 7.5 }], target: 1, speed: 0.9, mode: 'seek', pauseUntil: 0, tint: '#b67c62' }
+      { x: 4.5, y: 3.5, route: [{ x: 4.5, y: 3.5 }, { x: 7.5, y: 3.5 }, { x: 7.5, y: 7.5 }, { x: 4.5, y: 7.5 }], target: 1, speed: 0.82, mode: 'seek', pauseUntil: 0, stunnedUntil: 0, tint: '#d48c67' },
+      { x: 13.5, y: 4.5, route: [{ x: 13.5, y: 4.5 }, { x: 17.5, y: 4.5 }, { x: 17.5, y: 7.5 }, { x: 13.5, y: 7.5 }], target: 1, speed: 0.9, mode: 'seek', pauseUntil: 0, stunnedUntil: 0, tint: '#b67c62' }
     ];
     const keys = new Set();
     const cameraFeeds = {
@@ -58,6 +78,17 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
       const id = Math.floor(time / 7) % 2 === 0 ? 'west' : 'east';
       return blackoutWings[id];
     }
+    function isClosedDoorAt(x, y, time) {
+      return doors.some(door => door.closedUntil > time
+        && Math.floor(door.x) === x && Math.floor(door.y) === y);
+    }
+    function guardInFlashlight(guard) {
+      const offsetX = guard.x - player.x;
+      const offsetY = guard.y - player.y;
+      const distance = Math.hypot(offsetX, offsetY);
+      return distance <= 5.2 && distance > 0
+        && (offsetX * player.facingX + offsetY * player.facingY) / distance > 0.45;
+    }
     function nextGuardStep(guard) {
       const start = { x: Math.floor(guard.x), y: Math.floor(guard.y) };
       const goal = { x: Math.floor(player.x), y: Math.floor(player.y) };
@@ -71,7 +102,7 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
         for (const [stepX, stepY] of directions) {
           const next = { x: current.x + stepX, y: current.y + stepY };
           const key = `${next.x},${next.y}`;
-          if (visited.has(key) || map[next.y]?.[next.x] !== '.') continue;
+          if (visited.has(key) || map[next.y]?.[next.x] !== '.' || isClosedDoorAt(next.x, next.y, now())) continue;
           const firstStep = current.firstStep || next;
           if (next.x === goal.x && next.y === goal.y) {
             return { x: firstStep.x + 0.5, y: firstStep.y + 0.5 };
@@ -85,11 +116,20 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
     const now = () => performance.now() / 1000;
     let alert = 0;
     let powerLevel = 100;
+    let flashlightLevel = 100;
     let lastTime = now();
     let lastHudUpdate = 0;
     let animationFrame = 0;
     let interactionLock = false;
     let abilityLock = false;
+    let hasKeyLocal = hasKeyRef.current;
+    let doorMessageShown = false;
+    let lastNearbyHideout = false;
+    let lastNearbyChest = null;
+    let lastNearbyDoor = null;
+    let lastDoorClosed = false;
+    let lastDoorSeconds = 0;
+    let lastVisualThreat = false;
     let running = status === 'playing';
 
     function pixelSprite(x, y, pattern, palette, pixelSize = 4) {
@@ -102,7 +142,7 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
       }));
     }
 
-    function drawScene(time) {
+    function drawScene(time, flashlightOn) {
       context.fillStyle = '#171a22';
       context.fillRect(0, 0, canvas.width, canvas.height);
       for (let row = 0; row < map.length; row += 1) {
@@ -170,6 +210,52 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
         }
       });
 
+      context.font = 'bold 8px monospace';
+      context.fillStyle = 'rgba(238, 221, 181, 0.65)';
+      [['WEST LIBRARY', 44, 58], ['WEST GALLERY', 42, 286], ['EAST STUDY', 360, 58], ['SOUTH WING', 360, 286]]
+        .forEach(([label, x, y]) => context.fillText(label, x, y));
+
+      chests.forEach((chest, index) => {
+        const x = chest.x * tile - 12;
+        const y = chest.y * tile - 10;
+        const opened = openedChests.has(index);
+        context.fillStyle = '#3e2d27';
+        context.fillRect(x, y + 7, 24, 13);
+        context.fillStyle = '#8d5b39';
+        context.fillRect(x + 2, y + 7, 20, 10);
+        context.fillStyle = '#bc8750';
+        context.fillRect(x + 2, opened ? y + 2 : y + 3, 20, 6);
+        context.fillStyle = '#e0bd72';
+        context.fillRect(x + 10, y + 8, 4, 5);
+        if (opened) {
+          context.fillStyle = '#231e1d';
+          context.fillRect(x + 5, y + 10, 14, 5);
+          if (index === keyChest && !hasKeyLocal) {
+            context.fillStyle = '#f2cf65';
+            context.fillRect(x + 10, y + 10, 7, 2);
+            context.fillRect(x + 14, y + 10, 2, 6);
+            context.fillRect(x + 12, y + 14, 2, 2);
+          }
+        }
+      });
+
+      doors.forEach(door => {
+        const x = door.x * tile;
+        const y = door.y * tile;
+        context.fillStyle = '#473b34';
+        context.fillRect(x - 13, y - 15, 3, 30);
+        context.fillRect(x + 10, y - 15, 3, 30);
+        context.fillRect(x - 13, y - 15, 26, 3);
+        if (door.closedUntil > time) {
+          context.fillStyle = '#704832';
+          context.fillRect(x - 9, y - 12, 18, 24);
+          context.fillStyle = '#a87548';
+          context.fillRect(x - 6, y - 9, 12, 3);
+          context.fillStyle = '#e0bd72';
+          context.fillRect(x + 4, y - 1, 2, 4);
+        }
+      });
+
       // A family portrait and the front-door glow make the route readable.
       context.fillStyle = '#342d31';
       context.fillRect(555, 108, 36, 48);
@@ -181,12 +267,17 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
       context.fillRect(569, 121, 8, 8);
       context.fillStyle = '#553d3a';
       context.fillRect(570, 130, 7, 15);
-      context.fillStyle = '#d9b06a';
+      context.fillStyle = hasKeyLocal ? '#8bb17c' : '#d9b06a';
       context.fillRect(590, 145, 32, 62);
       context.fillStyle = '#593d34';
       context.fillRect(594, 149, 24, 54);
-      context.fillStyle = '#e2c888';
+      context.fillStyle = hasKeyLocal ? '#c1e39a' : '#e2c888';
       context.fillRect(612, 175, 3, 3);
+      if (!hasKeyLocal) {
+        context.fillStyle = '#edb76a';
+        context.font = 'bold 8px monospace';
+        context.fillText('LOCKED', 588, 218);
+      }
       context.fillStyle = `rgba(248, 197, 107, ${0.08 + Math.sin(time * 3) * 0.035})`;
       context.fillRect(576, 140, 64, 80);
 
@@ -264,11 +355,40 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
         context.fillStyle = '#e58b71';
         context.fillRect(617, 10, 7, 7);
       }
+
+      if (flashlightOn) {
+        const centerX = player.x * tile;
+        const centerY = player.y * tile;
+        const angle = Math.atan2(player.facingY, player.facingX);
+        context.save();
+        context.globalCompositeOperation = 'lighter';
+        context.fillStyle = 'rgba(255, 227, 151, 0.32)';
+        context.beginPath();
+        context.moveTo(centerX, centerY);
+        context.arc(centerX, centerY, 5.2 * tile, angle - 0.48, angle + 0.48);
+        context.closePath();
+        context.fill();
+        context.restore();
+        guards.forEach(guard => {
+          if (!guardInFlashlight(guard)) return;
+          const gx = guard.x * tile - 16;
+          const gy = guard.y * tile - 16;
+          context.strokeStyle = '#ffe397';
+          context.lineWidth = 2;
+          context.strokeRect(gx - 3, gy - 3, 38, 38);
+          context.fillStyle = '#fff0b0';
+          context.fillRect(gx + 7, gy + 12, 5, 4);
+          context.fillRect(gx + 20, gy + 12, 5, 4);
+          context.font = 'bold 9px monospace';
+          context.fillText('SIGHTED', gx - 3, gy - 7);
+        });
+      }
     }
 
     function drawFrame(time) {
       const frameTime = time / 1000;
-      drawScene(frameTime);
+      const flashlightOn = keys.has('f') && flashlightLevel > 0;
+      drawScene(frameTime, flashlightOn);
       if (!running) return;
 
       const delta = Math.min(0.05, frameTime - lastTime);
@@ -281,6 +401,13 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
       if (keys.has('arrowup') || keys.has('w')) dy -= 1;
       if (keys.has('arrowdown') || keys.has('s')) dy += 1;
       if (dx || dy) {
+        if (Math.abs(dx) >= Math.abs(dy)) {
+          player.facingX = Math.sign(dx);
+          player.facingY = 0;
+        } else {
+          player.facingX = 0;
+          player.facingY = Math.sign(dy);
+        }
         const magnitude = Math.hypot(dx, dy);
         dx = (dx / magnitude) * speed * delta;
         dy = (dy / magnitude) * speed * delta;
@@ -288,17 +415,69 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
         player.hidden = false;
         const nextX = Math.max(1.3, Math.min(18.65, player.x + dx));
         const nextY = Math.max(1.3, Math.min(9.65, player.y + dy));
-        if (map[Math.floor(player.y)]?.[Math.floor(nextX)] === '.') player.x = nextX;
-        if (map[Math.floor(nextY)]?.[Math.floor(player.x)] === '.') player.y = nextY;
+        if (map[Math.floor(player.y)]?.[Math.floor(nextX)] === '.'
+          && !isClosedDoorAt(Math.floor(nextX), Math.floor(player.y), frameTime)) player.x = nextX;
+        if (map[Math.floor(nextY)]?.[Math.floor(player.x)] === '.'
+          && !isClosedDoorAt(Math.floor(player.x), Math.floor(nextY), frameTime)) player.y = nextY;
       }
 
       const nearSpot = hideouts.some(spot => Math.hypot(player.x - spot.x, player.y - spot.y) < 1.15);
-      if (nearSpot !== nearbyHideout) setNearbyHideout(nearSpot);
+      if (nearSpot !== lastNearbyHideout) {
+        lastNearbyHideout = nearSpot;
+        setNearbyHideout(nearSpot);
+      }
+      const chestIndex = chests.findIndex(chest => Math.hypot(player.x - chest.x, player.y - chest.y) < 1.15);
+      const nextNearbyChest = chestIndex < 0 ? null : chestIndex;
+      if (nextNearbyChest !== lastNearbyChest) {
+        lastNearbyChest = nextNearbyChest;
+        setNearbyChest(nextNearbyChest);
+      }
+      const doorIndex = doors.findIndex(door => Math.hypot(player.x - door.x, player.y - door.y) < 1.15);
+      const nextNearbyDoor = doorIndex < 0 ? null : doorIndex;
+      if (nextNearbyDoor !== lastNearbyDoor) {
+        lastNearbyDoor = nextNearbyDoor;
+        setNearbyDoor(nextNearbyDoor);
+        setDoorLabel(doorIndex < 0 ? '' : doors[doorIndex].label);
+      }
+      const activeDoor = doorIndex < 0 ? null : doors[doorIndex];
+      const isDoorClosed = Boolean(activeDoor && activeDoor.closedUntil > now());
+      const secondsRemaining = isDoorClosed ? Math.ceil(activeDoor.closedUntil - now()) : 0;
+      if (isDoorClosed !== lastDoorClosed) {
+        lastDoorClosed = isDoorClosed;
+        setDoorClosed(isDoorClosed);
+      }
+      if (secondsRemaining !== lastDoorSeconds) {
+        lastDoorSeconds = secondsRemaining;
+        setDoorSeconds(secondsRemaining);
+      }
       if (!interactionLock && keys.has('e')) {
         interactionLock = true;
         if (player.hidden) {
           player.hidden = false;
           setHidden(false);
+        } else if (chestIndex >= 0) {
+          if (openedChests.has(chestIndex)) {
+            setMessage(chestIndex === keyChest ? 'The chest is open. You already took the key.' : 'This chest is empty. Search another room.');
+          } else {
+            openedChests.add(chestIndex);
+            if (chestIndex === keyChest) {
+              hasKeyLocal = true;
+              hasKeyRef.current = true;
+              setHasKey(true);
+              setMessage('You found the brass key. The final door is unlocked.');
+            } else {
+              setMessage('Empty chest. The key is hidden in another room.');
+            }
+          }
+        } else if (doorIndex >= 0) {
+          const door = doors[doorIndex];
+          if (door.closedUntil > now()) {
+            door.closedUntil = 0;
+            setMessage(`${door.label} opened. Check the hall before you move.`);
+          } else {
+            door.closedUntil = now() + 4;
+            setMessage(`${door.label} shut for four seconds. Watch the visual threat cue.`);
+          }
         } else if (nearSpot) {
           player.hidden = true;
           setHidden(true);
@@ -330,6 +509,11 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
       if (!keys.has(' ')) abilityLock = false;
 
       const currentTime = now();
+      if (flashlightOn) {
+        guards.forEach(guard => {
+          if (guardInFlashlight(guard)) guard.stunnedUntil = Math.max(guard.stunnedUntil, currentTime + 0.12);
+        });
+      }
       guards.forEach(guard => {
         if (guard.stunnedUntil > currentTime) return;
         if (player.hidden) {
@@ -362,21 +546,24 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
 
       const seen = !player.hidden && player.invisibleUntil < now()
         && guards.some(guard => {
-          const blackout = getBlackout(frameTime);
-          const inBlackout = player.x * tile >= blackout.x
-            && player.x * tile <= blackout.x + blackout.width
-            && player.y * tile >= blackout.y
-            && player.y * tile <= blackout.y + blackout.height;
-          const detectionRange = inBlackout ? 2.45 : 1.85;
-          return guard.stunnedUntil < now() && Math.hypot(player.x - guard.x, player.y - guard.y) < detectionRange;
+          return guard.stunnedUntil < now() && Math.hypot(player.x - guard.x, player.y - guard.y) < 3.1;
         });
-      alert = Math.max(0, Math.min(100, alert + (seen ? 27 : -13) * delta));
+      const threatVisible = !player.hidden && guards.some(guard => Math.hypot(player.x - guard.x, player.y - guard.y) < 5.2);
+      if (threatVisible !== lastVisualThreat) {
+        lastVisualThreat = threatVisible;
+        setVisualThreat(threatVisible);
+      }
+      alert = Math.max(0, Math.min(100, alert + (seen ? 44 : -13) * delta));
       if (cameraRef.current === 'off') powerLevel = Math.min(100, powerLevel + 5 * delta);
       else powerLevel = Math.max(0, powerLevel - 12 * delta);
+      if (flashlightOn) flashlightLevel = Math.max(0, flashlightLevel - 32 * delta);
+      else flashlightLevel = Math.min(100, flashlightLevel + 10 * delta);
       if (Math.floor(frameTime * 5) !== lastHudUpdate) {
         lastHudUpdate = Math.floor(frameTime * 5);
         setAlertLevel(Math.round(alert));
         setPower(Math.round(powerLevel));
+        setFlashlightCharge(Math.round(flashlightLevel));
+        setFlashlightLit(flashlightOn);
       }
       if (powerLevel === 0 && cameraRef.current !== 'off') {
         cameraRef.current = 'off';
@@ -391,11 +578,18 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
         return;
       }
       if (player.x > 18.3 && player.y > 4.25 && player.y < 6.2) {
-        running = false;
-        setHidden(false);
-        setStatus('escaped');
-        setMessage(`You escaped the mansion as a ${classes[pickedClass].name.toLowerCase()}!`);
-        return;
+        if (hasKeyLocal) {
+          running = false;
+          setHidden(false);
+          setStatus('escaped');
+          setMessage(`You escaped the mansion as a ${classes[pickedClass].name.toLowerCase()}!`);
+          return;
+        }
+        player.x = 18.15;
+        if (!doorMessageShown) setMessage('The final door is locked. Find the brass key in one of the chests.');
+        doorMessageShown = true;
+      } else {
+        doorMessageShown = false;
       }
       animationFrame = requestAnimationFrame(drawFrame);
     }
@@ -422,10 +616,20 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
     setAlertLevel(0);
     setHidden(false);
     setNearbyHideout(false);
+    setNearbyChest(null);
+    setNearbyDoor(null);
+    setDoorLabel('');
+    setDoorClosed(false);
+    setDoorSeconds(0);
+    setHasKey(false);
+    hasKeyRef.current = false;
     setCamera('off');
     cameraRef.current = 'off';
     setPower(100);
-    setMessage('Find the front door. Stay out of the family’s way.');
+    setFlashlightCharge(100);
+    setFlashlightLit(false);
+    setVisualThreat(false);
+    setMessage('Search the rooms for the key, then make it to the final door.');
     setStatus('playing');
   }
 
@@ -435,6 +639,11 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
 
   function releaseControl(key) {
     window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+  }
+
+  function tapControl(key) {
+    pressControl(key);
+    window.setTimeout(() => releaseControl(key), 90);
   }
 
   const playing = status === 'playing';
@@ -483,6 +692,8 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
               <div className="ashborn-monitor">
                 <div className="ashborn-monitor-heading"><span>SECURITY FEED</span><b>POWER {power}%</b></div>
                 <div className="ashborn-power"><span style={{ width: `${power}%` }} /></div>
+                <div className="ashborn-flashlight-heading"><span>FLASHLIGHT {flashlightLit ? 'ON' : 'CHARGE'}</span><b>{flashlightCharge}%</b></div>
+                <div className="ashborn-flashlight-bar"><span style={{ width: `${flashlightCharge}%` }} /></div>
                 <div className="ashborn-cams" aria-label="Security cameras">
                   {[
                     ['west', 'CAM 01', 'West'],
@@ -510,8 +721,11 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
                 <span style={{ width: `${alertLevel}%` }} />
               </div>
               <div className="ashborn-readout"><b>{alertLevel}%</b><span>{hidden ? 'OUT OF SIGHT' : alertLevel > 55 ? 'THEY HEARD YOU' : 'QUIET FOR NOW'}</span></div>
+              <p className={`ashborn-visual-cue${visualThreat ? ' threat' : ''}`} role="status">{visualThreat ? 'DRAGONBORN SILHOUETTE NEARBY' : flashlightLit ? 'FLASHLIGHT BEAM ACTIVE' : 'WATCH THE DARK DOORWAYS'}</p>
+              {nearbyDoor !== null ? <p className={`ashborn-door-status${doorClosed ? ' closed' : ''}`} role="status">{doorClosed ? `${doorLabel} SEALED · ${doorSeconds}s` : `${doorLabel} · E TO SHUT FOR 4s`}</p> : null}
+              <p className="ashborn-key-status">{hasKey ? 'BRASS KEY FOUND' : nearbyChest !== null ? 'PRESS E TO SEARCH THIS CHEST' : 'FIND THE KEY IN ONE OF FOUR CHESTS'}</p>
               <p className="ashborn-message" aria-live="polite">{message}</p>
-              <div className="ashborn-keyguide"><span><b>WASD</b> MOVE</span><span><b>E</b> HIDE</span><span><b>SPACE</b> {currentClass.ability.toUpperCase()}</span></div>
+              <div className="ashborn-keyguide"><span><b>WASD</b> MOVE</span><span><b>F</b> FLASHLIGHT</span><span><b>E</b> DOOR / SEARCH</span><span><b>SPACE</b> {currentClass.ability.toUpperCase()}</span></div>
               <div className="ashborn-mobile-controls" aria-label="Touch controls">
                 <div className="ashborn-dpad">
                   <button type="button" aria-label="Move up" onPointerDown={() => pressControl('ArrowUp')} onPointerUp={() => releaseControl('ArrowUp')} onPointerLeave={() => releaseControl('ArrowUp')}>↑</button>
@@ -519,15 +733,16 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
                   <button type="button" aria-label="Move down" onPointerDown={() => pressControl('ArrowDown')} onPointerUp={() => releaseControl('ArrowDown')} onPointerLeave={() => releaseControl('ArrowDown')}>↓</button>
                   <button type="button" aria-label="Move right" onPointerDown={() => pressControl('ArrowRight')} onPointerUp={() => releaseControl('ArrowRight')} onPointerLeave={() => releaseControl('ArrowRight')}>→</button>
                 </div>
-                <button className="ashborn-action" type="button" onPointerDown={() => pressControl(' ')} onPointerUp={() => releaseControl(' ')} onPointerLeave={() => releaseControl(' ')}>{currentClass.ability}</button>
-                {nearbyHideout ? <button className="ashborn-action hide-action" type="button" onPointerDown={() => pressControl('e')} onPointerUp={() => releaseControl('e')} onPointerLeave={() => releaseControl('e')}>{hidden ? 'Leave hiding place' : 'Hide'}</button> : null}
+                <button className="ashborn-action" type="button" onPointerDown={() => pressControl(' ')} onPointerUp={() => releaseControl(' ')} onPointerLeave={() => releaseControl(' ')} onClick={() => tapControl(' ')}>{currentClass.ability}</button>
+                <button className={`ashborn-action${flashlightLit ? ' flashlight-on' : ''}`} type="button" onPointerDown={() => pressControl('f')} onPointerUp={() => releaseControl('f')} onPointerLeave={() => releaseControl('f')} onClick={() => tapControl('f')}>Flashlight</button>
+                {nearbyChest !== null ? <button className="ashborn-action hide-action" type="button" onPointerDown={() => pressControl('e')} onPointerUp={() => releaseControl('e')} onPointerLeave={() => releaseControl('e')} onClick={() => tapControl('e')}>Search chest</button> : nearbyDoor !== null ? <button className="ashborn-action hide-action" type="button" onPointerDown={() => pressControl('e')} onPointerUp={() => releaseControl('e')} onPointerLeave={() => releaseControl('e')} onClick={() => tapControl('e')}>{doorClosed ? `Open ${doorSeconds}s` : `Shut ${doorLabel}`}</button> : nearbyHideout ? <button className="ashborn-action hide-action" type="button" onPointerDown={() => pressControl('e')} onPointerUp={() => releaseControl('e')} onPointerLeave={() => releaseControl('e')} onClick={() => tapControl('e')}>{hidden ? 'Leave hiding place' : 'Hide'}</button> : null}
               </div>
             </>
           )}
           <p className="ashborn-message" aria-live="polite">{playing ? '' : message}</p>
         </aside>
       </div>
-      <p className="ashborn-hint">{playing ? 'Use the gaps between rooms. The front door is on the far right.' : 'The family patrols the halls. Hide behind the trunks, then make your move.'}</p>
+      <p className="ashborn-hint">{playing ? 'Flashlight-check dark halls, shut a doorway to buy four seconds, search all wings for the key, then escape.' : 'The key moves between four room chests each run. Watch the dark doorways, then search and escape.'}</p>
     </div>
   );
 };

@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dragonchess: a Nocturne Minigame</title>
+<meta name="claude:search" content="A playable three level Dragonchess game with Sky, Ground and Underworld boards, drawn in dark fantasy pixel art in purple and gold. Play against a computer opponent on easy, normal or hard, or with two players on one device. Includes an illustrated rules screen, move history, undo and sound. A fantasy chess variant minigame.">
+<style>
+@font-face{font-family:'NocturnePixel';src:url(data:font/ttf;base64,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BTUzFTM1MxUzNTMVBTUzFTM1MxUzNTMVBTUzFSE1MxUFNTMVITUzFQU1MxUhNTMVZAEsZP4MyGTI/gxkZGRkZP4MZGRkZGT+DGQBLGT+DGQBLGT+DGQBLGQCWGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkAAAPAAAAAAH0ArwAAwAHAAsADwATABcAGwAfACMAJwArAC8AMwA3ADsAABE1MxUhNTMVBTUzFTM1MxUFNTMVMzUzFTM1MxUFNTMVMzUzFQU1MxUhNTMVBTUzFSE1MxUFNTMVITUzFWQBLGT+DMjIZP4MZGRkZGT+DGTIyP4MZAEsZP4MZAEsZP4MZAEsZAJYZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkAAAMAAAAAAH0ArwAAwAHAAsADwATABcAGwAfACMAJwArAC8AABM1IRUFNTMVITUzFQU1MxUhNTMVBTUzFSE1MxUFNTMVITUzFQU1MxUhNTMVBTUhFWQBLP5wZAEsZP4MZAEsZP4MZAEsZP4MZAEsZP4MZAEsZP5wASwCWGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZAAACQAAAAAB9AK8AAMABwALAA8AEwAXABsAHwAjAAARNSEVBTUzFSE1MxUFNTMVITUzFQU1IRUFNTMVBzUzFQc1MxUBkP5wZAEsZP4MZAEsZP4MAZD+cGRkZGRkAlhkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGQAAA4AAAAAAfQCvAADAAcACwAPABMAFwAbAB8AIwAnACsALwAzADcAABM1IRUFNTMVITUzFQU1MxUhNTMVBTUzFSE1MxUFNTMVMzUzFTM1MxUFNTMVMzUzFQU1MxUzNTMVZAEs/nBkASxk/gxkASxk/gxkASxk/gxkZGRkZP4MZMhk/tTIZGQCWGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGQADAAAAAAB9AK8AAMABwALAA8AEwAXABsAHwAjACcAKwAvAAARNSEVBTUzFSE1MxUFNTMVITUzFQU1IRUFNTMVMzUzFQU1MxUzNTMVBTUzFSE1MxUBkP5wZAEsZP4MZAEsZP4MAZD+cGRkZP7UZMhk/nBkASxkAlhkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRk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ZGRkZGRkZGRkZGRkZGRkZGQAAAsAAAAAAfQCvAADAAcACwAPABMAFwAbAB8AIwAnACsAABE1MxUHNTMVBzUhFQU1MxUhNTMVBTUzFSE1MxUFNTMVITUzFQU1MxUhNTMVZGRkZAGQ/nBkASxk/gxkASxk/gxkASxk/gxkASxkAlhkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkAAYAAAAAASwCvAADAAcACwAPABMAFwAAEzUzFQc1MxUHNTMVBzUzFQc1MxUHNSEVZGTIyGRkZGRkZMgBLAJYZGTIZGRkZGRkZGRkZGRkZGQACQAA/zgBkAK8AAMABwALAA8AEwAXABsAHwAjAAABNTMVBzUzFQc1MxUHNTMVBzUzFQc1MxUFNTMVMzUzFQU1MxUBLGTIyGRkZGRkZGRk/nBkyGT+1MgCWGRkyGRkZGRkZGRkZGRkZGRkZGRkZGRkZGQACwAAAAABkAK8AAMABwALAA8AEwAXABsAHwAjACcAKwAAETUzFQc1MxUHNTMVMzUzFQU1MxUzNTMVBTUzFQc1MxUzNTMVBTUzFTM1MxVkZGRkZMhk/nBkZGT+1MjIZGRk/tRkyGQCWGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGQABwAAAAABLAK8AAMABwALAA8AEwAXABsAABE1MxUHNTMVBzUzFQc1MxUHNTMVBzUzFQc1IRXIZGRkZGRkZGRkZMgBLAJYZGRkZGRkZGRkZGRkZGRkZGRkZGQADQAAAAAB9AH0AAMABwALAA8AEwAXABsAHwAjACcAKwAvADMAABE1MxUzNTMVBTUzFTM1MxUzNTMVBTUzFTM1MxUzNTMVBTUzFTM1MxUzNTMVBTUzFSE1MxXIZGT+cGRkZGRk/gxkZGRkZP4MZGRkZGT+DGQBLGQBkGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZAAJAAAAAAH0AfQAAwAHAAsADwATABcAGwAfACMAABE1IRUFNTMVITUzFQU1MxUhNTMVBTUzFSE1MxUFNTMVITUzFQGQ/nBkASxk/gxkASxk/gxkASxk/gxkASxkAZBkZGRkZGRkZGRkZGRkZGRkZGRkZGRkAAgAAAAAAfQB9AADAAcACwAPABMAFwAbAB8AABM1IRUFNTMVITUzFQU1MxUhNTMVBTUzFSE1MxUFNSEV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ZGQCWGRkZGRkZGRkZGRkZGRkZGRkZGRkAAcAAAAAAZACvAADAAcACwAPABMAFwAbAAARNTMVFTUzFRU1MxUVNTMVBzUzFQc1MxUHNTMVZGRkZMhkyGTIZAJYZGRkZGRkZGRkZGRkZGRkZGRkZGQACQAAAGQB9AJYAAMABwALAA8AEwAXABsAHwAjAAARNTMVMzUzFTM1MxUFNSEVBTUhFQU1IRUFNTMVMzUzFTM1MxVkZGRkZP5wASz+cAH0/nABLP5wZGRkZGQB9GRkZGRkZGRkZGRkZGRkZGRkZGRkZGQADAAAAAAB9AK8AAMABwALAA8AEwAXABsAHwAjACcAKwAvAAATNTMVMzUzFQU1MxUzNTMVBTUhFQU1MxUzNTMVBTUhFQU1MxUzNTMVBTUzFTM1MxVkZGRk/tRkZGT+cAH0/nBkZGT+cAH0/nBkZGT+1GRkZAJYZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkAAkAAAAAAfQCvAADAAcACwAPABMAFwAbAB8AIwAAETUzFQc1MxUzNTMVBzUzFQc1MxUHNTMVBzUzFTM1MxUHNTMVyMjIyGTIZMhkyGTIZMjIyMgCWGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZAAADQAAAAAB9AK8AAMABwALAA8AEwAXABsAHwAjACcAKwAvADMAABM1MxUFNTMVMzUzFQU1MxUzNTMVBzUzFQc1MxUzNTMVMzUzFQU1MxUzNTMVBTUzFTM1MxVkyP7UZMhk/nBkZGTIZMhkZGRkZP4MZMhk/tTIZGQCWGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkAAEAAAAAAfQAZAADAAAxNSEVAfRkZAAHAAAAAABkArwAAwAHAAsADwATABcAGwAAETUzFQc1MxUHNTMVBzUzFQc1MxUHNTMVBzUzFWRkZGRkZGRkZGRkZGQCWGRkZGRkZGRkZGRkZGRkZGRkZGRkAAAMAAAAAAH0ArwAAwAHAAsADwATABcAGwAfACMAJwArAC8AABM1IRUFNTMVITUzFQU1MxUzNSEVBTUzFTM1MxUzNTMVBTUzFTM1IRUFNTMVFTUhFWQBLP5wZAEsZP4MZGQBLP4MZGRkZGT+DGRkASz+DGQBLAJYZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGRkAAAJAAAAAAH0ArwAAwAHAAsADwATABcAGwAfACMAABM1MxUHNSEVBTUzFTM1MxUHNSEVBzUzFTM1MxUFNSEVBzUzFchkyAGQ/gxkZGTIASzIZGRk/gwBkMhkAlhkZGRkZGRkZGRkZGRkZGRkZGRkZGRkZGQAAAUAAAGQAfQCvAADAAcACwAPABMAABM1MxUHNTMVMzUzFQU1MxUhNTMVyGTIZGRk/nBkASxkAlhkZGRkZGRkZGRkZGQABQAAAMgB9AH0AAMABwALAA8AEwAAEzUzFQc1MxUzNTMVMzUzFQc1MxVkZMhkZGRkZMhkAZBkZGRkZGRkZGRkZGQAAgAAAfQAyAK8AAMABwAAETUzFRU1MxVkZAJYZGRkZGQAAAcAAAAAAZACvAADAAcACwAPABMAFwAbAAATNTMVBTUzFQc1MxUHNTMVFTUzFQc1MxUVNTMVyMj+1GRkZMhkZGRkyAJYZGRkZGRkZGRkZGRkZGRkZGRkZGQAAAcAAAAAAZACvAADAAcACwAPABMAFwAbAAARNTMVFTUzFQc1MxUVNTMVBzUzFQc1MxUFNTMVyGRkZGTIZGRk/tTIAlhkZGRkZGRkZGRkZGRkZGRkZGRkZAAAAAQANgABAAAAAAABAA0AAAABAAAAAAACAAcADQADAAEECQABABoAFAADAAEECQACAA4ALk5vY3R1cm5lUGl4ZWxSZWd1bGFyAE4AbwBjAHQAdQByAG4AZQBQAGkAeABlAGwAUgBlAGcAdQBsAGEAcgAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYAAAAQIBAwEEAQUBBgEHAQgBCQEKAQsBDAENAQ4BDwEQAREBEgETARQBFQEWARcBGAEZARoBGwEcAR0BHgEfASABIQEiASMBJAElASYBJwEoASkBKgErASwBLQEuAS8BMAExATIBMwE0ATUBNgE3ATgBOQE6ATsBPAE9AT4BPwFAAUEBQgFDAUQBRQFGAUcBSAFJAUoBSwFMAU0BTgFPAVABUQFSAVMBVAFVAVYBVwFYAVkBWgFbAVwBXQFeAV8BYAV1MDAyMAV1MDA0MQV1MDA0MgV1MDA0MwV1MDA0NAV1MDA0NQV1MDA0NgV1MDA0NwV1MDA0OAV1MDA0OQV1MDA0QQV1MDA0QgV1MDA0QwV1MDA0RAV1MDA0RQV1MDA0RgV1MDA1MAV1MDA1MQV1MDA1MgV1MDA1MwV1MDA1NAV1MDA1NQV1MDA1NgV1MDA1NwV1MDA1OAV1MDA1OQV1MDA1QQV1MDA2MQV1MDA2MgV1MDA2MwV1MDA2NAV1MDA2NQV1MDA2NgV1MDA2NwV1MDA2OAV1MDA2OQV1MDA2QQV1MDA2QgV1MDA2QwV1MDA2RAV1MDA2RQV1MDA2RgV1MDA3MAV1MDA3MQV1MDA3MgV1MDA3MwV1MDA3NAV1MDA3NQV1MDA3NgV1MDA3NwV1MDA3OAV1MDA3OQV1MDA3QQV1MDAzMAV1MDAzMQV1MDAzMgV1MDAzMwV1MDAzNAV1MDAzNQV1MDAzNgV1MDAzNwV1MDAzOAV1MDAzOQV1MDAyRQV1MDAyQwV1MDAzQQV1MDAzQgV1MDAyMQV1MDAzRgV1MDAyNwV1MDAyMgV1MDAyRAV1MDAyQgV1MDAzRAV1MDAyRgV1MDA1QwV1MDAyOAV1MDAyOQV1MDA1QgV1MDA1RAV1MDAzQwV1MDAzRQV1MDAyQQV1MDAyMwV1MDAyNQV1MDAyNgV1MDA1RgV1MDA3QwV1MDA0MAV1MDAyNAV1MDA1RQV1MDA3RQV1MDA2MAV1MDA3QgV1MDA3RA==) format('truetype');font-display:block;}
+:root{--gold:#e3b04b;--gold2:#ffd76a;--vio:#a275e0;--ink:#0b0612;--panel:#1a1026;--edge:#3a2350;--txt:#e9dcff;--dim:#9a88b8;}
+*{box-sizing:border-box} [hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#0b0612;color:var(--txt);font-family:'NocturnePixel',monospace;font-size:16px;line-height:20px;-webkit-font-smoothing:none;-moz-osx-font-smoothing:grayscale;}
+body{background:
+  radial-gradient(1px 1px at 12% 18%,#cdbbff 50%,transparent 51%),radial-gradient(1px 1px at 72% 9%,#fff 50%,transparent 51%),
+  radial-gradient(1px 1px at 38% 66%,#b9a4ff 50%,transparent 51%),radial-gradient(1px 1px at 88% 52%,#ffe7a6 50%,transparent 51%),
+  radial-gradient(1px 1px at 22% 88%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 58% 34%,#d9c8ff 50%,transparent 51%),
+  radial-gradient(ellipse at 50% -10%,#2c1648 0%,#140a22 55%,#0b0612 100%);background-attachment:fixed;}
+button{font-family:inherit;font-size:16px;line-height:16px;color:var(--txt);background:#2a1a3e;border:0;padding:8px 12px;cursor:pointer;
+  box-shadow:inset -2px -2px 0 #160c22,inset 2px 2px 0 #4e3470,0 0 0 2px #0b0612,0 0 0 4px var(--edge);margin:4px;}
+button:hover{background:#3a2554;color:var(--gold2)}
+button:active{box-shadow:inset 2px 2px 0 #160c22,inset -2px -2px 0 #4e3470,0 0 0 2px #0b0612,0 0 0 4px var(--edge)}
+button:disabled{opacity:.4;cursor:default}
+button.gold{background:#6b4a14;color:#fff1b8;box-shadow:inset -2px -2px 0 #3d2808,inset 2px 2px 0 #c9973f,0 0 0 2px #0b0612,0 0 0 4px #c9973f}
+button.gold:hover{background:#8a5f1a}
+#app{display:flex;gap:16px;padding:12px;min-height:100%;align-items:flex-start;justify-content:center}
+#app.lay-h{flex-direction:column;align-items:center}
+#app.lay-v{flex-direction:row}
+#app.lay-m{flex-direction:column;align-items:center;padding:8px}
+canvas#board{image-rendering:pixelated;image-rendering:crisp-edges;display:block;touch-action:manipulation;cursor:pointer}
+.boardwrap{padding:6px;background:#120a1c;box-shadow:0 0 0 2px #0b0612,0 0 0 4px #c9973f,0 0 0 6px #0b0612,0 8px 30px rgba(0,0,0,.6)}
+#panel{width:300px;display:flex;flex-direction:column;gap:12px}
+.lay-h #panel{width:var(--bw);max-width:100%;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:auto auto 1fr;gap:12px}
+.lay-h #p-title{grid-column:1;grid-row:1} .lay-h #p-status{grid-column:1;grid-row:2/4}
+.lay-h #p-btns{grid-column:2;grid-row:1} .lay-h #p-caps{grid-column:2;grid-row:2/4}
+.lay-h #p-hist{grid-column:3;grid-row:1/4} .lay-h #hist{height:150px}
+.lay-m #panel{width:100%;max-width:var(--bw)}
+.box{background:var(--panel);padding:10px 12px;box-shadow:0 0 0 2px #0b0612,0 0 0 4px var(--edge)}
+h1{font-size:32px;line-height:32px;margin:0;color:var(--gold);text-shadow:2px 2px 0 #5a2a00,4px 4px 0 #0b0612;font-weight:normal;letter-spacing:2px}
+.sub{color:var(--dim);margin-top:6px}
+.chip{display:inline-block;width:16px;height:16px;vertical-align:-2px;margin-right:8px;box-shadow:0 0 0 2px #0b0612}
+.chip.c0{background:var(--gold)} .chip.c1{background:var(--vio)} .chip.cd{background:#888}
+.c0t{color:var(--gold2)} .c1t{color:#cdb0ff} .cdt{color:#ddd}
+#status{color:#fff}
+.dim{color:var(--dim)} .ice{color:#bfe9ff}
+b{font-weight:normal;color:var(--gold2)}
+#hist{height:160px;overflow:auto;font-size:16px;line-height:20px}
+.lay-v #hist{height:220px}
+#hist div{display:grid;grid-template-columns:40px 1fr 1fr;gap:4px;white-space:nowrap}
+#hist .n{color:var(--dim)}
+#hist div.dim{display:block;white-space:normal}
+.lay-m #p-status{order:-2} .lay-m #p-btns{order:-1} .lay-m #p-title{order:5}
+.caps{min-height:32px;display:flex;flex-wrap:wrap;gap:0}
+.caps canvas{width:24px;height:24px;image-rendering:pixelated}
+.btns{display:flex;flex-wrap:wrap;margin:-4px}
+.lbl{color:var(--dim);margin-bottom:4px}
+#veil{position:fixed;inset:0;background:rgba(5,2,10,.78);z-index:10}
+.modal{position:fixed;z-index:11;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,94vw);max-height:92vh;overflow:auto;background:var(--panel);padding:20px;
+  box-shadow:0 0 0 2px #0b0612,0 0 0 4px #c9973f,0 0 0 6px #0b0612,0 12px 40px rgba(0,0,0,.7)}
+.modal h2{font-size:24px;line-height:24px;margin:0 0 12px;color:var(--gold);font-weight:normal}
+.seg{display:flex;flex-wrap:wrap;margin:0 -4px 12px}
+.seg button.on{background:#5a3a8a;color:var(--gold2)}
+#help{width:min(860px,96vw);height:min(88vh,900px);display:flex;flex-direction:column;padding:0}
+#help .top{padding:16px 16px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tabs{display:flex;flex-wrap:wrap;padding:0 12px 8px}
+.tabs button.on{background:#5a3a8a;color:var(--gold2)}
+#helpbody{overflow:auto;padding:4px 20px 20px;flex:1}
+#helpbody p,#helpbody li{color:#ddd0f5}
+#helpbody h3{color:var(--gold);font-weight:normal;font-size:16px;margin:18px 0 6px}
+#pieces{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px}
+.card{background:#130b1d;padding:12px;box-shadow:0 0 0 2px #0b0612,0 0 0 4px var(--edge)}
+.chead{display:flex;align-items:center;gap:8px}
+.chead canvas{width:48px;height:48px;image-rendering:pixelated}
+.pname{color:var(--gold2);font-size:16px}
+.dlab{color:var(--dim);margin-top:8px}
+canvas.diag{width:100%;max-width:440px;image-rendering:pixelated;display:block;margin-top:4px}
+.legend span{display:inline-block;margin-right:16px;white-space:nowrap}
+.sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
+.big{font-size:32px;line-height:36px;margin:8px 0 12px}
+ol,ul{padding-left:22px} li{margin:4px 0}
+@media (max-width:719px){ #pieces{grid-template-columns:1fr} .modal{padding:14px} }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="boardwrap"><canvas id="board" aria-label="Dragonchess boards"></canvas></div>
+  <div id="panel">
+    <div class="box" id="p-title">
+      <h1>DRAGONCHESS</h1>
+      <div class="sub">A Nocturne minigame</div>
+    </div>
+    <div class="box" id="p-status">
+      <div><span id="chip" class="chip c0"></span><span id="status">Gold to move</span></div>
+      <div id="mode" class="dim" style="margin-top:6px"></div>
+      <div id="info" style="margin-top:8px;min-height:60px"></div>
+    </div>
+    <div class="box" id="p-btns">
+      <div class="btns">
+        <button id="newg" class="gold">New game</button><button id="undo">Undo</button><button id="rules">Rules</button>
+        <button id="mute">Sound: on</button><button id="flip">Flip</button>
+      </div>
+    </div>
+    <div class="box" id="p-caps">
+      <div class="lbl">Captured by Gold</div><div id="cap0" class="caps"></div>
+      <div class="lbl" style="margin-top:6px">Captured by Shadow</div><div id="cap1" class="caps"></div>
+    </div>
+    <div class="box" id="p-hist">
+      <div class="lbl">Move history</div>
+      <div id="hist"></div>
+    </div>
+  </div>
+</div>
+
+<div id="veil" hidden></div>
+
+<div id="menu" class="modal" hidden>
+  <h2>NEW GAME</h2>
+  <p class="dim" style="margin-top:0">Three boards. Fifteen kinds of pieces. One King to topple. Gold moves first.</p>
+  <div class="lbl">Opponent</div>
+  <div class="seg" data-seg="mode"><button data-v="ai" class="on">Computer</button><button data-v="2p">Two players</button></div>
+  <div id="aiopts">
+    <div class="lbl">Difficulty</div>
+    <div class="seg" data-seg="level"><button data-v="easy">Easy</button><button data-v="normal" class="on">Normal</button><button data-v="hard">Hard</button></div>
+    <div class="lbl">You command</div>
+    <div class="seg" data-seg="side"><button data-v="0" class="on">Gold (first)</button><button data-v="1">Shadow</button></div>
+  </div>
+  <div class="btns" style="margin-top:4px"><button id="start" class="gold">Begin the battle</button><button onclick="document.getElementById('rules').click()">How to play</button></div>
+</div>
+
+<div id="over" class="modal" hidden style="text-align:center">
+  <div id="overT" class="big">VICTORY</div>
+  <p id="overS"></p>
+  <div class="btns" style="justify-content:center"><button class="gold" onclick="document.getElementById('newg').click()">Play again</button><button data-close>See the board</button></div>
+</div>
+
+<div id="help" class="modal" hidden>
+  <div class="top"><h2 style="margin:0">RULES OF DRAGONCHESS</h2><button data-close>Close</button></div>
+  <div class="tabs"><button data-tab="t1" class="on">How to play</button><button data-tab="t2">Pieces</button><button data-tab="t3">Special rules</button><button data-tab="t4">House rules</button></div>
+  <div id="helpbody">
+    <div id="t1" class="tab">
+      <p>Dragonchess is chess fought across three stacked worlds. Each board is 12 squares wide and 8 deep. The <b>Sky</b> floats above, the <b>Ground</b> sits in the middle, and the <b>Underworld</b> lies beneath. A square on one board sits directly above or below the matching square on the next.</p>
+      <h3>Goal</h3>
+      <p>Checkmate the enemy King: attack him so that no move can save him. If the side to move has no legal move and is not in check, the game is a draw (stalemate).</p>
+      <h3>Playing</h3>
+      <ul>
+        <li>Gold moves first, then the sides alternate. Every turn you move exactly one piece.</li>
+        <li>Tap or click one of your pieces. Gold dots show where it can move. Red corners show captures. Purple corners show the Dragon's breath, a capture from afar.</li>
+        <li>Tap a highlighted square to move there. Tap anything else to cancel.</li>
+        <li>You may never make a move that leaves your own King in check.</li>
+        <li><b>Undo</b> takes back your last move (and the computer's reply). <b>Flip</b> turns the boards around. <b>Sound</b> toggles the effects.</li>
+      </ul>
+      <h3>Reading squares</h3>
+      <p>Squares are written as level, file, rank. <b>2g1</b> is the Ground, file g, rank 1 (Gold's King). Level 1 is the Underworld, 2 the Ground, 3 the Sky. Moves read like <b>W2e2-2e3</b>; an x marks a capture, + means check, # means checkmate, and =H marks a promotion to Hero.</p>
+      <h3>The armies</h3>
+      <p>Each side has 42 pieces. <b>Sky:</b> 2 Griffins, 1 Dragon, 6 Sylphs. <b>Ground:</b> 2 Oliphants, 2 Unicorns, 2 Heroes, 2 Thieves, a Cleric, a Mage, the King, a Paladin and 12 Warriors. <b>Underworld:</b> 2 Basilisks, an Elemental and 6 Dwarves.</p>
+    </div>
+    <div id="t2" class="tab" hidden>
+      <p class="legend"><span><span class="sw" style="background:#7fe39a"></span>move only</span><span><span class="sw" style="background:#ff5a5a"></span>capture only</span><span><span class="sw" style="background:#ffd76a"></span>move or capture</span><span><span class="sw" style="background:#d07bff"></span>capture from afar</span></p>
+      <p class="dim">Diagrams show Gold, whose forward is up the page. The outlined board is where the piece stands. Long slides are cut off at the diagram edge.</p>
+      <div id="legend"></div>
+      <div id="pieces"></div>
+    </div>
+    <div id="t3" class="tab" hidden>
+      <h3>The Basilisk's gaze</h3>
+      <p>An enemy piece on the Ground directly above a Basilisk is <b>frozen</b>. It cannot move until the Basilisk leaves or is captured. Frozen pieces show a frost tint and a snowflake. A frozen piece can still be captured, and a frozen piece does not give check.</p>
+      <h3>Dragon's breath</h3>
+      <p>The Dragon can capture a Ground piece directly below it, or one square straight from that spot, while staying in the Sky. That capture is its whole turn.</p>
+      <h3>Changing levels</h3>
+      <p>Only some pieces travel between boards: the Sylph, Griffin, Hero, Cleric, Mage, King, Paladin, Dwarf and Elemental. The Dragon stays in the Sky, the Basilisk stays below, and the Warrior, Oliphant, Unicorn and Thief stay on the Ground.</p>
+      <h3>Promotion</h3>
+      <p>A Warrior or Dwarf that reaches the far rank becomes a Hero.</p>
+      <h3>Draws</h3>
+      <p>Stalemate, the same position three times, 75 moves by each side without a capture or promotion, or only the two Kings left.</p>
+    </div>
+    <div id="t4" class="tab" hidden>
+      <p>This version follows the classic three board Dragonchess from 1985. Where the original wording is unclear, these house rules apply:</p>
+      <ol>
+        <li>The Dragon's breath (its capture onto the Ground) is a capture from afar. The Dragon stays where it is.</li>
+        <li>The Hero's two square diagonal move leaps over the first square.</li>
+        <li>The Mage's two level vertical move needs the Ground square in between to be empty. The Elemental's level change needs the square it passes through (straight above or below it) to be empty.</li>
+        <li>Frozen pieces cannot move and cannot give check, but they can be captured. A frozen King can still be checkmated.</li>
+        <li>Warriors never move two squares at once. There is no en passant and no castling.</li>
+        <li>Warriors and Dwarves always promote to a Hero.</li>
+        <li>A Sylph returning from the Ground to a starting square needs that square empty, and Sylphs never capture on the Ground.</li>
+        <li>A Dwarf promotes when it reaches the far rank on either the Underworld or the Ground.</li>
+        <li>Starting layout: Dragon on 3f1, Elemental on 1g1, King on 2g1, mirrored for Shadow on rank 8.</li>
+        <li>Draws as listed under Special rules.</li>
+      </ol>
+      <p class="dim">The computer opponent: Easy plays loosely and misses threats. Normal looks about three moves deep. Hard thinks longer and deeper.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== Dragonchess rules engine ===== */
+// Levels: 0 = Underworld (level 1), 1 = Ground (level 2), 2 = Sky (level 3)
+// Piece = type | color<<4  (color 0 = Gold, 1 = Shadow)
+const T_S=1,T_G=2,T_R=3,T_W=4,T_O=5,T_U=6,T_H=7,T_T=8,T_C=9,T_M=10,T_K=11,T_P=12,T_D=13,T_B=14,T_E=15;
+const LETTER=' SGRWOUHTCMKPDBE';
+const PNAME=['','Sylph','Griffin','Dragon','Warrior','Oliphant','Unicorn','Hero','Thief','Cleric','Mage','King','Paladin','Dwarf','Basilisk','Elemental'];
+const VAL=[0,100,500,800,100,500,250,450,400,900,1100,0,1000,200,300,400];
+const FILES='abcdefghijkl';
+const MATE=1000000;
+function sqi(l,x,y){return (x<0||x>11||y<0||y>7)?-1:l*96+y*12+x;}
+function sqL(s){return (s/96)|0}
+function sqX(s){return s%12}
+function sqY(s){return ((s%96)/12)|0}
+function sqName(s){return (sqL(s)+1)+FILES[sqX(s)]+(sqY(s)+1);}
+const mFrom=m=>m&511, mTo=m=>(m>>9)&511, mFlags=m=>m>>18;
+const F_REMOTE=1,F_PROMO=2;
+
+function initialBoard(){
+  const b=new Int8Array(288);
+  const put=(l,x,y,t,c)=>{b[sqi(l,x,y)]=t|(c<<4)};
+  for(let c=0;c<2;c++){
+    const r0=c?7:0, r1=c?6:1;
+    // Sky
+    put(2,2,r0,T_G,c); put(2,5,r0,T_R,c); put(2,9,r0,T_G,c);
+    for(const x of [0,2,4,6,8,10]) put(2,x,r1,T_S,c);
+    // Ground
+    [T_O,T_U,T_H,T_T,T_C,T_M,T_K,T_P,T_T,T_H,T_U,T_O].forEach((t,x)=>put(1,x,r0,t,c));
+    for(let x=0;x<12;x++) put(1,x,r1,T_W,c);
+    // Underworld
+    put(0,2,r0,T_B,c); put(0,6,r0,T_E,c); put(0,9,r0,T_B,c);
+    for(const x of [1,3,5,7,9,11]) put(0,x,r1,T_D,c);
+  }
+  return b;
+}
+
+function isFrozen(b,s){
+  if(s<96||s>=192) return false;
+  const p=b[s]; if(!p) return false;
+  const q=b[s-96];
+  return q!==0 && (q&15)===T_B && (q>>4)!==(p>>4);
+}
+
+let B,C,OUT,CO;
+function add(fr,to,mode,flags){
+  if(to<0) return; const q=B[to];
+  if(q===0){ if((mode&1)&&!CO) OUT.push(fr|to<<9|(flags|0)<<18); }
+  else if((q>>4)!==C && (mode&2)) OUT.push(fr|to<<9|(flags|0)<<18);
+}
+function slide(fr,l,x,y,dx,dy){
+  for(;;){ x+=dx;y+=dy; if(x<0||x>11||y<0||y>7) return;
+    const to=l*96+y*12+x, q=B[to];
+    if(q===0){ if(!CO) OUT.push(fr|to<<9); }
+    else { if((q>>4)!==C) OUT.push(fr|to<<9); return; } }
+}
+const KDIR=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const ODIR=[[1,0],[-1,0],[0,1],[0,-1]];
+const DDIR=[[1,1],[1,-1],[-1,1],[-1,-1]];
+const NDIR=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+const GDIR=[[2,3],[3,2],[-2,3],[-3,2],[2,-3],[3,-2],[-2,-3],[-3,-2]];
+const SYLPH_FILES=[0,2,4,6,8,10];
+
+function genPiece(s){
+  const p=B[s], t=p&15, l=(s/96)|0, r=s%96, y=(r/12)|0, x=r%12, f=C===0?1:-1, last=C===0?7:0;
+  let i,d;
+  switch(t){
+  case T_S:
+    if(l===2){ add(s,sqi(2,x-1,y+f),1); add(s,sqi(2,x+1,y+f),1); add(s,sqi(2,x,y+f),2); add(s,sqi(1,x,y),2); }
+    else if(l===1){ const up=sqi(2,x,y); add(s,up,1); const sy=C===0?1:6;
+      for(const sx of SYLPH_FILES){ const t2=sqi(2,sx,sy); if(t2!==up) add(s,t2,1);} }
+    break;
+  case T_G:
+    if(l===2){ for(d of GDIR) add(s,sqi(2,x+d[0],y+d[1]),3); for(d of DDIR) add(s,sqi(1,x+d[0],y+d[1]),3); }
+    else if(l===1){ for(d of DDIR){ add(s,sqi(1,x+d[0],y+d[1]),3); add(s,sqi(2,x+d[0],y+d[1]),3);} }
+    break;
+  case T_R:
+    if(l===2){ for(d of DDIR) slide(s,2,x,y,d[0],d[1]); for(d of ODIR) add(s,sqi(2,x+d[0],y+d[1]),3);
+      add(s,sqi(1,x,y),2,F_REMOTE); for(d of ODIR) add(s,sqi(1,x+d[0],y+d[1]),2,F_REMOTE); }
+    break;
+  case T_W:
+    if(l===1){ const pr=(y+f===last)?F_PROMO:0; add(s,sqi(1,x,y+f),1,pr); add(s,sqi(1,x-1,y+f),2,pr); add(s,sqi(1,x+1,y+f),2,pr); }
+    break;
+  case T_O: if(l===1) for(d of ODIR) slide(s,1,x,y,d[0],d[1]); break;
+  case T_U: if(l===1) for(d of NDIR) add(s,sqi(1,x+d[0],y+d[1]),3); break;
+  case T_T: if(l===1) for(d of DDIR) slide(s,1,x,y,d[0],d[1]); break;
+  case T_H:
+    if(l===1){ for(d of DDIR){ add(s,sqi(1,x+d[0],y+d[1]),3); add(s,sqi(1,x+2*d[0],y+2*d[1]),3);
+        add(s,sqi(0,x+d[0],y+d[1]),3); add(s,sqi(2,x+d[0],y+d[1]),3);} }
+    else for(d of DDIR) add(s,sqi(1,x+d[0],y+d[1]),3);
+    break;
+  case T_C:
+    for(d of KDIR) add(s,sqi(l,x+d[0],y+d[1]),3);
+    if(l<2) add(s,sqi(l+1,x,y),3); if(l>0) add(s,sqi(l-1,x,y),3);
+    break;
+  case T_M:
+    if(l===1){ for(d of KDIR) slide(s,1,x,y,d[0],d[1]); add(s,sqi(0,x,y),3); add(s,sqi(2,x,y),3); }
+    else { for(d of ODIR) add(s,sqi(l,x+d[0],y+d[1]),3); add(s,sqi(1,x,y),3);
+      if(B[sqi(1,x,y)]===0) add(s,sqi(2-l,x,y),3); }
+    break;
+  case T_K:
+    if(l===1){ for(d of KDIR) add(s,sqi(1,x+d[0],y+d[1]),3); add(s,sqi(0,x,y),3); add(s,sqi(2,x,y),3); }
+    else add(s,sqi(1,x,y),3);
+    break;
+  case T_P:
+    for(d of KDIR) add(s,sqi(l,x+d[0],y+d[1]),3);
+    if(l===1) for(d of NDIR) add(s,sqi(1,x+d[0],y+d[1]),3);
+    for(const dl of [-1,1]){ const L=l+dl; if(L<0||L>2) continue; for(d of ODIR) add(s,sqi(L,x+2*d[0],y+2*d[1]),3); }
+    if(l!==1){ const L=2-l; for(d of ODIR) add(s,sqi(L,x+d[0],y+d[1]),3); }
+    break;
+  case T_D: {
+    const pr=(y+f===last)?F_PROMO:0;
+    add(s,sqi(l,x,y+f),1,pr); add(s,sqi(l,x-1,y),1); add(s,sqi(l,x+1,y),1);
+    add(s,sqi(l,x-1,y+f),2,pr); add(s,sqi(l,x+1,y+f),2,pr);
+    if(l===0) add(s,sqi(1,x,y),2); else if(l===1) add(s,sqi(0,x,y),1);
+    break; }
+  case T_B:
+    if(l===0){ add(s,sqi(0,x,y+f),3); add(s,sqi(0,x-1,y+f),3); add(s,sqi(0,x+1,y+f),3); add(s,sqi(0,x,y-f),1); }
+    break;
+  case T_E:
+    if(l===0){
+      for(d of ODIR){ const t1=sqi(0,x+d[0],y+d[1]); add(s,t1,3); if(t1>=0&&B[t1]===0) add(s,sqi(0,x+2*d[0],y+2*d[1]),3); }
+      for(d of DDIR) add(s,sqi(0,x+d[0],y+d[1]),1);
+      if(B[sqi(1,x,y)]===0) for(d of ODIR) add(s,sqi(1,x+d[0],y+d[1]),3);
+    } else if(l===1){ if(B[sqi(0,x,y)]===0) for(d of ODIR) add(s,sqi(0,x+d[0],y+d[1]),3); }
+    break;
+  }
+}
+function genMoves(b,c,out,capOnly){
+  B=b;C=c;OUT=out;CO=!!capOnly;
+  for(let s=0;s<288;s++){ const p=b[s]; if(p===0||(p>>4)!==c) continue; if(s>=96&&s<192&&isFrozen(b,s)) continue; genPiece(s); }
+  return out;
+}
+function findKing(b,c){ const k=T_K|(c<<4); for(let s=0;s<288;s++) if(b[s]===k) return s; return -1; }
+function attacked(b,s,by){ const a=genMoves(b,by,[],true); for(const m of a) if(mTo(m)===s) return true; return false; }
+function inCheck(b,c){ const k=findKing(b,c); return k>=0 && attacked(b,k,1-c); }
+function makeMove(b,m){ // returns captured piece
+  const f=m&511,t=(m>>9)&511,fl=m>>18, cap=b[t];
+  if(fl&F_REMOTE){ b[t]=0; return cap; }
+  b[t]=(fl&F_PROMO)?((b[f]&16)|T_H):b[f]; b[f]=0; return cap;
+}
+function unmakeMove(b,m,cap,mover){
+  const f=m&511,t=(m>>9)&511,fl=m>>18;
+  if(fl&F_REMOTE){ b[t]=cap; return; }
+  b[f]=mover; b[t]=cap;
+}
+function legalMoves(b,c){
+  const ps=genMoves(b,c,[]), out=[];
+  for(const m of ps){ const mv=b[mFrom(m)], cap=makeMove(b,m); if(!inCheck(b,c)) out.push(m); unmakeMove(b,m,cap,mv); }
+  return out;
+}
+
+/* ===== AI ===== */
+const CENT=new Int16Array(96);
+for(let y=0;y<8;y++)for(let x=0;x<12;x++) CENT[y*12+x]=Math.round((5.5-Math.abs(x-5.5))*2+(3.5-Math.abs(y-3.5))*3);
+function evaluate(b,c){
+  let sc=0;
+  for(let s=0;s<288;s++){ const p=b[s]; if(!p) continue; const t=p&15, col=p>>4; let v=VAL[t];
+    const r=s%96, y=(r/12)|0, l=(s/96)|0;
+    if(t===T_K){ v=(l===1)?20:-40; }
+    else {
+      if(l===1 && isFrozen(b,s)) v=v*0.8;
+      if(t===T_W||t===T_D){ const adv=col===0?y:7-y; v+=adv*adv*3; }
+      v+=CENT[r];
+    }
+    sc+= col===0?v:-v; }
+  return c===0?sc:-sc;
+}
+let nodes=0,deadline=0,aborted=false;
+function orderScore(b,m){ const cap=b[mTo(m)]; let s=0; if(cap) s=VAL[cap&15]*10-VAL[b[mFrom(m)]&15]/10+10000; if(mFlags(m)&F_PROMO) s+=4000; return s; }
+function sortMoves(b,ms){ const sc=ms.map(m=>orderScore(b,m)); const idx=ms.map((_,i)=>i).sort((a,c)=>sc[c]-sc[a]); return idx.map(i=>ms[i]); }
+function qs(b,c,alpha,beta,d){
+  if((++nodes&2047)===0 && performance.now()>deadline) aborted=true;
+  if(aborted) return 0;
+  const stand=evaluate(b,c); if(stand>=beta) return stand; if(stand>alpha) alpha=stand;
+  if(d>=4) return stand;
+  const ms=sortMoves(b,genMoves(b,c,[],true));
+  for(const m of ms){ if((b[mTo(m)]&15)===T_K) return MATE; }
+  for(const m of ms){ const mv=b[mFrom(m)], cap=makeMove(b,m); const sc=-qs(b,1-c,-beta,-alpha,d+1); unmakeMove(b,m,cap,mv);
+    if(aborted) return 0; if(sc>=beta) return sc; if(sc>alpha) alpha=sc; }
+  return alpha;
+}
+function negamax(b,c,depth,alpha,beta,ply){
+  if((++nodes&2047)===0 && performance.now()>deadline) aborted=true;
+  if(aborted) return 0;
+  if(depth<=0) return qs(b,c,alpha,beta,0);
+  let ms=genMoves(b,c,[]);
+  for(const m of ms){ if((b[mTo(m)]&15)===T_K) return MATE-ply; }
+  ms=sortMoves(b,ms);
+  let best=-Infinity;
+  for(const m of ms){ const mv=b[mFrom(m)], cap=makeMove(b,m); const sc=-negamax(b,1-c,depth-1,-beta,-alpha,ply+1); unmakeMove(b,m,cap,mv);
+    if(aborted) return 0;
+    if(sc>best){best=sc; if(sc>alpha){alpha=sc; if(alpha>=beta) break;}} }
+  if(best<=-MATE+500){ if(!inCheck(b,c)) return 0; if(ms.length===0) return -MATE+ply; }
+  return best;
+}
+function chooseMove(b0,c,level){
+  const b=Int8Array.from(b0);
+  let root=legalMoves(b,c); if(!root.length) return 0;
+  if(level==='easy'){
+    // shallow and noisy: 1-ply with capture check, plus big randomness
+    deadline=performance.now()+800; aborted=false;
+    let best=root[0],bs=-Infinity;
+    for(const m of root){ const mv=b[mFrom(m)],cap=makeMove(b,m); let sc=-qs(b,1-c,-Infinity,Infinity,3); unmakeMove(b,m,cap,mv);
+      sc+= (Math.random()-0.5)*600; if(sc>bs){bs=sc;best=m;} }
+    return best;
+  }
+  const maxD = level==='hard'?5:3, time = level==='hard'?3500:1500;
+  deadline=performance.now()+time; nodes=0;
+  root=sortMoves(b,root);
+  let bestMove=root[0];
+  for(let d=1; d<=maxD; d++){
+    aborted=false; let alpha=-Infinity, cur=null, curS=-Infinity; const scores=[];
+    for(const m of root){ const mv=b[mFrom(m)],cap=makeMove(b,m); let sc=-negamax(b,1-c,d-1,-Infinity,-alpha+1,1); unmakeMove(b,m,cap,mv);
+      if(aborted) break; sc+=Math.random()*6; scores.push([m,sc]);
+      if(sc>curS){curS=sc;cur=m; if(sc>alpha) alpha=sc;} }
+    if(aborted){ if(cur && scores.length && cur!==bestMove && curS>-MATE/2 && scores[0][0]===bestMove && curS>scores[0][1]) bestMove=cur; break; }
+    bestMove=cur; scores.sort((a,c)=>c[1]-a[1]); root=scores.map(s=>s[0]);
+    if(curS>MATE/2) break;
+  }
+  return bestMove;
+}
+
+/* ===== Original pixel art (14x14). o=outline b=base h=highlight s=shade a=accent ===== */
+const SPR={};
+SPR[T_S]=[
+'......oo......',
+'.....ohho.....',
+'.....obao.....',
+'oo....oo....oo',
+'ohoo.obbo.ooho',
+'ohhhoobbooshho',
+'.ohhhobbohhho.',
+'..ooobbbsooo..',
+'....obbbbo....',
+'...obbhbbso...',
+'...obbbbbso...',
+'..obbbbbbbso..',
+'..oooooooooo..',
+'..............'];
+SPR[T_G]=[
+'.....oooo.....',
+'...oohhhboo...',
+'..ohhbbbbbbo..',
+'..obbbaobbbsoo',
+'.ohbbbbbbbosso',
+'.ohbbbbbbbo.o.',
+'ohhbbsbbbo....',
+'ohbbsbbbbbo...',
+'.obsbbbbbbo...',
+'.osbbsbbbbo...',
+'..oobbbbbso...',
+'..obbbbbbbso..',
+'..oooooooooo..',
+'..............'];
+SPR[T_R]=[
+'.o..........o.',
+'.ho........oh.',
+'..ho.oooo.oh..',
+'...obhbbbbo...',
+'oo.obabbabo.oo',
+'ohoobbbbbboobo',
+'ohhobbsbsbohbo',
+'.ohobbbbbbobo.',
+'..oobobbobo...',
+'...obbbbbbo...',
+'...oobbbboo...',
+'..obbbbbbbbo..',
+'..oooooooooo..',
+'..............'];
+SPR[T_W]=[
+'..........oo..',
+'.........oho..',
+'....oooo.oo...',
+'...ohhbbo.o...',
+'...obbbbo.o...',
+'...oooooo.o...',
+'...obbbbo.o...',
+'..oobbbboooo..',
+'.ohbbbbbbbbo..',
+'.obbbsbbbo.o..',
+'..obbbbbo..o..',
+'..obbbbbbo.o..',
+'..oooooooooo..',
+'..............'];
+SPR[T_O]=[
+'..............',
+'.....oooooo...',
+'...oohbbbbboo.',
+'..ohbbbbbbbbbo',
+'.ohbabbbbbbbbo',
+'.obbbbbbbbbbso',
+'ohbsobbbbbbbso',
+'ohso.obbbbbbso',
+'oho..obsooobso',
+'oo.hhobbo.obbo',
+'.....obbo.obbo',
+'....oobbooobbo',
+'..oooooooooooo',
+'..............'];
+SPR[T_U]=[
+'h.............',
+'.ho...........',
+'..ho..oo......',
+'...hooboo.....',
+'...obbbbboo...',
+'..obabbbbbho..',
+'.obbbbbbbbbho.',
+'obbbbobbbbbbo.',
+'osbbo.obbbbbo.',
+'.oooo.obbbbo..',
+'.....obbbbbo..',
+'....obbbbbbbo.',
+'...oooooooooo.',
+'..............'];
+SPR[T_H]=[
+'.....o........',
+'....oho.......',
+'....oho.......',
+'....oho.oooo..',
+'....ohoohhbbo.',
+'....ohoobbbbo.',
+'..ooooooaoaoo.',
+'...oo.obbbbo..',
+'.....oobbbbo..',
+'....obbhbbbbo.',
+'....obbbbbbso.',
+'...obbbbbbbbso',
+'...ooooooooooo',
+'..............'];
+SPR[T_T]=[
+'.....oooo.....',
+'....ohhbbo....',
+'...ohbbbbbo...',
+'..ohboooobbo..',
+'..obooaoaobo..',
+'..obboooobbo..',
+'...obbbbbbo...',
+'..oobbbbbboo.o',
+'.ohbsbbbbsboho',
+'.obbbsbbsbboo.',
+'..obbbbbbbbo..',
+'..obbbbbbbbbo.',
+'..oooooooooooo',
+'..............'];
+SPR[T_C]=[
+'......oo......',
+'.....ohbo.....',
+'....ohbabo....',
+'....ohaaabo...',
+'....ohbabbo...',
+'....oobbbbo...',
+'....obbbbbo...',
+'...oooooooo...',
+'...obbbbbbo...',
+'..obbbabbbbo..',
+'..obbaaabbso..',
+'.obbbbabbbbso.',
+'.oooooooooooo.',
+'..............'];
+SPR[T_M]=[
+'.......oo.....',
+'......ohbo..a.',
+'.....ohbbo.aaa',
+'....ohbabbo.a.',
+'...ohbbbbbbo.o',
+'.ooooooooooooo',
+'...oaoboaobo.o',
+'....obbbbbo..o',
+'...ohbbbbbboho',
+'..ohbbbbbbbbbo',
+'..obbbsbbbsbbo',
+'.obbbbbsbbbbso',
+'.ooooooooooooo',
+'..............'];
+SPR[T_K]=[
+'......oo......',
+'.....oaao.....',
+'.o....oo....o.',
+'oao..ohho..oao',
+'ohbo.ohbo.ohbo',
+'ohbbohbbbohbbo',
+'ohbbbbbbbbbbbo',
+'ohbabbbabbbabo',
+'ohbbbbbbbbbbso',
+'.oooooooooooo.',
+'..obbbbbbbbo..',
+'.obbbbbbbbbbo.',
+'.oooooooooooo.',
+'..............'];
+SPR[T_P]=[
+'..oooooooooo..',
+'.ohhhhbbbbbbo.',
+'.ohbbbbabbbso.',
+'.ohbbbbabbbso.',
+'.ohbaaaaaaaso.',
+'.ohbbbbabbbso.',
+'.ohbbbbabbbso.',
+'..obbbbabbso..',
+'..obbbbabbso..',
+'...obbbbbso...',
+'....obbbso....',
+'.....obso.....',
+'......oo......',
+'..............'];
+SPR[T_D]=[
+'.........ooo..',
+'...oooo.ohhbo.',
+'..ohhbbo.ohbo.',
+'.ohbbbbbo.oo..',
+'.oooooooo.o...',
+'.obobbobo.o...',
+'.obbbbbbo.o...',
+'.osssssso.o...',
+'..osssso.oo...',
+'.oobssbooo....',
+'ohbbbbbbbo....',
+'obbbbbbbbbo...',
+'oooooooooooo..',
+'..............'];
+SPR[T_B]=[
+'.....oooo.....',
+'...oohhbboo...',
+'..ohbaabbbbo..',
+'..obbbbbbbbbo.',
+'..ooobbbooooo.',
+'.a..obbo......',
+'....obbbo.....',
+'.....obbbo....',
+'...ooobbbbo...',
+'..ohhbbbbbbo..',
+'.ohbbbsssbbbo.',
+'.obbbbbbbbbso.',
+'..ooooooooooo.',
+'..............'];
+SPR[T_E]=[
+'......o.......',
+'.....oho...o..',
+'....ohbo..oho.',
+'...ohbbo.ohbo.',
+'..ohbbbboobbo.',
+'..obbabbbbbbo.',
+'.ohbaaabbbbso.',
+'.obbbabbbbbso.',
+'.obbbbbbbabso.',
+'.obbsbbbbbbso.',
+'..obbsbbbbso..',
+'...oobbbsoo...',
+'.....oooo.....',
+'..............'];
+const PAL=[
+  {o:'#24102e',b:'#e3b04b',h:'#fff1b8',s:'#a3702a',a:'#7b2fb0'}, // Gold
+  {o:'#0d0618',b:'#a275e0',h:'#e8d6ff',s:'#5d3a99',a:'#ffcf4a'}  // Shadow
+];
+
+/* ===== Game UI ===== */
+(function(){
+const $=id=>document.getElementById(id);
+const CELL=16, LBL=9, TOP=12, FOOT=9, BW=LBL+12*CELL+3, BH=TOP+8*CELL+FOOT, GAP=8;
+const LVNAME=['UNDERWORLD','GROUND','SKY'];
+const SIDE=['Gold','Shadow'];
+const BOARDCOL=[
+  {l:'#5a2633',d:'#3d1822',sp1:'#7a3a2c',sp2:'#2a0f17',acc:'#ff8a4a'},
+  {l:'#584668',d:'#3b2d4a',sp1:'#6b5a7c',sp2:'#2b2036',acc:'#9fd08a'},
+  {l:'#3b4088',d:'#272a62',sp1:'#5157aa',sp2:'#1c1e4a',acc:'#dcdcff'}];
+
+/* ---------- state ---------- */
+let G=null; // game
+let settings={mode:'ai',level:'normal',human:0};
+let flip=false, sel=-1, selMoves=[], hover=-1, anim=null, thinking=false, muted=false;
+try{ muted=localStorage.getItem('dc_muted')==='1'; }catch(e){}
+
+function newGame(opts){
+  Object.assign(settings,opts||{});
+  G={board:initialBoard(), turn:0, hist:[], moves:[], last:null, quiet:0, keys:{}, over:null, caps:[[],[]]};
+  flip = settings.mode==='ai' && settings.human===1;
+  sel=-1; selMoves=[]; recordKey();
+  refresh(); maybeAI();
+}
+function posKey(){ return G.turn+':'+G.board.join(','); }
+function recordKey(){ const k=posKey(); G.keys[k]=(G.keys[k]||0)+1; return G.keys[k]; }
+
+/* ---------- sprites ---------- */
+const sprCache={};
+function spriteCanvas(t,c,scale){
+  const key=t+'_'+c+'_'+scale; if(sprCache[key]) return sprCache[key];
+  const cv=document.createElement('canvas'); cv.width=cv.height=16*scale; const x=cv.getContext('2d');
+  const rows=SPR[t], pal=PAL[c];
+  // drop shadow
+  x.fillStyle='rgba(0,0,0,0.45)';
+  for(let r=0;r<14;r++)for(let q=0;q<14;q++){ if(rows[r][q]!=='.') x.fillRect((q+2)*scale,(r+2)*scale,scale,scale); }
+  for(let r=0;r<14;r++)for(let q=0;q<14;q++){ const ch=rows[r][q]; if(ch==='.') continue; x.fillStyle=pal[ch]; x.fillRect((q+1)*scale,(r+1)*scale,scale,scale); }
+  sprCache[key]=cv; return cv;
+}
+/* square textures */
+function rng(seed){ return ()=>{ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }; }
+const tiles=[];
+function buildTiles(){
+  for(let l=0;l<3;l++){ tiles[l]=[];
+    for(let k=0;k<2;k++){ const cv=document.createElement('canvas'); cv.width=cv.height=16; const x=cv.getContext('2d'); const bc=BOARDCOL[l];
+      x.fillStyle=k?bc.d:bc.l; x.fillRect(0,0,16,16); const R=rng(l*7+k*3+11);
+      for(let i=0;i<14;i++){ x.fillStyle=R()<0.5?bc.sp1:bc.sp2; x.fillRect((R()*16)|0,(R()*16)|0,1,1); }
+      if(l===2&&k===1){ x.fillStyle=bc.acc; x.fillRect((R()*14+1)|0,(R()*14+1)|0,1,1); }
+      if(l===0){ x.fillStyle=k?'#4f1f22':'#6e3030'; const yy=(R()*12+2)|0; x.fillRect(2,yy,3,1); x.fillRect(5,yy+1,3,1); }
+      if(l===1){ x.fillStyle=k?'#433553':'#665578'; x.fillRect(0,15,16,1); x.fillRect(15,0,1,16); }
+      tiles[l][k]=cv; }
+  }
+}
+
+/* ---------- layout ---------- */
+let layout='h', LW=0, LH=0, K=1, cssScale=1;
+const cv=$('board'), ctx=cv.getContext('2d');
+function blockOrigin(l){ // logical px of a level block
+  const order=[2,1,0]; const i=order.indexOf(l);
+  return layout==='h' ? [i*(BW+GAP),0] : [0,i*(BH+GAP)];
+}
+function sqPos(s){ const l=sqL(s); let x=sqX(s), y=sqY(s); if(flip){x=11-x;} else {y=7-y;} if(flip) y=y; const o=blockOrigin(l);
+  return [o[0]+LBL+x*CELL, o[1]+TOP+(flip?y:y)*CELL]; }
+function posToSq(px,py){
+  for(let l=0;l<3;l++){ const o=blockOrigin(l); const gx=Math.floor((px-o[0]-LBL)/CELL), gy=Math.floor((py-o[1]-TOP)/CELL);
+    if(gx>=0&&gx<12&&gy>=0&&gy<8){ const x=flip?11-gx:gx, y=flip?gy:7-gy; return sqi(l,x,y); } }
+  return -1;
+}
+function doLayout(){
+  const app=$('app'), vw=window.innerWidth, vh=window.innerHeight, dpr=window.devicePixelRatio||1;
+  const hW=3*BW+2*GAP, hH=BH, vW=BW, vH=3*BH+2*GAP;
+  let mode, s;
+  if(vw<720){ mode='m'; s=Math.min((vw-16)/vW, 4); }
+  else { const sh=Math.min((vw-24)/hW,(vh-230)/hH), sv=Math.min((vw-330)/vW,(vh-24)/vH); if(sh>=sv){mode='h';s=sh;} else {mode='v';s=sv;} }
+  layout = mode==='h'?'h':'v';
+  app.className='lay-'+mode;
+  LW = layout==='h'?hW:vW; LH = layout==='h'?hH:vH;
+  K=Math.max(1,Math.floor(s*dpr)); cssScale = (s*dpr>=1.5)? K/dpr : s;
+  cv.width=LW*K; cv.height=LH*K; cv.style.width=Math.round(LW*cssScale)+'px'; cv.style.height=Math.round(LH*cssScale)+'px';
+  document.documentElement.style.setProperty('--bw', Math.round(LW*cssScale)+'px');
+  draw();
+}
+
+/* ---------- drawing ---------- */
+function txt(str,x,y,col,align){ ctx.font=(8*K)+'px NocturnePixel'; ctx.textBaseline='alphabetic'; ctx.fillStyle=col; ctx.textAlign=align||'left'; ctx.fillText(str,x*K,(y)*K); }
+function rect(x,y,w,h,col){ ctx.fillStyle=col; ctx.fillRect(x*K,y*K,w*K,h*K); }
+function frame(x,y,w,h,col){ rect(x,y,w,1,col); rect(x,y+h-1,w,1,col); rect(x,y,1,h,col); rect(x+w-1,y,1,h,col); }
+let tick=0;
+function draw(){
+  if(!G) return; ctx.imageSmoothingEnabled=false;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const kingC = G.over?-1:G.turn, chk = !G.over && inCheck(G.board,G.turn), ks = chk?findKing(G.board,G.turn):-1;
+  for(let l=2;l>=0;l--){
+    const [ox,oy]=blockOrigin(l);
+    // frame + title
+    rect(ox,oy+TOP-2,BW,8*CELL+4,'#120a1c');
+    frame(ox+LBL-2,oy+TOP-2,12*CELL+4,8*CELL+4,'#c9973f');
+    frame(ox+LBL-1,oy+TOP-1,12*CELL+2,8*CELL+2,'#3a2350');
+    txt((l+1)+'  '+LVNAME[l], ox+LBL, oy+8, ['#ff9a6a','#c8b0e8','#9fb4ff'][l]);
+    for(let gy=0;gy<8;gy++) for(let gx=0;gx<12;gx++){ const x=flip?11-gx:gx, y=flip?gy:7-gy; ctx.drawImage(tiles[l][(x+y)&1?0:1],(ox+LBL+gx*CELL)*K,(oy+TOP+gy*CELL)*K,CELL*K,CELL*K); }
+    for(let g=0;g<12;g++){ const x=flip?11-g:g; txt(FILES[x], ox+LBL+g*CELL+5, oy+TOP+8*CELL+9, '#8a76a8'); }
+    for(let g=0;g<8;g++){ const y=flip?g:7-g; txt(String(y+1), ox+1, oy+TOP+g*CELL+11, '#8a76a8'); }
+  }
+  // last move
+  if(G.last){ for(const s of [G.last.from,G.last.to]){ const [x,y]=sqPos(s); rect(x,y,CELL,CELL,'rgba(255,214,110,0.18)'); frame(x,y,CELL,CELL,'rgba(255,214,110,0.45)'); } }
+  // hover
+  if(hover>=0 && !thinking){ const [x,y]=sqPos(hover); frame(x,y,CELL,CELL,'rgba(255,255,255,0.35)'); }
+  // selected
+  if(sel>=0){ const [x,y]=sqPos(sel); rect(x,y,CELL,CELL,'rgba(255,200,80,0.30)'); frame(x,y,CELL,CELL,'#ffd76a'); frame(x+1,y+1,CELL-2,CELL-2,'#8a5a14'); }
+  if(ks>=0){ const [x,y]=sqPos(ks); const a=0.35+0.25*Math.sin(tick/6); rect(x,y,CELL,CELL,'rgba(255,40,60,'+a+')'); frame(x,y,CELL,CELL,'#ff4d5e'); }
+  // pieces
+  for(let s=0;s<288;s++){ const p=G.board[s]; if(!p) continue; if(anim && (s===anim.to) && anim.hideTo) continue;
+    const [x,y]=sqPos(s); ctx.drawImage(spriteCanvas(p&15,p>>4,1),x*K,y*K,16*K,16*K);
+    if(isFrozen(G.board,s)){ rect(x,y,CELL,CELL,'rgba(120,200,255,0.22)'); drawFlake(x+10,y+1); } }
+  // moves
+  for(const m of selMoves){ const t=mTo(m), [x,y]=sqPos(t), fl=mFlags(m);
+    if(G.board[t]){ const col=(fl&F_REMOTE)?'#d07bff':'#ff5a5a';
+      for(const [cx,cy] of [[0,0],[CELL-3,0],[0,CELL-3],[CELL-3,CELL-3]]){ rect(x+cx,y+cy,3,1,col); rect(x+cx+((cx>0)?2:0),y+cy,1,3,col); rect(x+cx,y+cy+((cy>0)?2:0),3,1,col);} }
+    else { rect(x+6,y+5,4,6,'#1a0d24'); rect(x+5,y+6,6,4,'#1a0d24'); rect(x+6,y+6,4,4,'#ffd76a'); rect(x+7,y+7,1,1,'#fff6c8'); } }
+  // animation sprite
+  if(anim){ const p=anim.piece; ctx.drawImage(spriteCanvas(p&15,p>>4,1),anim.x*K,anim.y*K,16*K,16*K); }
+  if(anim && anim.zap){ const [x,y]=sqPos(anim.zap); const a=anim.zapA; rect(x,y,CELL,CELL,'rgba(255,120,40,'+a+')'); }
+}
+function drawFlake(x,y){ const c='#bfe9ff'; rect(x+2,y,1,5,c); rect(x,y+2,5,1,c); rect(x+1,y+1,1,1,c); rect(x+3,y+1,1,1,c); rect(x+1,y+3,1,1,c); rect(x+3,y+3,1,1,c); }
+
+/* ---------- sound ---------- */
+let AC=null;
+function tone(freq,dur,type,vol,slide,delay){
+  if(muted) return; try{
+    if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)();
+    const t0=AC.currentTime+(delay||0), o=AC.createOscillator(), g=AC.createGain();
+    o.type=type||'square'; o.frequency.setValueAtTime(freq,t0); if(slide) o.frequency.exponentialRampToValueAtTime(slide,t0+dur);
+    g.gain.setValueAtTime((vol||0.06),t0); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0+dur+0.02);
+  }catch(e){}
+}
+const sfx={
+  select:()=>tone(660,0.06,'square',0.04),
+  move:()=>{tone(180,0.09,'triangle',0.12,90);},
+  capture:()=>{tone(320,0.12,'sawtooth',0.07,60); tone(90,0.15,'triangle',0.12,50,0.03);},
+  check:()=>{tone(880,0.12,'square',0.05); tone(660,0.18,'square',0.05,null,0.12);},
+  win:()=>{[523,659,784,1046].forEach((f,i)=>tone(f,0.25,'square',0.05,null,i*0.14));},
+  lose:()=>{[392,330,262,196].forEach((f,i)=>tone(f,0.3,'triangle',0.08,null,i*0.16));},
+  freeze:()=>tone(1400,0.2,'sine',0.05,700)
+};
+
+/* ---------- notation ---------- */
+function moveText(b,m){
+  const f=mFrom(m),t=mTo(m),fl=mFlags(m),p=b[f],cap=b[t];
+  let s=LETTER[p&15]+sqName(f)+(cap?'x':'-')+sqName(t);
+  if(fl&F_REMOTE) s=LETTER[p&15]+sqName(f)+' breath x'+sqName(t);
+  if(fl&F_PROMO) s+='=H';
+  return s;
+}
+
+/* ---------- moves ---------- */
+function doMove(m, fromAI){
+  const b=G.board, f=mFrom(m), t=mTo(m), fl=mFlags(m), piece=b[f], cap=b[t];
+  let txt_=moveText(b,m);
+  G.hist.push({board:Int8Array.from(b), turn:G.turn, last:G.last, quiet:G.quiet, moves:G.moves.length, caps:[G.caps[0].slice(),G.caps[1].slice()], keys:Object.assign({},G.keys)});
+  // animation
+  const [sx,sy]=sqPos(f), [tx,ty]=sqPos(t);
+  makeMove(b,m);
+  if(cap) G.caps[G.turn].push(cap);
+  G.quiet = (cap||(fl&F_PROMO))?0:G.quiet+1;
+  G.last={from:f,to:t};
+  const opp=1-G.turn; G.turn=opp;
+  const legal=legalMoves(b,opp), chk=inCheck(b,opp);
+  if(chk) txt_+= legal.length?'+':'#';
+  G.moves.push(txt_);
+  // freeze happened?
+  let froze=false; if((piece&15)===T_B && t<96){ const above=b[t+96]; if(above && (above>>4)!==(piece>>4)) froze=true; }
+  if(t>=96&&t<192&&isFrozen(b,t)) froze=true;
+  const rep=recordKey();
+  if(!legal.length) G.over= chk?{winner:1-opp,why:'checkmate'}:{winner:-1,why:'stalemate'};
+  else if(rep>=3) G.over={winner:-1,why:'threefold repetition'};
+  else if(G.quiet>=150) G.over={winner:-1,why:'75 moves without a capture'};
+  else if(onlyKings(b)) G.over={winner:-1,why:'only the Kings remain'};
+  sel=-1; selMoves=[];
+  if(fl&F_REMOTE){ startAnim({piece:0,zap:t}); }
+  else startAnim({piece:b[t], from:[sx,sy], to:[tx,ty], tsq:t});
+  if(cap) sfx.capture(); else sfx.move();
+  if(froze) setTimeout(sfx.freeze,120);
+  if(G.over){ setTimeout(()=>{ (G.over.winner>=0 && settings.mode==='ai' && G.over.winner!==settings.human)?sfx.lose():sfx.win(); showOver(); },350); }
+  else if(chk) setTimeout(sfx.check,150);
+  refresh();
+  maybeAI();
+}
+function onlyKings(b){ for(let s=0;s<288;s++){ const p=b[s]; if(p && (p&15)!==T_K) return false; } return true; }
+function startAnim(a){
+  const t0=performance.now(), D=a.zap?320:170;
+  anim={piece:a.piece, x:a.from?a.from[0]:0, y:a.from?a.from[1]:0, to:a.tsq, hideTo:!!a.from, zap:a.zap||null, zapA:0.8};
+  if(!a.from && !a.zap){anim=null;return;}
+  function step(now){ const k=Math.min(1,(now-t0)/D), e=1-Math.pow(1-k,3);
+    if(a.from){ anim.x=a.from[0]+(a.to[0]-a.from[0])*e; anim.y=a.from[1]+(a.to[1]-a.from[1])*e - Math.sin(k*Math.PI)*4; }
+    else { anim.zapA=0.8*(1-k); }
+    if(!a.from) anim.piece=0;
+    draw(); if(k<1) requestAnimationFrame(step); else { anim=null; draw(); } }
+  if(!a.from){ anim.piece=null; }
+  requestAnimationFrame(step);
+}
+function maybeAI(){
+  if(!G||G.over||settings.mode!=='ai'||G.turn===settings.human) return;
+  thinking=true; refresh();
+  setTimeout(()=>{ const m=chooseMove(G.board,G.turn,settings.level); thinking=false; if(m) doMove(m,true); else refresh(); }, 380);
+}
+
+/* ---------- input ---------- */
+function evToSq(e){ const r=cv.getBoundingClientRect(); const px=(e.clientX-r.left)/r.width*LW, py=(e.clientY-r.top)/r.height*LH; return posToSq(px,py); }
+cv.addEventListener('click',e=>{
+  if(!G||G.over||thinking||anim) return; if(settings.mode==='ai'&&G.turn!==settings.human) return;
+  const s=evToSq(e); if(s<0){ sel=-1; selMoves=[]; refresh(); return; }
+  const mv=selMoves.find(m=>mTo(m)===s); if(mv){ doMove(mv); return; }
+  const p=G.board[s];
+  if(p && (p>>4)===G.turn){ sel=s; selMoves=legalMoves(G.board,G.turn).filter(m=>mFrom(m)===s); sfx.select(); }
+  else { sel=-1; selMoves=[]; }
+  refresh();
+});
+cv.addEventListener('mousemove',e=>{ const s=evToSq(e); if(s!==hover){ hover=s; draw(); showInfo(); } });
+cv.addEventListener('mouseleave',()=>{ hover=-1; draw(); showInfo(); });
+
+/* ---------- panel ---------- */
+function refresh(){
+  if(!G) return;
+  const st=$('status'); let msg;
+  if(G.over){ msg = G.over.winner<0 ? 'Draw: '+G.over.why : SIDE[G.over.winner]+' wins by '+G.over.why+'!'; }
+  else { msg = thinking ? SIDE[G.turn]+' is thinking...' : SIDE[G.turn]+' to move'; if(inCheck(G.board,G.turn)) msg+='  CHECK!'; }
+  st.textContent=msg; $('chip').className='chip c'+(G.over? (G.over.winner<0?'d':G.over.winner) : G.turn);
+  $('mode').textContent = settings.mode==='ai' ? 'Vs computer ('+settings.level+'), you play '+SIDE[settings.human] : 'Two players, one device';
+  const h=$('hist'); let html='';
+  for(let i=0;i<G.moves.length;i+=2){ html+='<div><span class="n">'+(i/2+1)+'.</span><span>'+G.moves[i]+'</span><span>'+(G.moves[i+1]||'')+'</span></div>'; }
+  h.innerHTML=html||'<div class="dim">No moves yet. Gold moves first.</div>'; h.scrollTop=h.scrollHeight;
+  for(let c=0;c<2;c++){ const el=$('cap'+c); el.innerHTML=''; G.caps[c].slice().sort((a,b)=>VAL[b&15]-VAL[a&15]).forEach(p=>{ const k=spriteCanvas(p&15,p>>4,2); const im=document.createElement('canvas'); im.width=32; im.height=32; im.getContext('2d').drawImage(k,0,0); im.title=PNAME[p&15]; el.appendChild(im); }); }
+  $('undo').disabled = !G.hist.length || thinking;
+  $('mute').textContent = muted?'Sound: off':'Sound: on';
+  showInfo(); draw();
+}
+const SHORT={1:'Sky flier. Steps diagonally forward, captures straight ahead or straight down.',2:'Leaps 3+2 in the Sky; dives diagonally to the Ground and back.',3:'Sky only. Bishop slides, one step straight, breathes fire on the Ground below.',4:'Ground footsoldier. Forward one, captures diagonally. Becomes a Hero.',5:'Ground rook: slides straight.',6:'Ground knight jump.',7:'Leaps 1 or 2 diagonally; hops diagonally between levels.',8:'Ground bishop: slides diagonally.',9:'One step any way, or straight up or down a level.',10:'Queen on the Ground; climbs or sinks one or two levels.',11:'Protect him. One step on the Ground, or up and down.',12:'King steps, knight jumps, and 3D knight jumps between levels.',13:'Underground digger. Captures diagonally forward or straight up.',14:'Freezes the enemy piece directly above it on the Ground.',15:'Underworld force. Rises and sinks between Underworld and Ground.'};
+function showInfo(){
+  const el=$('info'); const s = sel>=0?sel:hover; if(!G||s<0||!G.board[s]){ el.innerHTML='<span class="dim">Tap a piece to see its moves. Open <b>Rules</b> for every piece.</span>'; return; }
+  const p=G.board[s]; el.innerHTML='<b class="c'+(p>>4)+'t">'+SIDE[p>>4]+' '+PNAME[p&15]+'</b> on '+sqName(s)+(isFrozen(G.board,s)?' <span class="ice">FROZEN</span>':'')+'<br>'+SHORT[p&15];
+}
+function undo(){
+  if(!G.hist.length||thinking) return;
+  let n = settings.mode==='ai' ? (G.turn===settings.human?2:1) : 1;
+  if(settings.mode==='ai' && G.over && G.turn!==settings.human) n=1;
+  while(n-- && G.hist.length){ const h=G.hist.pop(); G.board=h.board; G.turn=h.turn; G.last=h.last; G.quiet=h.quiet; G.moves.length=h.moves; G.caps=h.caps; G.keys=h.keys; }
+  if(settings.mode==='ai' && G.turn!==settings.human && G.hist.length){ const h=G.hist.pop(); G.board=h.board; G.turn=h.turn; G.last=h.last; G.quiet=h.quiet; G.moves.length=h.moves; G.caps=h.caps; G.keys=h.keys; }
+  G.over=null; sel=-1; selMoves=[]; refresh(); maybeAI();
+}
+$('undo').onclick=undo;
+$('newg').onclick=()=>openModal('menu');
+$('rules').onclick=()=>{ openModal('help'); };
+$('mute').onclick=()=>{ muted=!muted; try{localStorage.setItem('dc_muted',muted?'1':'0');}catch(e){} refresh(); if(!muted) sfx.select(); };
+$('flip').onclick=()=>{ flip=!flip; draw(); };
+
+/* ---------- modals ---------- */
+function openModal(id){ document.querySelectorAll('.modal').forEach(m=>m.hidden=true); $(id).hidden=false; $('veil').hidden=false; if(id==='help') buildHelp(); }
+function closeModal(){ document.querySelectorAll('.modal').forEach(m=>m.hidden=true); $('veil').hidden=true; }
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal);
+function seg(name){ const g=document.querySelectorAll('[data-seg="'+name+'"] button'); g.forEach(b=>b.onclick=()=>{ g.forEach(x=>x.classList.remove('on')); b.classList.add('on'); menuSync(); }); }
+['mode','level','side'].forEach(seg);
+function segVal(n){ const b=document.querySelector('[data-seg="'+n+'"] .on'); return b?b.dataset.v:null; }
+function menuSync(){ $('aiopts').style.display = segVal('mode')==='ai'?'':'none'; }
+$('start').onclick=()=>{ closeModal(); newGame({mode:segVal('mode'), level:segVal('level'), human:+segVal('side')}); };
+function showOver(){
+  const o=G.over; let t,s;
+  if(o.winner<0){ t='A DRAW'; s='The game ends in a draw by '+o.why+'.'; }
+  else if(settings.mode==='ai'){ t= o.winner===settings.human?'VICTORY!':'DEFEAT'; s= (o.winner===settings.human?'You checkmated the computer. The Nocturne sings of your name.':'The '+SIDE[o.winner]+' host has checkmated your King.'); }
+  else { t=SIDE[o.winner].toUpperCase()+' WINS!'; s=SIDE[o.winner]+' wins by checkmate.'; }
+  $('overT').textContent=t; $('overS').textContent=s; $('overT').className='big c'+(o.winner<0?'d':o.winner)+'t';
+  openModal('over');
+}
+
+/* ---------- help / diagrams ---------- */
+const LEVELS={1:[2,1],2:[2,1],3:[2],4:[1],5:[1],6:[1],7:[1,0,2],8:[1],9:[1,2,0],10:[1,2,0],11:[1,2,0],12:[1,2,0],13:[0,1],14:[0],15:[0,1]};
+const DESC={
+1:'<b>Sky:</b> steps one square diagonally forward. Captures one square straight forward, or the piece directly below it on the Ground. <b>Ground:</b> cannot capture. It flies back to the Sky, either straight up or to any empty Sylph starting square.',
+2:'<b>Sky:</b> leaps 3 squares one way and 2 the other (over anything), or swoops one square diagonally down to the Ground. <b>Ground:</b> steps one square diagonally, staying on the Ground or rising back to the Sky.',
+3:'Never leaves the Sky. Slides any distance diagonally or steps one square straight. Its fiery breath captures the piece directly below on the Ground, or one square straight from there, <b>without moving</b>.',
+4:'Steps one square straight forward and captures one square diagonally forward. Reaching the far rank turns it into a <b>Hero</b>.',
+5:'Slides any distance straight along a rank or file of the Ground, like a chess rook.',
+6:'Jumps like a chess knight on the Ground.',
+7:'<b>Ground:</b> one or two squares diagonally (the two step move leaps), or one square diagonally up to the Sky or down to the Underworld. <b>Sky or Underworld:</b> only one square diagonally back to the Ground.',
+8:'Slides any distance diagonally on the Ground, like a chess bishop.',
+9:'One square in any direction on its board, or straight up or down one level. Works on every board.',
+10:'<b>Ground:</b> moves like a chess queen, or straight up or down one level. <b>Sky or Underworld:</b> one square straight, or straight up or down one or two levels (passing through the Ground needs that square empty).',
+11:'<b>Ground:</b> one square in any direction, or straight up or down one level. <b>Sky or Underworld:</b> can only return straight to the Ground. Lose him and you lose the war.',
+12:'One square in any direction on its board. On the Ground it also jumps like a knight. From any board it can make a <b>3D knight jump</b>: one level and two squares straight, or two levels and one square straight.',
+13:'Steps one square forward or sideways. Captures one square diagonally forward, and from the Underworld it can burst up to capture the piece directly above on the Ground. On the Ground it can drop straight down again. Reaching the far rank makes it a <b>Hero</b>.',
+14:'Never leaves the Underworld. Moves or captures one square forward or diagonally forward, or steps one square back. Any enemy piece on the Ground <b>directly above it is frozen</b> and cannot move.',
+15:'<b>Underworld:</b> one or two squares straight (cannot jump), or one square diagonally without capturing. It can rise to the Ground, one square straight from the square above it. <b>Ground:</b> sinks back the same way. The square it passes through must be empty.'};
+let helpBuilt=false;
+function buildHelp(){
+  if(helpBuilt) return; helpBuilt=true;
+  const box=$('pieces'); const ORDER=[11,10,12,9,3,2,1,7,8,6,5,4,15,14,13];
+  for(const t of ORDER){
+    const card=document.createElement('div'); card.className='card';
+    const head=document.createElement('div'); head.className='chead';
+    const ic=document.createElement('canvas'); ic.width=ic.height=48; ic.getContext('2d').drawImage(spriteCanvas(t,0,3),0,0); head.appendChild(ic);
+    const ic2=document.createElement('canvas'); ic2.width=ic2.height=48; ic2.getContext('2d').drawImage(spriteCanvas(t,1,3),0,0); head.appendChild(ic2);
+    const nm=document.createElement('div'); nm.innerHTML='<div class="pname">'+PNAME[t]+' <span class="dim">('+LETTER[t]+')</span></div><div class="dim">Worth about '+(t===T_K?'everything':(VAL[t]/100))+'</div>'; head.appendChild(nm);
+    card.appendChild(head);
+    const d=document.createElement('p'); d.innerHTML=DESC[t]; card.appendChild(d);
+    for(const L of LEVELS[t]){ const lab=document.createElement('div'); lab.className='dlab'; lab.textContent='Standing on '+['the Underworld','the Ground','the Sky'][L]+':'; card.appendChild(lab); card.appendChild(diagram(t,L)); }
+    box.appendChild(card);
+  }
+  // legend
+  const lg=$('legend'); const c=document.createElement('canvas'); c.width=8*4; c.height=8; lg.prepend(c);
+}
+function diagram(t,L){
+  const X0=1, Y0=0, NX=9, NY=7, PX=5, PY=3, C7=8, gap=4;
+  const w=3*NX*C7+2*gap, h=NY*C7+10;
+  const S=3, cvs=document.createElement('canvas'); cvs.width=w*S; cvs.height=h*S; cvs.className='diag'; const x=cvs.getContext('2d'); x.imageSmoothingEnabled=false;
+  const b=new Int8Array(288); const home=sqi(L,PX,PY); b[home]=t;
+  const mv=new Set(), cp=new Set(), rm=new Set();
+  for(const m of genMoves(b,0,[])) mv.add(mTo(m));
+  for(let s=0;s<288;s++){ if(s===home) continue; b[s]=T_W|16; for(const m of genMoves(b,0,[],true)) if(mTo(m)===s){ cp.add(s); if(mFlags(m)&F_REMOTE) rm.add(s);} b[s]=0; }
+  const R=(a,b_,c,d,col)=>{ x.fillStyle=col; x.fillRect(a*S,b_*S,c*S,d*S); };
+  const order=[2,1,0];
+  order.forEach((l,i)=>{ const ox=i*(NX*C7+gap), oy=10;
+    x.font=(8*S)+'px NocturnePixel'; x.fillStyle=['#ff9a6a','#c8b0e8','#9fb4ff'][l]; x.fillText(['UNDER','GROUND','SKY'][l],ox*S,8*S);
+    for(let gy=0;gy<NY;gy++)for(let gx=0;gx<NX;gx++){ const bx=X0+gx, by=Y0+(NY-1-gy); const s=sqi(l,bx,by); const bc=BOARDCOL[l];
+      R(ox+gx*C7,oy+gy*C7,C7,C7,((bx+by)&1)?bc.l:bc.d);
+      const M=mv.has(s), Cc=cp.has(s);
+      if(s===home){ x.drawImage(spriteCanvas(t,0,1),0,0,16,16,(ox+gx*C7)*S,(oy+gy*C7)*S,C7*S,C7*S); }
+      else if(rm.has(s)){ R(ox+gx*C7+1,oy+gy*C7+1,6,6,'#d07bff'); R(ox+gx*C7+2,oy+gy*C7+2,4,4,bc.d); }
+      else if(M&&Cc){ R(ox+gx*C7+2,oy+gy*C7+2,4,4,'#ffd76a'); }
+      else if(M){ R(ox+gx*C7+3,oy+gy*C7+3,2,2,'#7fe39a'); R(ox+gx*C7+2,oy+gy*C7+3,4,2,'#7fe39a'); R(ox+gx*C7+3,oy+gy*C7+2,2,4,'#7fe39a'); }
+      else if(Cc){ R(ox+gx*C7+1,oy+gy*C7+1,2,2,'#ff5a5a'); R(ox+gx*C7+5,oy+gy*C7+5,2,2,'#ff5a5a'); R(ox+gx*C7+5,oy+gy*C7+1,2,2,'#ff5a5a'); R(ox+gx*C7+1,oy+gy*C7+5,2,2,'#ff5a5a'); R(ox+gx*C7+3,oy+gy*C7+3,2,2,'#ff5a5a'); }
+    }
+    if(l===L){ x.strokeStyle='#c9973f'; x.lineWidth=S; x.strokeRect(ox*S+S/2,oy*S+S/2,(NX*C7)*S-S,(NY*C7)*S-S); }
+  });
+  return cvs;
+}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); document.querySelectorAll('.tab').forEach(t=>t.hidden=(t.id!==b.dataset.tab)); $('helpbody').scrollTop=0; });
+
+/* ---------- boot ---------- */
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); if((e.ctrlKey||e.metaKey)&&e.key==='z'){ e.preventDefault(); undo(); } });
+window.addEventListener('resize',doLayout);
+function boot(){ buildTiles(); newGame(); doLayout(); openModal('menu'); setInterval(()=>{ tick++; if(G && !G.over && inCheckCached()) draw(); },60); }
+let ccKey='',ccVal=false; function inCheckCached(){ const k=G.moves.length+':'+G.turn; if(k!==ccKey){ccKey=k;ccVal=inCheck(G.board,G.turn);} return ccVal; }
+(document.fonts&&document.fonts.load?document.fonts.load('16px NocturnePixel'):Promise.resolve()).then(boot,boot);
+// Pause AI start until menu closes: newGame() at boot is the default; menu Start re-creates it.
+})();
+
+</script>
+</body>
+</html>

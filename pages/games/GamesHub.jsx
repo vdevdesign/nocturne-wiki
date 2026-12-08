@@ -325,6 +325,14 @@ window.GamesHub = function GamesHub() {
             <div className="game-launch-activity"><span>Correct calls return your stake plus an equal prize.</span><span>Wagers from 1 to 100 gold</span></div>
             <button className="btn game-launch-action" type="button" onClick={() => setSelectedScene('fortune')}>Enter Fortune's Coin</button>
           </article>
+
+          <article className="game-launch-card">
+            <div className="game-launch-topline"><span className="games-kicker">Three-world strategy</span><span className="games-session-status">Solo or local two-player</span></div>
+            <h3>Dragonchess</h3>
+            <p>Command fifteen kinds of pieces across the Sky, Ground, and Underworld.</p>
+            <div className="game-launch-activity"><span>Play against the computer or a friend</span><span>Three difficulty levels · Rules and move history</span></div>
+            <button className="btn game-launch-action" type="button" onClick={() => setSelectedScene('dragonchess')}>Enter Dragonchess</button>
+          </article>
         </div>
 
         <div className="games-section leaderboard-section">
@@ -354,6 +362,13 @@ window.GamesHub = function GamesHub() {
       {!house && !isDM ? <p className="games-note">Choose your house in Common Rooms before joining games.</p> : null}
 
       {selectedScene === 'ashborn' && window.FiveNightsAtAshborns ? <window.FiveNightsAtAshborns /> : null}
+      {selectedScene === 'dragonchess' ? (
+        <iframe
+          title="Dragonchess: a Nocturne minigame"
+          src="pages/games/Dragonchess.html"
+          style={{ width: '100%', height: 'min(88vh, 920px)', minHeight: '680px', border: 0, background: '#0b0612' }}
+        />
+      ) : null}
       {selectedScene === 'fortune' ? (
         window.currentUserId && window.GoldGambling
           ? <window.GoldGambling />
