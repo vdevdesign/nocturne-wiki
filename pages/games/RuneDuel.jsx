@@ -59,7 +59,7 @@ function RuneDuelTestMode() {
   }
 
   return (
-    <section className="games-section rune-test-mode" aria-label="Rune Duel test mode" style={{ marginTop: 24 }}>
+    <div className="games-section rune-test-mode" role="region" aria-label="Rune Duel test mode" style={{ marginTop: 24 }}>
       <div className="games-section-heading">
         <div>
           <span className="games-kicker">DM tools</span>
@@ -114,7 +114,7 @@ function RuneDuelTestMode() {
           </p>
         )) : <p className="empty-note">Pick a rune for both players, then reveal the round.</p>}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -387,7 +387,7 @@ window.RuneDuel = function RuneDuel({ match, spectating = false, players = [] })
         <span className="rune-score-divider">:</span>
         <div><span>House {match.house_b || 'opponent'}</span><strong>{scores.house_b || 0}</strong></div>
       </div>
-      <section className="games-section rune-how-to-play" aria-label="How to play Rune Duel" style={{ marginTop: 24 }}>
+      <div className="games-section rune-how-to-play" role="region" aria-label="How to play Rune Duel" style={{ marginTop: 24 }}>
         <div className="games-section-heading">
           <div>
             <span className="games-kicker">Rules</span>
@@ -401,7 +401,7 @@ window.RuneDuel = function RuneDuel({ match, spectating = false, players = [] })
             alt="Rune Duel matchup chart. Stone grounds Gale, Gale snuffs out Flame, Flame banishes Shadow, and Shadow hollows out Stone. Gale ties Shadow, and Stone ties Flame; matching runes also tie and replay."
           />
         </figure>
-      </section>
+      </div>
       {pickError ? <p className="games-error" role="alert">{pickError}</p> : null}
     </article>
   );

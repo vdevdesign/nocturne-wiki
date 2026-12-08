@@ -1810,7 +1810,7 @@ function ChatGifButton() {
   const disabled = !window.__chatCanInteract;
   return h('button', {
     type: 'button', id: 'chatGifBtn', className: 'chat-gif-btn',
-    title: 'Send an approved GIF', 'aria-label': 'Open GIF picker',
+    title: 'Send a GIF or image', 'aria-label': 'Open media picker',
     'aria-expanded': 'false', disabled,
     onClick: () => window.toggleGifPanel()
   },

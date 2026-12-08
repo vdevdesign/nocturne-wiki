@@ -10,6 +10,7 @@ window.GamesHub = function GamesHub() {
   const [house, setHouse] = React.useState(window.currentHouse || '');
   const [isDM, setIsDM] = React.useState(window.currentUserIsDM === true);
   const [selectedGame, setSelectedGame] = React.useState('rune_duel');
+  const [selectedScene, setSelectedScene] = React.useState(null);
   const [waitingMatches, setWaitingMatches] = React.useState([]);
   const [ownWaitingMatch, setOwnWaitingMatch] = React.useState(null);
   const [tournamentSessions, setTournamentSessions] = React.useState([]);
@@ -210,6 +211,8 @@ window.GamesHub = function GamesHub() {
 
   const ongoingSessions = tournamentSessions.filter(session => session.status !== 'finished');
   const completedSessions = tournamentSessions.filter(session => session.status === 'finished');
+  const activeDuelSessions = tournamentSessions.filter(session => session.status === 'active');
+  const waitingDuelSessions = tournamentSessions.filter(session => session.status === 'waiting');
   const visibleCompletedSessions = showAllCompleted
     ? completedSessions
     : completedSessions.slice(0, 3);
@@ -271,19 +274,94 @@ window.GamesHub = function GamesHub() {
 
   if (loading) {
     return (
-      <PageSection id="games" eyebrow="Trials and shared wonders" title="House Games" subtitle="Challenge another house in the tournament, or watch tournament matches unfold.">
+      <PageSection id="games" eyebrow="Trials and shared wonders" title="House Games" subtitle="Choose a game to enter its scene.">
         <p className="empty-note">Opening the house games...</p>
       </PageSection>
     );
   }
 
+  if (!selectedScene) {
+    const activeDuelSummary = activeDuelSessions.slice(0, 2).map(session => {
+      const players = (session.players || []).map(player => `House ${player.house}`).join(' vs ');
+      return `Round ${Number(session.state?.round) || 1} · ${players || `House ${session.house_a} vs House ${session.house_b || '?'}`}`;
+    });
+    const runeStatus = activeDuelSessions.length
+      ? `${activeDuelSessions.length} duel${activeDuelSessions.length === 1 ? '' : 's'} in progress`
+      : waitingDuelSessions.length
+        ? `${waitingDuelSessions.length} open challenge${waitingDuelSessions.length === 1 ? '' : 's'}`
+        : 'No active challenges';
+
+    return (
+      <PageSection id="games" eyebrow="Trials and shared wonders" title="House Games" subtitle="Pick a scene to enter. Tournament activity updates live.">
+        {error ? <p className="games-error" role="alert">{error}</p> : null}
+        {connection === 'disconnected' ? <p className="games-disconnected" role="status">Live updates are disconnected. Reload this page to reconnect.</p> : null}
+        {!house && !isDM ? <p className="games-note">Choose your house in Common Rooms before joining tournament games.</p> : null}
+
+        <div className="games-hub-grid">
+          <article className="game-launch-card rune-launch-card">
+            <div className="game-launch-topline"><span className="games-kicker">Cross-house tournament</span><span className={`games-session-status ${activeDuelSessions.length ? 'active' : waitingDuelSessions.length ? 'waiting' : ''}`}>{runeStatus}</span></div>
+            <h3>Rune Duel</h3>
+            <p>Choose an elemental rune each round. First to three wins the duel for your house.</p>
+            <div className="game-launch-activity">
+              {activeDuelSummary.length ? activeDuelSummary.map((summary, index) => <span key={index}>{summary}</span>) : null}
+              {waitingDuelSessions.length ? <span>{waitingDuelSessions.map(session => `House ${session.house_a}`).join(', ')} seeking rivals</span> : null}
+              {!activeDuelSessions.length && !waitingDuelSessions.length ? <span>Be the first house to open a challenge.</span> : null}
+            </div>
+            <button className="btn game-launch-action" type="button" onClick={() => setSelectedScene('rune_duel')}>Enter tournament</button>
+          </article>
+
+          <article className="game-launch-card ashborn-launch-card">
+            <div className="game-launch-topline"><span className="games-kicker">Pixel-art escape</span><span className="games-session-status">Solo game</span></div>
+            <h3>Five Nights at Ashborn's</h3>
+            <p>Choose a classic class, track the dragonborn family on security feeds, and slip out of the manor.</p>
+            <div className="game-launch-activity"><span>Three camera feeds · Limited monitor power</span><span>Move, hide, and escape</span></div>
+            <button className="btn game-launch-action" type="button" onClick={() => setSelectedScene('ashborn')}>Enter mansion</button>
+          </article>
+
+          <article className="game-launch-card coin-launch-card">
+            <div className="game-launch-topline"><span className="games-kicker">A wager of chance</span><span className="games-session-status">Gold game</span></div>
+            <h3>Fortune's Coin</h3>
+            <p>Call heads or tails and wager gold from your house wallet.</p>
+            <div className="game-launch-activity"><span>Correct calls return your stake plus an equal prize.</span><span>Wagers from 1 to 100 gold</span></div>
+            <button className="btn game-launch-action" type="button" onClick={() => setSelectedScene('fortune')}>Enter Fortune's Coin</button>
+          </article>
+        </div>
+
+        <div className="games-section leaderboard-section">
+          <div className="games-section-heading">
+            <div><span className="games-kicker">Points earned together</span><h3>House Leaderboard</h3></div>
+            <span className={`games-connection ${connection}`}>{connection}</span>
+          </div>
+          <div className="games-leaderboard">
+            {leaderboard.map(({ house: name, points: score }, index) => (
+              <div className={`games-leaderboard-row house-${name}`} key={name}>
+                <span className="games-rank">0{index + 1}</span>
+                <span>House {name}</span>
+                <strong>{score}</strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      </PageSection>
+    );
+  }
+
   return (
-    <PageSection id="games" eyebrow="Trials and shared wonders" title="House Games" subtitle="Challenge another house in the tournament, or watch tournament matches unfold.">
+    <PageSection id="games" eyebrow="Trials and shared wonders" title="House Games" subtitle="Choose a game to enter its scene.">
+      <button className="btn btn-secondary game-scene-back" type="button" onClick={() => setSelectedScene(null)}>← All games</button>
       {error ? <p className="games-error" role="alert">{error}</p> : null}
       {connection === 'disconnected' ? <p className="games-disconnected" role="status">Live updates are disconnected. Reload this page to reconnect.</p> : null}
       {!house && !isDM ? <p className="games-note">Choose your house in Common Rooms before joining games.</p> : null}
-      {isDM && window.RuneDuelTestMode ? <window.RuneDuelTestMode /> : null}
 
+      {selectedScene === 'ashborn' && window.FiveNightsAtAshborns ? <window.FiveNightsAtAshborns /> : null}
+      {selectedScene === 'fortune' ? (
+        window.currentUserId && window.GoldGambling
+          ? <window.GoldGambling />
+          : <p className="games-note">Sign in to use your gold wallet and play Fortune's Coin.</p>
+      ) : null}
+
+      {selectedScene === 'rune_duel' ? <>
+      {isDM && window.RuneDuelTestMode ? <window.RuneDuelTestMode /> : null}
       <div className="games-section">
         <div className="games-section-heading">
           <div>
@@ -391,22 +469,7 @@ window.GamesHub = function GamesHub() {
         </div>
       </div>
 
-      <div className="games-section leaderboard-section">
-        <div className="games-section-heading">
-          <div><span className="games-kicker">Points earned together</span><h3>House Leaderboard</h3></div>
-          <span className={`games-connection ${connection}`}>{connection}</span>
-        </div>
-        <div className="games-leaderboard">
-          {leaderboard.map(({ house: name, points: score }, index) => (
-            <div className={`games-leaderboard-row house-${name}`} key={name}>
-              <span className="games-rank">0{index + 1}</span>
-              <span>House {name}</span>
-              <strong>{score}</strong>
-            </div>
-          ))}
-        </div>
-      </div>
-
+      </> : null}
     </PageSection>
   );
 };
