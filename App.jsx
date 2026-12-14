@@ -143,6 +143,7 @@ function renderPage(target, showBack = false) {
   currentPage = target;
   document.documentElement.classList.toggle('theme-studio-fullscreen', target === 'theme-studio');
   document.getElementById('appMain')?.classList.toggle('session-chats-active', target === 'session-chats');
+  document.getElementById('appMain')?.classList.toggle('library-active', target === 'library');
   window.localStorage.setItem('nocturne-active-page', target);
   document.querySelectorAll('#react-root .navlist button[data-target]').forEach(button => {
     button.classList.toggle('active', button.dataset.target === target);

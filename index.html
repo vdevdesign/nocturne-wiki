@@ -824,6 +824,8 @@
   }
 
   main { flex: 1 1 900px; min-width: 0; width: 100%; padding: 56px 64px; max-width: 900px; overflow-x: hidden; background: transparent; }
+  #appMain.library-active { flex: 1 1 0; width: auto; max-width: none; height: 100vh; height: 100dvh; min-height: 0; padding: 0; overflow: auto; }
+  #appMain.library-active > #library.active { display: block; width: 100%; max-width: none; min-height: 100%; margin: 0; padding: 0; }
   section { display: none; animation: fade-in 0.25s ease; }
   section.active { display: block; }
   .page-back-button { margin-bottom: 24px; }

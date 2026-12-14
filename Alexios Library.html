@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alexios Library</title>
+<meta name="claude:search" content="An in-world library for a fantasy campaign: a shelf of nine illustrated books that open into a two-page spread you can turn page by page. Readers browse covers, filter by where each book was found, and read a bestiary with ink sketches, a magic textbook, lullabies, a fey court ledger, a sea captain's log, a recipe book with handwritten margin notes and a personal diary. Styled like a candlelit night library in deep purple and antique gold with parchment pages.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500;1,600&family=Gelasio:ital,wght@0,400;0,600;1,400&family=IM+Fell+English:ital@0;1&family=Kalam:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet academy library after curfew, candlelit, a little uncanny.
+   IDEA: real bound books on a shelf that open into a two-page spread and turn leaf by leaf.
+   PICTURE: the open book itself, parchment on a deep purple reading desk, with cloth covers stamped in gold.
+   COLOUR and TYPE: night purple #1a1230 to #4a357a, antique gold #d8b45c, parchment #f3ead3; Cormorant Garamond titles, Gelasio body, hands in Kalam and Caveat.
+   LAYOUT: hall header, filter row, shelf of covers; reader view is a centred book with turn buttons and a page count. */
+:root{--night:var(--theme-main-bg,#140e24);--wall:var(--theme-sidebar-bg,#1d1534);--pur:var(--surface-2,#4a357a);--lav:var(--text-dim,#cbb9f2);--gold:var(--theme-accent,#d8b45c);--gold2:var(--theme-accent-glow,#a9863a);--ink:#2a2118;--paper:#f3ead3;--paper2:#e9dcbc;--txt:var(--theme-text,#efe9f8);--dim:var(--text-dim,#b3a8c9)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% -10%,var(--pur) 0%,var(--wall) 45%,var(--night) 100%) fixed;color:var(--txt);font:16px/1.55 Gelasio,Georgia,serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.hall{padding:clamp(22px,4vw,44px) max(5vw,16px) 8px;max-width:1240px;margin:0 auto;display:flex;align-items:end;gap:20px;flex-wrap:wrap}
+.hall svg{width:64px;height:64px;flex:none}
+.hall h1{font:700 clamp(34px,5vw,50px)/1.05 "Cormorant Garamond",Georgia,serif;margin:0;color:var(--theme-text,#f6efdc);text-wrap:balance}
+.hall p{margin:4px 0 0;color:var(--dim);max-width:60ch}
+#shelfView{max-width:1240px;margin:0 auto;padding:8px max(5vw,16px) 64px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;padding:18px 0 22px}
+.chip{border:1px solid var(--line,#4d3f72);background:var(--surface,#231a3d);border-radius:999px;padding:8px 14px;min-height:40px;font-size:15px;display:inline-flex;align-items:center;gap:8px}
+.chip[aria-pressed=true]{background:var(--theme-accent,var(--gold));color:var(--button-text,#22180a);border-color:var(--theme-accent,var(--gold))}
+.dot{width:10px;height:10px;border-radius:50%;flex:none;display:inline-block}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:34px 26px;padding:6px 0 28px;border-bottom:14px solid #2b1f17;box-shadow:0 18px 22px -16px #000;background:linear-gradient(to top,rgba(0,0,0,.25),transparent 40px)}
+.card{display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit}
+.card .cover{transition:transform .25s ease,box-shadow .25s ease}
+.card:hover .cover,.card:focus-visible .cover{transform:translateY(-6px) rotate(-1deg);box-shadow:0 22px 30px rgba(0,0,0,.55)}
+.card h3{font:600 20px/1.15 "Cormorant Garamond",Georgia,serif;margin:0;color:var(--theme-text,#f6efdc)}
+.ctags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;border-radius:999px;padding:2px 9px;background:var(--surface,#2a2047);border:1px solid var(--line,#47396c);display:inline-flex;align-items:center;gap:6px}
+.empty{color:var(--dim);padding:30px 0}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+.btn{border:1px solid var(--gold2);background:transparent;color:var(--gold);border-radius:8px;padding:10px 16px;min-height:44px}
+.btn.solid{background:var(--gold);color:#22180a;border-color:var(--gold)}
+.btn.warn{border-color:#c8746a;color:#f0a79c}
+#manage{margin-top:18px;background:var(--surface,#1f1736);border:1px solid var(--line,#3d3160);border-radius:12px;padding:clamp(16px,3vw,26px)}
+#manage h2{font:700 26px/1.1 "Cormorant Garamond",Georgia,serif;margin:0 0 6px;color:var(--gold)}
+#manage h3{font-size:17px;margin:22px 0 8px;color:#f6efdc}
+#manage p{color:var(--dim);margin:4px 0;max-width:70ch;font-size:15px}
+.trow{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #31275090}
+.trow .nm{flex:1 1 160px}
+.addf{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.addf input[type=text]{flex:1 1 200px;font:16px Gelasio,Georgia,serif;padding:10px 12px;border-radius:8px;border:1px solid #4d3f72;background:#140e24;color:var(--txt);min-height:44px}
+.sw{display:flex;gap:6px}
+.sw label{width:30px;height:30px;border-radius:50%;cursor:pointer;border:2px solid transparent;display:block}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw input:checked+label{border-color:#fff}
+.sw input:focus-visible+label{outline:2px solid var(--gold);outline-offset:2px}
+.brow{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:8px 14px;align-items:center;padding:8px 0;border-bottom:1px solid #31275090}
+.brow b{font-weight:600}
+.brow .opts{display:flex;flex-wrap:wrap;gap:6px}
+.brow .chip{min-height:36px;padding:5px 12px;font-size:14px}
+textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,monospace;background:#140e24;color:var(--txt);border:1px solid #4d3f72;border-radius:8px;padding:10px}
+.note{font-size:14px;color:var(--gold)}
+/* reader */
+#readerView{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+.rbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px max(3vw,12px);background:var(--theme-main-bg,transparent)}
+.rbar h2{font:700 clamp(20px,3vw,28px)/1.1 "Cormorant Garamond",Georgia,serif;margin:0;color:var(--theme-text,#f6efdc);flex:1 1 200px}
+.count{color:var(--dim);font-size:14px;white-space:nowrap}
+.type-tools{display:flex;align-items:center;gap:5px}
+.type-tools .btn{min-width:42px;padding:7px 10px}
+.type-tools output{min-width:42px;text-align:center;color:var(--dim);font-size:13px}
+.stage{flex:1;display:flex;align-items:center;justify-content:center;padding:6px max(2vw,8px) 4px;perspective:2600px;touch-action:pan-y}
+.book{position:relative;transition:transform .7s cubic-bezier(.3,.1,.2,1);transform-style:preserve-3d}
+.book.front{transform:translateX(-25%)}.book.backc{transform:translateX(25%)}
+.slot{position:absolute;top:0;height:100%}
+.spread .slot.L{left:0;width:50%}.spread .slot.R{left:50%;width:50%}
+.single .slot.L{display:none}.single .slot.R{left:0;width:100%}
+.leaf{position:absolute;top:0;height:100%;transform-style:preserve-3d;z-index:5;will-change:transform}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face.bk{transform:rotateY(180deg)}
+.nav{display:flex;justify-content:center;align-items:center;gap:14px;padding:10px 12px 22px}
+.nav .btn{min-width:120px}
+.nav .btn:disabled{opacity:.35;cursor:default}
+.hint{color:var(--dim);font-size:13px;text-align:center;margin:-12px 0 16px}
+/* pages */
+.page{position:absolute;inset:0;container-type:inline-size;background:var(--paper);color:var(--ink);overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.page p,.page li,.page figcaption,.page td,.page th{color:var(--ink)}
+.page .sub,.page .small,.page .plate p{color:#5a4a33}
+.page.left{border-radius:4px 0 0 4px;background:linear-gradient(to left,rgba(60,40,10,.22),rgba(60,40,10,0) 9%),radial-gradient(130% 90% at 30% 40%,var(--paper) 60%,var(--paper2) 100%)}
+.page.right{border-radius:0 4px 4px 0;background:linear-gradient(to right,rgba(60,40,10,.22),rgba(60,40,10,0) 9%),radial-gradient(130% 90% at 70% 40%,var(--paper) 60%,var(--paper2) 100%)}
+.single .page.right{border-radius:4px}
+.pin{position:absolute;inset:9cqw 9cqw 11cqw;font-size:4.15cqw;line-height:1.47;overflow:hidden}
+.rh{position:absolute;top:3.6cqw;left:0;right:0;text-align:center;font:italic 2.9cqw "Cormorant Garamond",Georgia,serif;color:#7a6440;letter-spacing:.02em}
+.folio{position:absolute;bottom:4cqw;left:0;right:0;text-align:center;font-size:2.9cqw;color:#7a6440}
+.pin h2{font:700 7cqw/1.05 "Cormorant Garamond",Georgia,serif;margin:0 0 1.6cqw;color:#3b2a66;text-wrap:balance}
+.pin h3{font:700 5.3cqw/1.1 "Cormorant Garamond",Georgia,serif;margin:3cqw 0 1cqw;color:#3b2a66}
+.pin p{margin:0 0 2.4cqw}
+.pin .sub{font-style:italic;color:#6b5634}
+.pin ul{margin:0 0 2.4cqw;padding-left:5cqw}.pin li{margin-bottom:1cqw}
+.tp{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2.4cqw;overflow:hidden;transform-origin:center}
+.tp h1{font:700 9.2cqw/1.02 "Cormorant Garamond",Georgia,serif;margin:0;color:#3b2a66;text-wrap:balance}
+.tp .sub{font-size:4cqw;max-width:56cqw;color:#51442f}
+.tp .imp{font-size:3.2cqw;color:#51442f;margin-top:4cqw}
+.rule{width:30cqw;height:0;border-top:.4cqw solid #a9863a;margin:1cqw auto}
+.verse{font-style:italic;margin:0 0 2.8cqw 2cqw;line-height:1.42}
+.small{font-size:3.4cqw;color:#5a4a33}
+.ctr{text-align:center}
+.vig{display:block;margin:2cqw auto;width:26cqw;height:auto}
+.toc{list-style:none;padding:0!important}.toc li{display:flex;gap:2cqw;border-bottom:.25cqw dotted #b9a47a;padding:1.2cqw 0;margin:0}
+.toc li span:first-child{flex:1}
+.blank{display:inline-block;width:30cqw;border-bottom:.35cqw solid #2a2118;margin:0 1cqw 2.2cqw}
+table.led{width:100%;border-collapse:collapse;font-size:3.25cqw;line-height:1.32;margin:1cqw 0 2cqw}
+.led th{text-align:left;font:600 3cqw Gelasio,Georgia,serif;color:#3b2a66;border-bottom:.4cqw double #a9863a;padding:1cqw .8cqw}
+.led td{vertical-align:top;padding:1.4cqw .8cqw;border-bottom:.25cqw solid #d6c59c}
+.led td:last-child{font-style:italic;color:#5a4a33}
+.season{font:italic 600 4.6cqw "Cormorant Garamond",Georgia,serif;color:#6b4f1d;margin:0 0 1cqw}
+.plate{position:absolute;inset:7cqw 7cqw 12cqw;display:flex;flex-direction:column;align-items:center;gap:2cqw}
+.plate svg{width:100%;height:auto;flex:1;min-height:0}
+.plate p{font:italic 3.6cqw "IM Fell English",Georgia,serif;text-align:center;margin:0}
+.fell .pin{font-family:"IM Fell English",Georgia,serif;font-size:4.35cqw}
+.fell .pin h2,.fell .tp h1{font-family:"IM Fell English",Georgia,serif;font-weight:400}
+.log .pin{font-family:"IM Fell English",Georgia,serif;font-size:4.25cqw;color:#2b2a33}
+.log .pin b{font-family:Gelasio,Georgia,serif;font-size:3.4cqw;letter-spacing:.03em;color:#4a3b6b;display:block;margin-top:2cqw}
+.fade{opacity:.45}.fader{opacity:.18}
+.hand{font-family:Kalam,"Comic Sans MS",cursive;color:#2c3f86;font-size:4cqw;line-height:1.25;transform:rotate(-2.5deg);margin:2.5cqw 0 0 4cqw}
+.hand.r{transform:rotate(2deg);margin-left:12cqw}
+.hand s{opacity:.7}
+.lines{background:repeating-linear-gradient(to bottom,transparent 0 6.9cqw,#c7b58e 6.9cqw 7.1cqw)}
+.page.diary{--paper:#efe3c4;--paper2:#ddca9c}
+.page.diary .pin{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-size:5cqw;line-height:1.36;color:#2b2140}
+.page.d .pin{font-family:Caveat,cursive;font-style:normal;font-weight:500;color:#2b2140}
+.page.d1 .pin{font-size:5.3cqw}
+.page.d2 .pin{font-size:5.6cqw;transform:rotate(-1deg)}
+.page.d3 .pin{font-size:6cqw;transform:rotate(1.4deg);color:#3a1f3c}
+.page.d4 .pin{font-size:6.6cqw;font-weight:700;transform:rotate(-2.2deg);color:#4a1630;letter-spacing:.02em}
+.date{display:block;font-size:.8em;color:#7a6440;margin-bottom:1cqw}
+.blot{position:absolute;border-radius:50%;background:radial-gradient(circle,#2b2140 0 45%,rgba(43,33,64,.0) 72%)}
+.big{font-size:1.5em;line-height:1.05}
+figure.sk{margin:1.5cqw auto 2.6cqw;width:78%}
+figure.sk svg{display:block;width:100%;height:auto}
+figure.sk figcaption{font:italic 3.1cqw/1.3 Gelasio,Georgia,serif;color:#6b5634;text-align:center;margin-top:.8cqw}
+.pin table{width:100%;border-collapse:collapse;font-size:3.4cqw;line-height:1.35;margin:1cqw 0 2.4cqw}
+.pin th{text-align:left;color:#3b2a66;border-bottom:.4cqw double #a9863a;padding:1cqw}
+.pin td{padding:1cqw;border-bottom:.25cqw solid #d6c59c;vertical-align:top}
+.pin ol{margin:0 0 2.4cqw;padding-left:6cqw}
+.cover.art svg{position:absolute;inset:0;left:0;top:0;width:100%;height:100%;filter:none}
+.cat .pin{font-size:4.1cqw}.cat .pin h3{margin-top:0;font-size:6.4cqw}.soloin{position:absolute;inset:9cqw 7cqw 12cqw;display:flex;flex-direction:column;align-items:center;justify-content:center}.soloin figure.sk{width:100%;margin:0}.soloin figcaption{font-size:3.6cqw!important;margin-top:3cqw!important}
+.toclinks a{display:flex;gap:2cqw;width:100%;color:inherit;text-decoration:none;padding:.4cqw 0}
+.toclinks a span:first-child{flex:1}
+.toclinks a:hover,.toclinks a:focus-visible{color:#3b2a66;text-decoration:underline;text-decoration-color:#a9863a}
+.book.jump .slot{animation:jf .26s ease}@keyframes jf{from{opacity:.25}to{opacity:1}}
+.burn{display:inline-block;height:1.15em;vertical-align:-.25em;margin:0 .25em;border-radius:46% 54% 40% 60%/60% 40% 58% 42%;background:radial-gradient(ellipse at 50% 50%,#170c04 0 40%,#4e3014 58%,rgba(140,90,40,.45) 72%,transparent 80%)}
+.smudge{filter:blur(.26cqw);color:#3a2a1a;background:radial-gradient(ellipse,rgba(60,40,20,.16),transparent 72%)}
+.names .nm{display:inline-block;min-width:30cqw;text-align:left;border-bottom:.35cqw solid #2a2118;margin:0 1cqw 2.6cqw;font-size:1.1em}
+.names .burn{width:20cqw!important;margin-left:.1em}
+.page.scorch{-webkit-mask-image:radial-gradient(circle at var(--sx) var(--sy),transparent 14cqw,#000 14.7cqw),radial-gradient(circle at calc(var(--sx) + var(--ax)) calc(var(--sy) + var(--ay)),transparent 9cqw,#000 9.7cqw),radial-gradient(circle at calc(var(--sx) + var(--bx)) calc(var(--sy) + var(--by)),transparent 8cqw,#000 8.7cqw);mask-image:radial-gradient(circle at var(--sx) var(--sy),transparent 14cqw,#000 14.7cqw),radial-gradient(circle at calc(var(--sx) + var(--ax)) calc(var(--sy) + var(--ay)),transparent 9cqw,#000 9.7cqw),radial-gradient(circle at calc(var(--sx) + var(--bx)) calc(var(--sy) + var(--by)),transparent 8cqw,#000 8.7cqw);-webkit-mask-composite:source-in;mask-composite:intersect}
+.page.scorch::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--sx) var(--sy),transparent 14cqw,#1e1007 14.6cqw,rgba(95,50,15,.7) 16.2cqw,rgba(150,100,45,.25) 19cqw,transparent 22cqw),radial-gradient(circle at calc(var(--sx) + var(--ax)) calc(var(--sy) + var(--ay)),transparent 9cqw,#1e1007 9.6cqw,rgba(95,50,15,.7) 11.2cqw,rgba(150,100,45,.25) 14cqw,transparent 17cqw),radial-gradient(circle at calc(var(--sx) + var(--bx)) calc(var(--sy) + var(--by)),transparent 8cqw,#1e1007 8.6cqw,rgba(95,50,15,.7) 10.2cqw,rgba(150,100,45,.25) 13cqw,transparent 16cqw)}
+.sc-br{--sx:100%;--sy:100%;--ax:-13cqw;--ay:3cqw;--bx:3cqw;--by:-13cqw}.sc-tr{--sx:100%;--sy:0%;--ax:-12cqw;--ay:-2cqw;--bx:2cqw;--by:14cqw}.sc-bl{--sx:0%;--sy:100%;--ax:13cqw;--ay:2cqw;--bx:-2cqw;--by:-12cqw}.sc-tl{--sx:0%;--sy:0%;--ax:14cqw;--ay:-3cqw;--bx:-3cqw;--by:12cqw}
+.page.ash{-webkit-mask-image:radial-gradient(ellipse var(--aw,60%) 62% at var(--ax0) 58%,transparent 92%,#000 95%),radial-gradient(ellipse 30% 17% at var(--ax1) var(--ay1,8%),transparent 90%,#000 96%);mask-image:radial-gradient(ellipse var(--aw,60%) 62% at var(--ax0) 58%,transparent 92%,#000 95%),radial-gradient(ellipse 30% 17% at var(--ax1) var(--ay1,8%),transparent 90%,#000 96%);-webkit-mask-composite:source-in;mask-composite:intersect}
+.page.ash::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse var(--aw,60%) 62% at var(--ax0) 58%,transparent 92%,#1e1007 93%,rgba(95,50,15,.6) 97%,transparent 104%),radial-gradient(ellipse 30% 17% at var(--ax1) var(--ay1,8%),transparent 90%,#1e1007 92%,rgba(95,50,15,.5) 98%,transparent 108%)}
+.page.ash{--aw:42%;--ay1:96%}.page.ash.left{--ax0:-10%;--ax1:30%}.page.ash.right{--ax0:110%;--ax1:70%}.page.ash.ash2{--aw:60%;--ay1:8%}
+.page.ash.ash2.left{--ax0:6%}.page.ash.ash2.right{--ax0:94%}
+/* covers */
+.cover{position:relative;container-type:inline-size;aspect-ratio:2/3;border-radius:3px 6px 6px 3px;background:linear-gradient(90deg,rgba(0,0,0,.35) 0,rgba(255,255,255,.08) 3.5%,rgba(0,0,0,.15) 6%,rgba(0,0,0,0) 10%),radial-gradient(120% 90% at 60% 30%,var(--c1),var(--c2));box-shadow:0 14px 26px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.06);color:var(--g);overflow:hidden}
+.cover.uploaded img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cover.uploaded::after{content:'';position:absolute;inset:0;background:linear-gradient(to bottom,transparent 58%,rgba(0,0,0,.24))}
+.page .cover{position:absolute;inset:0;aspect-ratio:auto;border-radius:inherit}
+.cover .fr{position:absolute;inset:5.5cqw 5.5cqw 5.5cqw 9cqw;border:.7cqw double var(--g);border-radius:1.5cqw;opacity:.85}
+.cover .ct{position:absolute;left:12cqw;right:9cqw;top:13cqw;text-align:center;font:700 10cqw/1 "Cormorant Garamond",Georgia,serif;text-wrap:balance;text-shadow:0 .4cqw 0 rgba(0,0,0,.35)}
+.cover .cs{display:block;font:italic 600 5.4cqw/1.15 "Cormorant Garamond",Georgia,serif;margin-top:2.5cqw;opacity:.9}
+.cover svg{position:absolute;left:24cqw;width:56cqw;top:60cqw;height:auto;filter:drop-shadow(0 .5cqw 0 rgba(0,0,0,.35))}
+.cover .ca{position:absolute;left:12cqw;right:9cqw;bottom:10cqw;text-align:center;font:italic 4.6cqw "Cormorant Garamond",Georgia,serif;opacity:.9}
+.cover.plain svg{top:44cqw;left:20cqw;width:64cqw}
+.back .cover svg{top:58cqw;left:38cqw;width:28cqw;opacity:.6}
+.plate-ex{position:absolute;inset:16cqw 14cqw;border:.5cqw solid #a9863a;border-radius:2cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6cqw;background:#f7f0dc;box-shadow:inset 0 0 0 1.4cqw #f7f0dc,inset 0 0 0 1.7cqw #c9ad6a}
+.plate-ex .ex{font:italic 700 8cqw "Cormorant Garamond",Georgia,serif;color:#3b2a66}
+.plate-ex .wh{font-size:4.2cqw;margin-top:2cqw}
+.plate-ex .k{font-size:3.2cqw;color:#7a6440;margin-top:4cqw}
+@media(max-width:600px){.brow{grid-template-columns:1fr}.shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 16px}.hall svg{display:none}}
+@media(prefers-reduced-motion:reduce){.book,.card .cover{transition:none}}
+</style></head><body>
+<div id="shelfView">
+<header class="hall" style="padding-left:0;padding-right:0">
+<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6c-9 9-9 21 0 30 9-9 9-21 0-30z" fill="none" stroke="var(--theme-accent,#d8b45c)" stroke-width="2"/><path d="M10 56h44M14 56V30M50 56V30M22 56V36M42 56V36M32 56V42" stroke="var(--theme-accent,#d8b45c)" stroke-width="2.4" fill="none"/><circle cx="32" cy="20" r="3" fill="var(--theme-accent,#f3e2a8)"/></svg>
+<div><h1>Alexios Library</h1><p>Books of Nocturne, from the stacks of Elthizar Academy and from wherever else they turned up. Choose a book to open it, then turn the pages.</p></div>
+</header>
+<div class="filters" id="filters" role="toolbar" aria-label="Filter by where the book was found"></div>
+<div class="shelf" id="shelf"></div>
+<div class="tools"><button class="btn" id="manageBtn" aria-expanded="false" aria-controls="manage">Manage location tags</button></div>
+<section id="manage" hidden aria-label="Manage location tags"></section>
+</div>
+<div id="readerView" hidden>
+<div class="rbar"><button class="btn" id="backBtn">Back to the shelf</button><h2 id="rtitle"></h2><button class="btn" id="tocBtn" hidden></button><div class="type-tools" role="group" aria-label="Book text size"><button class="btn" id="textDown" type="button" title="Decrease text size" aria-label="Decrease text size">A−</button><output id="textScaleValue" aria-live="polite">100%</output><button class="btn" id="textUp" type="button" title="Increase text size" aria-label="Increase text size">A+</button></div><span class="count" id="count" aria-live="polite"></span></div>
+<div class="stage" id="stage"><div class="book spread" id="book"><div class="slot L" id="sL"></div><div class="slot R" id="sR"></div></div></div>
+<div class="nav"><button class="btn" id="prevBtn">Previous page</button><button class="btn solid" id="nextBtn">Turn the page</button></div>
+<p class="hint">Click or tap a page, swipe, or use the arrow keys to turn. Escape returns to the shelf.</p>
+</div>
+<script>{
+// ---------- ink sketches ----------
+const SK=(body,cap,w)=>`<figure class="sk"${w?` style="width:${w}"`:''}><svg viewBox="0 0 200 140" aria-hidden="true"><g filter="url(#pencil)" fill="none" stroke="#4a3622" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>${cap?`<figcaption>${cap}</figcaption>`:''}</figure>`;
+const MIR=s=>`${s}<g transform="translate(200 0) scale(-1 1)">${s}</g>`;
+const hatch=(x1,y1,x2,y2,n,dx,dy)=>{let s='';for(let i=0;i<n;i++){const t=i/(n-1||1);const x=x1+(x2-x1)*t,y=y1+(y2-y1)*t;s+=`M${x.toFixed(1)} ${y.toFixed(1)}l${dx} ${dy}`}return `<path d="${s}" stroke-width=".6" opacity=".7"/>`};
+const BEAST={
+moth:SK(`<circle cx="100" cy="74" r="58" fill="#f3d98a" stroke="none" opacity=".28"/>${MIR(`<path d="M100 58C70 28 30 30 22 52C30 72 62 78 100 74Z" fill="#efe0b4" fill-opacity=".55"/><path d="M100 76C72 80 46 98 52 118C70 122 90 102 100 86Z" fill="#efe0b4" fill-opacity=".55"/><path d="M98 62Q70 48 40 46M98 66Q66 60 34 58M98 70Q74 70 50 70M98 80Q78 92 60 110" stroke-width=".6"/><circle cx="56" cy="56" r="6" fill="#f6e2a0"/><circle cx="56" cy="56" r="2.4" fill="#4a3622" stroke="none"/><path d="M97 42Q88 30 80 20M93 36l-4 -1M90 31l-4 -1M86 26l-4 -1" stroke-width=".8"/>`)}<ellipse cx="100" cy="74" rx="5.5" ry="22" fill="#d9c08a"/><circle cx="100" cy="47" r="5.5" fill="#d9c08a"/><path d="M96 62h8M96 70h8M96 78h8M97 86h6" stroke-width=".6"/>`,'The Lanternwing Moth, drawn from a glowing wing scale.'),
+whale:SK(`<path d="M2 118q12-5 24 0t24 0 24 0 24 0 24 0 24 0 24 0 24 0" stroke-width=".7"/><path d="M28 78Q30 56 70 54Q130 50 160 72L176 60Q186 55 194 62Q184 70 178 74Q186 82 192 92Q180 92 172 82L158 84Q120 100 70 98Q34 96 28 78Z" fill="#c9d3d3" fill-opacity=".5"/><circle cx="48" cy="73" r="2" fill="#4a3622"/><path d="M30 82Q52 88 78 86"/><path d="M44 90q24 6 60 4M50 94q20 4 46 2" stroke-width=".6"/><path d="M84 95Q94 112 106 116Q102 102 98 95" fill="#c9d3d3" fill-opacity=".5"/>${hatch(70,58,150,68,14,4,10)}<path d="M150 36l10 0l-2 3h-6z M155 36v-7l4 5" stroke-width=".7"/><path d="M118 40q20-2 60 0" stroke-width=".4" stroke-dasharray="2 2"/>`,'The Tidecaller Whale, with a three-masted ship sketched for scale. It would not fit on the page.'),
+elk:SK(`${MIR(`<path d="M94 64Q80 40 58 28M86 52L70 54M78 42L70 22M68 34L52 36M62 30L54 14" stroke-width="1.5"/><path d="M58 28l-3-4 3-4 3 4z M70 22l-3-4 3-4 3 4z M52 36l-4-2 2-4 4 2z M54 14l-2-4 2-3 2 3z" fill="#e8f0f6"/><path d="M92 72L76 66L90 80" fill="#d9c7a8" fill-opacity=".6"/><circle cx="95" cy="82" r="1.6" fill="#4a3622"/><path d="M88 86Q80 110 76 136" />`)}<path d="M92 70Q88 96 96 116Q100 122 104 116Q112 96 108 70Q100 62 92 70Z" fill="#d9c7a8" fill-opacity=".6"/><path d="M97 114q3 3 6 0"/>${hatch(84,96,84,130,6,-5,2)}${hatch(116,96,116,130,6,5,2)}<path d="M40 12l1.5 3 3 1.5-3 1.5-1.5 3-1.5-3-3-1.5 3-1.5z M156 10l1 2 2 1-2 1-1 2-1-2-2-1 2-1z" fill="#4a3622" stroke="none"/>`,'The Starhorn Elk. The crystals are drawn from the antler above the common room fireplace.'),
+tortoise:SK(`<path d="M10 104q40-6 90-2t90 0" stroke-width=".7"/>${hatch(14,110,186,110,24,-4,8)}<path d="M30 100Q40 50 100 46Q160 50 170 100Z" fill="#b9ab8a" fill-opacity=".5"/><path d="M70 52l-8 22 18 14 22-2 14-18-12-16M80 88l-6 12M102 86l10 14M116 68l26 4 12 18M62 74l-22 6M142 72l6-16" stroke-width=".8"/><path d="M48 100l-4 14h14l2-14M136 100l2 14h14l-4-14" fill="#b9ab8a" fill-opacity=".5"/><path d="M170 92Q188 84 194 96Q188 106 168 102" fill="#b9ab8a" fill-opacity=".5"/><circle cx="185" cy="93" r="1.4" fill="#4a3622"/><path d="M100 46V26M96 32l4 -4" stroke-width="1.1"/><path d="M90 24q-2-10 10-12q12 2 10 12q-4 6-10 4q-6 2-10-4z" fill="#a9b98a" fill-opacity=".6"/><path d="M70 50q2-8 4-10M74 46l3-6M130 50q-1-7 2-12M132 42q4-2 6 0M118 46l2-8 3 7" stroke-width=".8"/><circle cx="76" cy="38" r="2" fill="#e0a0a0"/><circle cx="138" cy="40" r="2" fill="#e0c070"/>`,'The Ashback Tortoise, with a garden on its back as described by the dragonkin.'),
+drake:SK(`${hatch(0,0,0,0,1,0,0)}<path d="M92 70L60 18M92 70L96 10M92 70L132 18M92 70L160 44" stroke-width="1"/><path d="M60 18Q64 40 78 46Q84 26 96 10Q104 34 112 36Q120 22 132 18Q132 38 142 44Q150 40 160 44Q130 60 96 76Q74 66 60 18Z" fill="#e2eef0" fill-opacity=".45" stroke-width=".8"/><path d="M92 70Q110 84 120 104Q126 120 146 122Q160 120 166 110" stroke-width="2.2"/><path d="M166 110l6-2-2 6z" fill="#4a3622"/><path d="M92 70Q76 72 66 82L52 84Q46 86 50 90L64 92Q74 90 82 86" stroke-width="1.6" fill="#e2eef0" fill-opacity=".6"/><circle cx="58" cy="86" r="1.2" fill="#4a3622"/><path d="M66 82l-4-8M70 80l-1-7" stroke-width=".9"/><path d="M98 86l-6 14l-4 2M112 94l2 12l4 2" stroke-width="1.1"/><path d="M30 120h140" stroke-width=".4" stroke-dasharray="1 3"/>`,'The Glasswing Drake. You can see the far wing through the near one.'),
+otter:SK(`<path d="M6 92q14-4 28 0t28 0 28 0 28 0 28 0 28 0 28 0" stroke-width=".7"/><path d="M14 104q16-4 32 0t32 0M110 104q16-4 32 0t32 0" stroke-width=".5"/><path d="M44 80Q62 64 110 66Q148 68 166 78Q150 90 110 90Q62 92 44 80Z" fill="#b39a7a" fill-opacity=".5"/><path d="M166 78Q184 76 192 84Q182 86 168 84" fill="#b39a7a" fill-opacity=".5"/><circle cx="36" cy="76" r="13" fill="#c9b494" fill-opacity=".7"/><path d="M28 66q-2-5 2-6 3 1 2 5M44 66q2-5-2-6-3 1-2 5" stroke-width=".9"/><circle cx="31" cy="74" r="1.3" fill="#4a3622"/><circle cx="41" cy="74" r="1.3" fill="#4a3622"/><path d="M34 80q2 2 4 0" /><path d="M30 81l-12-2M30 83l-12 2M42 81l12-2M42 83l12 2" stroke-width=".5"/><ellipse cx="66" cy="70" rx="9" ry="6" fill="#d8d4c8"/><path d="M62 69l3 2 3-3M64 72l1 1" stroke-width=".6"/><path d="M58 74q4-4 8-2M72 74q-4-4-8-2" stroke-width="1"/>${hatch(80,72,150,74,12,3,10)}`,'The Riverglass Otter, holding one of its marked stones.'),
+wolf:SK(`<path d="M40 70Q60 56 100 58Q140 56 150 66L162 56Q170 46 178 52L192 58Q186 64 174 64Q168 72 160 76Q156 92 154 112L148 112Q146 96 140 86Q110 92 80 88Q74 100 76 112L70 112Q66 98 60 86Q46 80 40 70Z" fill="#a9a9a4" fill-opacity=".45"/><path d="M40 70Q22 76 16 96Q30 90 44 80" fill="#a9a9a4" fill-opacity=".45"/><path d="M166 52L169 38L175 50" fill="#a9a9a4" fill-opacity=".45"/><circle cx="176" cy="56" r="1.4" fill="#4a3622"/><path d="M60 86l-6 26h6M140 86l2 26h6" stroke-width="1"/>${hatch(70,60,146,60,16,-3,8)}<path d="M10 128h180" stroke-width=".4"/><g fill="#4a3622" stroke="none" opacity=".75"><ellipse cx="40" cy="124" rx="3" ry="3.6"/><circle cx="36" cy="119" r="1.2"/><circle cx="40" cy="117.6" r="1.2"/><circle cx="44" cy="119" r="1.2"/><ellipse cx="80" cy="130" rx="3" ry="3.6"/><circle cx="76" cy="125" r="1.2"/><circle cx="80" cy="123.6" r="1.2"/><circle cx="84" cy="125" r="1.2"/><ellipse cx="120" cy="124" rx="3" ry="3.6"/><circle cx="116" cy="119" r="1.2"/><circle cx="120" cy="117.6" r="1.2"/><circle cx="124" cy="119" r="1.2"/></g>`,'The Hushwolf, with its prints as they appear in the foundation stones.'),
+serpent:(()=>{const s=`<path d="M20 60Q50 20 80 50T140 50Q160 40 176 44" stroke="#4a3622" stroke-width="15"/><path d="M20 60Q50 20 80 50T140 50Q160 40 176 44" stroke="#dfe6ea" stroke-width="12.4"/><path d="M20 60Q50 20 80 50T140 50Q160 40 176 44" stroke="#9aa7ae" stroke-width="10" stroke-dasharray="2.2 3" opacity=".7"/><path d="M174 38Q190 40 192 46Q188 52 174 50Z" fill="#dfe6ea"/><circle cx="184" cy="44" r="1.2" fill="#4a3622"/><path d="M192 46l6-1M192 46l6 2" stroke-width=".7"/>`;return SK(`${s}<path d="M4 82h192" stroke-width=".8"/><path d="M8 88q10-2 20 0M60 92q14-2 28 0M130 88q12-2 24 0" stroke-width=".4"/><g transform="translate(-14 164) scale(1 -1)" opacity=".32">${s}</g>`,'The Mirrorscale Serpent. Note the reflection, which the skins show a beat too late.')})(),
+cloud:SK(`<path d="M14 40q8-14 24-8q8-14 26-6q14-8 26 4q16-4 20 10q-8 8-24 4q-10 8-26 2q-12 6-24 0q-14 2-22-6z" fill="#eef0f4" fill-opacity=".8" stroke-width=".7"/><path d="M110 30q8-14 24-8q10-12 28-4q16-4 22 10q-8 10-26 6q-14 8-30 2q-12 2-18-6z" fill="#eef0f4" fill-opacity=".8" stroke-width=".7"/><path d="M60 34Q90 8 130 22Q104 26 92 38Q80 30 60 34Z" stroke-width=".5" stroke-dasharray="2 2" opacity=".7"/><path d="M62 136Q74 80 118 30" stroke-width="1.5"/>${(()=>{let s='';for(let i=0;i<16;i++){const t=i/15,x=62+(118-62)*t+(t*t*-8),y=136-(106)*t;s+=`M${x.toFixed(1)} ${y.toFixed(1)}q${-16+t*6} ${-4} ${-20+t*8} ${-14}M${x.toFixed(1)} ${y.toFixed(1)}q${14-t*4} ${2} ${20-t*6} ${-8}`}return `<path d="${s}" stroke-width=".7"/>`})()}<circle cx="150" cy="80" r="4.5" fill="#d9c7a8"/><path d="M150 85v26M150 92l-8 10M150 92l8 10M150 111l-6 25M150 111l6 25" stroke-width="1.4"/><path d="M164 136v-56M161 80h6M161 136h6" stroke-width=".5"/>`,'A Cloudstrider feather from the Academy vault, beside a person for scale. The creature itself is shown faintly in the cloud, as the pegasi describe it.'),
+hearth:SK(`<path d="M30 136L30 62Q100 14 170 62L170 136" stroke-width="1.6"/><path d="M38 136L38 66Q100 26 162 66L162 136" stroke-width=".8"/><path d="M30 80h8M30 100h8M30 120h8M162 80h8M162 100h8M162 120h8M60 44l3 7M100 34v8M140 44l-3 7" stroke-width=".6"/><path d="M60 132l80-6M64 126l76 6" stroke-width="3"/><path d="M70 126q4-14 10-18q-2 10 6 14q2-12 10-20q0 12 8 18q4-10 10-12q-2 10 4 18" fill="#f2c27a" fill-opacity=".55" stroke-width=".8"/><ellipse cx="100" cy="96" rx="25" ry="18" fill="#e8a868" fill-opacity=".55"/><path d="M76 92Q58 80 54 64Q66 72 74 76Q64 60 66 46Q78 62 82 82" fill="#f2c27a" fill-opacity=".6"/><circle cx="122" cy="72" r="9" fill="#e8a868" fill-opacity=".6"/><path d="M130 72l9 3-9 3" fill="#d9a050"/><circle cx="124" cy="70" r="1.4" fill="#4a3622"/><path d="M118 63q-2-10 4-14q0 6 4 8q2-8 8-8q-4 6-2 12" fill="#f2c27a" fill-opacity=".7" stroke-width=".9"/><path d="M90 96q8 8 20 4M88 102q10 8 24 2" stroke-width=".6"/><path d="M96 112l-2 10M106 112l2 10" stroke-width="1.1"/>`,'The Hearthbird, as it is drawn in a dozen nursery books.')
+};
+const PENCIL=`<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><filter id="pencil" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.6"/></filter></defs></svg>`;
+const SK_RITUAL=SK(`<circle cx="100" cy="70" r="56" stroke-width="1.6"/><circle cx="100" cy="70" r="46" stroke-width=".7"/>${(()=>{let s='';for(let i=0;i<9;i++){const a=(i*40-90)*Math.PI/180,x=100+51*Math.cos(a),y=70+51*Math.sin(a);s+=i===4?`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" stroke-dasharray="1.5 2"/><text x="${x.toFixed(1)}" y="${(y+3).toFixed(1)}" font-size="8" text-anchor="middle" fill="#4a3622" stroke="none">?</text>`:`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6" fill="#efe0b4"/><path d="M${x-3} ${y}h6M${x} ${y-3}v6" stroke-width=".7"/>`}return s})()}<path d="M100 26L138 92H62Z M100 114L62 48H138Z" stroke-width=".6"/><circle cx="100" cy="70" r="6" fill="#4a3622"/>`,'Fig. A student ritual circle. The ninth mark is left blank in every source.','74%');
+const SK_SCROLL=SK(`<path d="M40 40h120M40 100h120" stroke-width=".4" opacity="0"/><path d="M46 36q-10 0-10 10t10 10h4V36z" fill="#e8d8b0"/><path d="M50 36h100v68H50z" fill="#f2e6c6"/><path d="M150 36q10 0 10 10v58q0 10-10 10h-4V36z" fill="#e8d8b0"/><path d="M60 50h70M60 58h80M60 66h62M60 74h76M60 82h50" stroke-width=".7"/><path d="M128 92l14 -4" stroke-width=".7"/><path d="M168 18L120 88" stroke-width="1.6"/><path d="M168 18q8-4 10 2q-6 14-14 10z" fill="#e8d8b0"/><circle cx="118" cy="92" r="1.4" fill="#4a3622"/><ellipse cx="34" cy="118" rx="12" ry="5" fill="#4a3622" fill-opacity=".8"/><path d="M24 118v-8h20v8" fill="#3b4a6a" fill-opacity=".5"/>`,'Fig. A scroll mid-scribing. Keep the ink well away from your elbow.','70%');
+const SK_FROGS=SK(`<path d="M10 130h180" stroke-width=".7"/><path d="M20 130V96l20-14 20 14v34M70 130V88l24-18 24 18v42M130 130V100l18-12 18 12v30" fill="#efe4c8"/><path d="M32 130v-14h10v14M88 130v-18h12v18M144 130v-12h8v12" stroke-width=".8"/>${(()=>{let s='';[[40,30],[78,18],[120,40],[160,22],[100,56],[56,60],[150,62],[28,52],[130,12]].forEach(([x,y],i)=>{s+=`<g transform="translate(${x} ${y}) rotate(${i*37})"><ellipse cx="0" cy="0" rx="5" ry="3.6" fill="#a9b98a"/><circle cx="-2" cy="-3" r="1.2" fill="#a9b98a"/><circle cx="2" cy="-3" r="1.2" fill="#a9b98a"/><path d="M-4 2l-3 3M4 2l3 3" stroke-width=".7"/></g><path d="M${x} ${y-6}v-8" stroke-width=".4" stroke-dasharray="1 2"/>`});return s})()}`,'Fig. The frog rain at Kore, from a witness sketch.','54%');
+const SK_COAST=`<svg viewBox="0 0 200 110" style="width:78%;display:block;margin:1cqw auto 0" aria-hidden="true"><g filter="url(#pencil)" fill="none" stroke="#2b2a33" stroke-width="1.1" stroke-linecap="round"><path d="M20 70q10-12 24-8t20-6 18 4 16-10 22 6M126 60q8-8 18-4t16 8 22-2"/><path d="M50 62v8M58 60v9M66 58v10M140 56v8M148 58v8" stroke-width=".7"/><path d="M14 90q30-6 60 0t60 0 52 0" stroke-width=".5"/><path d="M180 30h-30l6-5M180 30l-6 4" /><path d="M30 30h30l-6-5M60 30l-6 4"/><text x="105" y="34" font-family="IM Fell English,serif" font-size="11" text-anchor="middle" fill="#2b2a33" stroke="none">?</text></g></svg><p class="small ctr" style="font-style:italic">Sketched in the margin: the same coast, whichever way he sailed.</p>`;
+const SK_LOCKET=`<svg viewBox="0 0 120 120" style="width:34cqw;display:block;margin:3cqw auto 0;transform:rotate(-6deg)" aria-hidden="true"><g filter="url(#pencil)" fill="none" stroke="#2b2140" stroke-width="1.2" stroke-linecap="round"><path d="M60 8q-6 10 0 18"/><circle cx="60" cy="30" r="4"/><circle cx="60" cy="68" r="34"/><circle cx="60" cy="68" r="28" stroke-width=".6"/><path d="M68 46A22 22 0 1 0 82 80A17 17 0 1 1 68 46Z" fill="#2b2140" fill-opacity=".15"/><path d="M40 52l3 3M76 92l3 3M88 60l3-2" stroke-width=".6"/></g></svg>`;
+const SK_WILLOW=SK(`<path d="M30 126Q90 90 170 20" stroke-width="1.3"/>${(()=>{let s='';for(let i=0;i<11;i++){const t=i/10,x=30+140*t,y=126-106*t-Math.sin(t*3)*6;s+=`<path d="M${x.toFixed(0)} ${y.toFixed(0)}q${i%2?10:-12} ${i%2?6:4} ${i%2?18:-20} ${i%2?20:22}q${i%2?-8:6} ${-6} ${i%2?-18:20} ${i%2?-20:-22}" fill="#a9b98a" fill-opacity=".45" stroke-width=".7"/>`}return s})()}`,'','52%');
+// ---------- art ----------
+const G='currentColor';
+const star=(x,y,r)=>`<path d="M${x} ${y-r}L${x+r*.28} ${y-r*.28}L${x+r} ${y}L${x+r*.28} ${y+r*.28}L${x} ${y+r}L${x-r*.28} ${y+r*.28}L${x-r} ${y}L${x-r*.28} ${y-r*.28}Z" fill="${G}"/>`;
+const MOTIF={
+ primer:`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M58 14A34 34 0 1 0 86 70A27 27 0 1 1 58 14Z" fill="none" stroke="${G}" stroke-width="2.2"/>${star(80,22,5)}${star(90,40,3)}${star(70,8,2.5)}<path d="M20 84q30 14 60 0" fill="none" stroke="${G}" stroke-width="2"/><path d="M26 84v6M74 84v6" stroke="${G}" stroke-width="2"/></svg>`,
+ ledger:(()=>{let s='';for(let i=0;i<18;i++){const a=i*20;s+=`<ellipse cx="50" cy="12" rx="4" ry="9" transform="rotate(${a} 50 50) rotate(25 50 12)" fill="none" stroke="${G}" stroke-width="1.6"/>`}return `<svg viewBox="0 0 100 100" aria-hidden="true">${s}<path d="M36 56l4-16 10 9 10-9 4 16z" fill="none" stroke="${G}" stroke-width="2"/><circle cx="40" cy="38" r="2" fill="${G}"/><circle cx="50" cy="46" r="2" fill="${G}"/><circle cx="60" cy="38" r="2" fill="${G}"/></svg>`})(),
+ heroes:(()=>{let p=[],s='';for(let i=0;i<6;i++){const a=(i*60-90)*Math.PI/180;p.push([50+36*Math.cos(a),50+36*Math.sin(a)])}s+=`<path d="M${p[0]}L${p[2]}L${p[4]}Z M${p[1]}L${p[3]}L${p[5]}Z" fill="none" stroke="${G}" stroke-width="1.4"/>`;p.forEach(q=>s+=star(q[0],q[1],6));return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="${G}" stroke-width="2"/><circle cx="50" cy="50" r="40" fill="none" stroke="${G}" stroke-width=".8"/>${s}</svg>`})(),
+ tide:(()=>{let s='';for(let i=0;i<8;i++){const a=i*45,l=i%2?24:40;s+=`<path d="M50 50L47 50L50 ${50-l}L53 50Z" transform="rotate(${a} 50 50)" fill="${G}" opacity="${i%2?.7:1}"/>`}return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="30" fill="none" stroke="${G}" stroke-width="1.6"/><circle cx="50" cy="50" r="44" fill="none" stroke="${G}" stroke-width="1" stroke-dasharray="2 3"/>${s}<circle cx="50" cy="50" r="3" fill="${G}"/></svg>`})(),
+ remedies:`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M22 52h56q-4 30-28 30t-28-30z" fill="none" stroke="${G}" stroke-width="2.2"/><path d="M40 82l-4 8h28l-4-8" fill="none" stroke="${G}" stroke-width="2"/><path d="M58 50L80 14" stroke="${G}" stroke-width="5" stroke-linecap="round"/><path d="M30 50q-6-18 4-30M30 34q-8-2-10-8M32 28q8-4 9-10M34 42q6-4 12-2" fill="none" stroke="${G}" stroke-width="1.6"/></svg>`,
+ wild:(()=>{let s='';for(let i=0;i<12;i++){const a=i*30+(i%3)*7,r1=30,r2=i%2?44:48;s+=`<path d="M50 ${50-r1}l3 -5 -4 -3 3 ${-(r2-r1-8)}" transform="rotate(${a} 50 50)" fill="none" stroke="${G}" stroke-width="1.6"/>`}return `<svg viewBox="0 0 100 100" aria-hidden="true">${s}<path d="M50 50m0-2a2 2 0 1 1-2 2a5 5 0 0 1 7-5a9 9 0 0 1 2 12a13 13 0 0 1-17 2a17 17 0 0 1-2-22a21 21 0 0 1 27-3" fill="none" stroke="${G}" stroke-width="2"/></svg>`})(),
+ diary:`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M54 14A32 32 0 1 0 84 66A25 25 0 1 1 54 14Z" fill="none" stroke="${G}" stroke-width="2"/><path d="M30 50q10-22 30-24q-4 20-30 24zM30 50l26-20" fill="none" stroke="${G}" stroke-width="1.6"/><path d="M8 52h12M80 52h12" stroke="${G}" stroke-width="3" stroke-linecap="round"/></svg>`
+};
+// woodcut figure: x, ground y, height, show face?
+const fig=(x,g,h,face,staff)=>{const w=h*.42,hr=h*.13,ny=g-h+hr*2;let s=`<path d="M${x-w/2} ${g}L${x-w*.2} ${ny+hr*.4}Q${x} ${ny-hr*.2} ${x+w*.2} ${ny+hr*.4}L${x+w/2} ${g}Z" fill="#2b2118"/><path d="M${x-w*.28} ${g-h*.1}L${x-w*.1} ${ny+hr*2}M${x+w*.3} ${g-h*.12}L${x+w*.12} ${ny+hr*2.2}" stroke="#f3ead3" stroke-width=".5" opacity=".6"/><circle cx="${x}" cy="${ny-hr*.4}" r="${hr}" fill="#2b2118"/>`;if(face)s+=`<ellipse cx="${x}" cy="${ny-hr*.3}" rx="${hr*.62}" ry="${hr*.78}" fill="#efe4c8" filter="url(#smear)"/>`;if(staff)s+=`<path d="M${x+w*.55} ${g}L${x+w*.62} ${g-h*1.05}" stroke="#2b2118" stroke-width="1.4"/>`;return s};
+const woodDefs=`<defs><filter id="smear" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.25"/></filter><pattern id="hatch" width="2.4" height="2.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-30)"><path d="M0 0v2.4" stroke="#2b2118" stroke-width=".55"/></pattern></defs>`;
+const frame=`<rect x="1" y="1" width="98" height="128" fill="none" stroke="#2b2118" stroke-width="1.6"/><rect x="3.5" y="3.5" width="93" height="123" fill="none" stroke="#2b2118" stroke-width=".6"/>`;
+const PLATE1=`<svg viewBox="0 0 100 130" aria-hidden="true">${woodDefs}${frame}<rect x="4" y="4" width="92" height="56" fill="url(#hatch)" opacity=".55"/><path d="M4 60q24-8 46 0t46 0" fill="none" stroke="#2b2118" stroke-width=".8"/><path d="M4 70q20-5 40 0t52-2M4 80q30 6 92-2" fill="none" stroke="#2b2118" stroke-width=".5" stroke-dasharray="3 2"/>${fig(17,110,40,1,0)}${fig(31,110,34,1,0)}${fig(45,110,44,1,1)}${fig(59,110,26,1,0)}${fig(72,110,38,1,0)}${fig(85,110,35,1,0)}<path d="M4 110h92" stroke="#2b2118" stroke-width="1.2"/><path d="M4 114h92M4 118h92M4 122h92" stroke="#2b2118" stroke-width=".5"/></svg>`;
+const PLATE2=(()=>{let s='';for(let i=0;i<6;i++){const a=(i*60-90)*Math.PI/180,x=50+30*Math.cos(a),y=66+30*Math.sin(a);s+=`<circle cx="${x}" cy="${y}" r="4.4" fill="#2b2118"/><circle cx="${x}" cy="${y}" r="7.5" fill="none" stroke="#2b2118" stroke-width=".5"/><path d="M50 66L${x} ${y}" stroke="#2b2118" stroke-width=".4" stroke-dasharray="1.5 1.5"/>`}let r='';for(let i=0;i<24;i++){r+=`<path d="M50 ${66-40}v3" transform="rotate(${i*15} 50 66)" stroke="#2b2118" stroke-width=".7"/>`}return `<svg viewBox="0 0 100 130" aria-hidden="true">${woodDefs}${frame}<rect x="4" y="4" width="92" height="122" fill="url(#hatch)" opacity=".3"/><circle cx="50" cy="66" r="42" fill="#efe4c8" stroke="#2b2118" stroke-width="1.4"/><circle cx="50" cy="66" r="36" fill="none" stroke="#2b2118" stroke-width=".7"/>${r}${s}<circle cx="50" cy="66" r="9" fill="#2b2118"/><circle cx="50" cy="66" r="5" fill="#efe4c8"/></svg>`})();
+const PLATE3=`<svg viewBox="0 0 100 130" aria-hidden="true">${woodDefs}${frame}<rect x="4" y="4" width="92" height="122" fill="url(#hatch)" opacity=".25"/><ellipse cx="50" cy="66" rx="40" ry="26" fill="#efe4c8"/><path d="M10 66q20-10 40-2t40-4M12 76q30-8 76 0M16 56q34-6 68 2" fill="none" stroke="#2b2118" stroke-width=".5" stroke-dasharray="3 2"/>${fig(30,104,30,0,0)}${fig(41,100,26,0,1)}${fig(52,102,30,0,0)}${fig(61,98,20,0,0)}${fig(70,101,27,0,0)}${fig(79,104,26,0,0)}<path d="M4 106q46-6 92 0" stroke="#2b2118" stroke-width="1"/><path d="M4 112h92M4 117h92M4 122h92" stroke="#2b2118" stroke-width=".5"/></svg>`;
+const MOONVIG=`<svg class="vig" viewBox="0 0 100 50" aria-hidden="true"><path d="M48 6A20 20 0 1 0 64 40A16 16 0 1 1 48 6Z" fill="#a9863a" opacity=".8"/>${star(72,12,4).replace(G,'#a9863a')}${star(82,26,2.5).replace(G,'#a9863a')}${star(26,16,3).replace(G,'#a9863a')}<path d="M10 44h80" stroke="#a9863a" stroke-width=".6"/></svg>`;
+const FLOWER=(()=>{let s='';for(let i=0;i<16;i++)s+=`<ellipse cx="50" cy="30" rx="5.5" ry="13" transform="rotate(${i*22.5} 50 44)" fill="${i%2?'#c9822e':'#b8681f'}" opacity=".78"/>`;for(let i=0;i<12;i++)s+=`<ellipse cx="50" cy="36" rx="3.6" ry="8" transform="rotate(${i*30+12} 50 44)" fill="#d9952f" opacity=".8"/>`;return `<svg viewBox="0 0 100 130" style="width:42cqw;display:block;margin:2cqw auto 0;transform:rotate(-14deg)" aria-hidden="true"><path d="M50 52Q46 90 54 128" stroke="#6f7a3a" stroke-width="2.2" fill="none" opacity=".75"/><path d="M50 84q-18-6-24-18q16 2 24 18zM52 100q16-10 26-6q-12 10-26 6z" fill="#7d8742" opacity=".6"/>${s}<circle cx="50" cy="44" r="6" fill="#8a4a16" opacity=".85"/></svg>`})();
+
+// ---------- books ----------
+const BURN=w=>`<b class="burn" style="width:${w}cqw"></b>`;
+const NM=l=>`<span class="nm">${l}<b class="burn" style="width:20cqw"></b></span>`;
+// pages: content pages only. Cover, inside bookplate and back cover are added by the reader.
+const BOOKS=[
+{id:'primer',tocSel:'h2',tocName:'Contents',title:"A Child's Primer of Lullabies",short:'A Primer of Lullabies',sub:'Songs for small ones at the edge of sleep',author:'Gathered by Wenna Hollis',c1:'#7c5f8f',c2:'#3e2b52',g:'#f0d9a0',motif:'primer',tags:['lib'],pages:[
+`<div class="tp"><h1>A Child's Primer of Lullabies</h1><div class="rule"></div><p class="sub">Songs for Small Ones at the Edge of Sleep, gathered from the cradles of Nocturne</p>${MOONVIG}<p>by Wenna Hollis, nursemaid</p><p class="imp">Printed in Zenith for the nursery trade</p></div>`,
+`<h2>To the Grown-Up Holding This Book</h2><p>Sing slowly. Sing badly, if that is how you sing. No child has ever fallen asleep thinking about the quality of the voice. They fall asleep because somebody stayed.</p><p>These songs come from every corner of Nocturne: fey cradles in Kirael, warm sand in Vardok, stilt houses on the Ember Isles, and the misty dormitories of Elthizar. Where I learned who first sang a song, I have said so. Where I could not, I have said that too.</p><p class="sub">W. H.</p>`,
+`<h2>Contents</h2><!--TOC-->${MOONVIG}`,
+`<h2>Moss and Moonlight</h2><p class="sub small">A fey cradle song of Kirael</p><p class="verse">Moss for a pillow and moonlight for sheet,<br>dew on the clover and dew on your feet.<br>Wings folded in, little one, wings folded tight,<br>the willows will watch you the whole of the night.</p><p class="verse">Hush, says the river, and hush, says the reed,<br>the queen in her palace has all that we need.<br>Close up your petals the way flowers do,<br>and morning will open them gently for you.</p>`,
+`<h2>Hush Now, Little Drake</h2><p class="sub small">Sung in Golvane and the villages of Vardok</p><p class="verse">Hush now, little drake, put your fire to bed,<br>curl up your tail and tuck down your head.<br>The sand is still warm where the sun used to be,<br>and the great ones keep watch over city and sea.</p><p class="verse">Scales over shoulder and claws in a curl,<br>dream of the gold and the wide windy world.<br>Hush now, little drake, the dark is your friend,<br>and every long night has a dawn at the end.</p><p class="small">Dragonborn mothers hum the last line low, so it rumbles.</p>`,
+`<h2>The Tide Will Rock You</h2><p class="sub small">From the stilt villages of the Ember Isles</p><p class="verse">The tide comes in, the tide goes out,<br>the stilts hold fast, so never doubt.<br>The water hums beneath the floor<br>and rocks you gentle, nothing more.</p><p class="verse">The boats are tied, the nets are dry,<br>the gulls have gone to sleep up high.<br>When morning walks across the sand,<br>the sea will give you back your land.</p><p class="small">Island children fall asleep to water under the house. Inland children, I am told, find this song very strange.</p>`,
+`<h2>Count the Spires</h2><p class="sub small">A counting song of Elthizar</p><p class="verse">One spire, two spires, misty and tall,<br>three spires, four spires, stone over all.<br>Five for the dragon who carries the class,<br>six for the pegasus, swift as glass.<br>Seven for lanterns that burn in the hall,<br>eight for the stars, and that's all, that's all.<br>Close your eyes, count them again,<br>you'll be asleep before you reach ten.</p><p class="small">Every student at the Academy seems to know this one, though the number of spires changes depending on who you ask.</p>`,
+`<h2>Bless the Lamp</h2><p class="sub small">An evening blessing from Kore</p><p class="verse">Bless the lamp and bless the door,<br>bless the boards upon the floor.<br>Bless the hands that tilled the field,<br>bless the bread the harvests yield.<br>Bless the dark, for it will pass,<br>bless the dew upon the grass.<br>Little one, the candle's low,<br>bless the night and let it go.</p>${MOONVIG}`,
+`<h2>If I Held a Star</h2><p class="sub small">Author unknown. Set down, the old copies say, by a father, for his ailing girl.</p><p class="verse">Your cheeks are warm, your breath is thin,<br>the window lets the cold air in.<br>I'll sit beside you, close and near,<br>and sing until the morning's here.</p><p class="verse">They say that far above the sea<br>the stars hang low for such as me,<br>and one who holds one in his hand<br>can make the world do as he planned.</p>`,
+`<p class="verse">So if I held a star tonight,<br>I'd lift it up into the light<br>and say the words I've said before:<br>I wish my girl well, evermore.<br>Let fever leave and breath come sweet,<br>let strength come back into her feet,<br>and every year the world would take,<br>give back to her, for my love's sake.</p><p class="verse">And if the stars are slow to fall,<br>and no one answers me at all,<br>then hush, my love, and do not fear.<br>I'll find a way. Your father's here.</p><p class="small">I found this written inside a very old hymnal, in a hand that pressed so hard it tore the page. Some nurses leave off the last verse. I have kept it, because a father wrote it, and he meant it.</p>`,
+`<h2>A Last Word</h2><p>Every song in this book was first sung by somebody tired, in the dark, for somebody small. That is the oldest magic there is, and you do not need a wand for it.</p><p>If you have run out of songs, make one up. Rhyme "moon" with "soon." Nobody will tell.</p><p class="ctr sub">Goodnight, little ones.<br>Goodnight, grown-ups.</p>${MOONVIG}`
+]},
+
+{id:'ledger',title:'The Wild Court Ledger',short:'The Wild Court Ledger',sub:'Gifts given and received',author:'Volume the Ninth',c1:'#2f5a45',c2:'#13281f',g:'#e0c47a',motif:'ledger',tags:['world'],pages:[
+`<div class="tp"><h1>The Wild Court Ledger</h1><div class="rule"></div><p class="sub">Being a True Account of Gifts Given and Received by the Court of Kirael, with Notes on Visits and Courtesies</p><p>Volume the Ninth</p><p class="imp">Kept by the Office of the Under-Steward of Gifts, Zenith</p></div>`,
+`<h2>A Note on This Ledger</h2><p class="sub small">Added by a later archivist</p><p>The fey court records every gift, because among the fey a gift that goes unrecorded becomes a debt that goes unpaid. Most of this volume is very dull: carp, cloaks, a great many jars of honey.</p><p>Court dates are kept by named years rather than numbers. I have tried to match them to our calendar and given up. They are old. That is all I can promise.</p><p>Mortal names are rare in these pages. One appears often enough that I stopped being surprised by it: a lord of the western plains, where Evron stands now.</p>`,
+`<h2>On the Keeping of Gifts</h2><p>As set down by the Under-Steward for the instruction of new clerks:</p><ul><li>A gift must be written down on the day it is given, or it becomes a debt.</li><li>A promise is a gift. Write it down.</li><li>A refusal is not a gift, and is not written down.</li><li>What His Majesty asks to be left out is left out. The Office obeys.</li></ul><p class="sub small">Clerks who forget the first rule will find the second rule applies to them.</p>`,
+`<p class="season">Spring, Year of the Copper Hare</p><table class="led"><tr><th>From</th><th>To</th><th>Gift</th><th>Remarks</th></tr><tr><td>Court of the Summer Pools</td><td>His Majesty Oberon</td><td>Twelve singing carp</td><td>Two have since stopped singing.</td></tr><tr><td>His Majesty</td><td>Lord Azareth, a mortal noble of the western plains</td><td>A hunting horn that sounds only for friends</td><td>First gift to this mortal. The Steward objected.</td></tr><tr><td>Lord Azareth</td><td>His Majesty</td><td>A game set of black glass and white bone</td><td>Accepted. His Majesty lost three games that evening.</td></tr></table>`,
+`<p class="season">Summer, Year of the Copper Hare</p><table class="led"><tr><th>From</th><th>To</th><th>Gift</th><th>Remarks</th></tr><tr><td>His Majesty</td><td>Lord Azareth</td><td>A rematch, and the loss of it</td><td>Recorded at His Majesty's insistence.</td></tr><tr><td>Lord Azareth</td><td>His Majesty</td><td>A cask of highland wine, "for the next time you lose"</td><td>Opened the same night.</td></tr><tr><td>His Majesty</td><td>The Steward</td><td>A new quill</td><td>"To stop him complaining." It has not.</td></tr></table><p class="small">His Majesty kept midsummer at Lord Azareth's house, against the counsel of the Steward. He came home in high spirits, with his hair turned bright blue, which lasted a week.</p>`,
+`<p class="season">Autumn, Year of the Copper Hare</p><p class="small">A daughter is born to Lord Azareth.</p><table class="led"><tr><th>From</th><th>To</th><th>Gift</th><th>Remarks</th></tr><tr><td>His Majesty</td><td>Queen Titania</td><td>A silver locket, the Locket of the Autumn Moon, holding portraits of them both</td><td>Given at the harvest moon. Her Majesty has not taken it off since.</td></tr><tr><td>His Majesty</td><td>The infant girl</td><td>A cradle of silverwood that hums when rocked</td><td>His Majesty carved it himself, badly, and enchanted it, well.</td></tr><tr><td>His Majesty</td><td>Lord Azareth</td><td>A promise to stand as the child's guardian</td><td>A promise is a gift. Recorded.</td></tr><tr><td>Lord Azareth</td><td>His Majesty</td><td>A curl of the child's hair in a silver case</td><td>"So you remember what you promised."</td></tr></table>`,
+`<p class="season">Year of the Ash Heron</p><table class="led"><tr><th>From</th><th>To</th><th>Gift</th><th>Remarks</th></tr><tr><td>Lord Azareth</td><td>His Majesty</td><td>A painting of the girl, aged five, riding on His Majesty's shoulders</td><td>Hung in the private solar.</td></tr><tr><td>His Majesty</td><td>The girl</td><td>A lantern moth that will not leave her side</td><td>She has named it Biscuit.</td></tr><tr><td>His Majesty</td><td>Lord Azareth</td><td>Twelve more games, all lost</td><td>His Majesty claims he is letting him win. The Office has doubts.</td></tr></table><p class="small">His Majesty's visits to the plains are now so frequent that the Steward has stopped objecting and started packing.</p>`,
+`<p class="season">Winter, Year of the Ash Heron</p><table class="led"><tr><th>From</th><th>To</th><th>Gift</th><th>Remarks</th></tr><tr><td>Lord Azareth</td><td>His Majesty</td><td>None recorded</td><td>Lord Azareth sends word that his daughter is unwell, and begs pardon for the lapse. His Majesty says there is nothing to pardon.</td></tr><tr><td>His Majesty</td><td>The girl</td><td>A bundle of fever-willow and a letter in his own hand</td><td>The letter was not shown to this Office.</td></tr></table>`,
+`<p class="season">Spring, Year of the Bramble Crown</p><p>His Majesty travelled to the plains alone, without his retinue and without telling the Steward. He returned before the night was out.</p><p>He has asked that nothing be written of the visit. The Office obeys.</p><p class="sub">No gifts recorded this season.</p><p class="sub fade">No gifts recorded this season.</p><p class="sub fader">No gifts recorded.</p><p class="small" style="margin-top:6cqw">Archivist's note: the rest of this volume is blank. The tenth volume never mentions the mortal lord again.</p>`
+]},
+
+{id:'heroes',pageCls:['','','','scorch sc-tl','scorch sc-br','','','scorch sc-tr','','ash','ash ash2','scorch sc-br','','scorch sc-bl',''],tocSel:'h2',tocName:'Contents',title:'Heroes of the First Sealing',short:'Heroes of the First Sealing',sub:'With plates after the old engravings',author:'Seventh printing',c1:'#4a357a',c2:'#1f1538',g:'#d8b45c',motif:'heroes',theme:'fell',tags:['lib'],pages:[
+`<div class="tp"><h1>Heroes of the First Sealing</h1><div class="rule"></div><p class="sub">Being What Is Known, and What Is Not, of the Six Who Stood in the Circle</p><p>With Plates After the Old Engravings</p><p class="imp">Compiled by Aldous Wrenfield, chronicler<br>Seventh printing</p></div>`,
+`<h2>Contents</h2><!--TOC-->`,
+`<h2>Preface</h2><p>Every kingdom in Nocturne will tell you that its own ancestors sealed the thing beneath the world. Every kingdom will be offended to learn that the others say the same.</p><p>This book takes no side. It gathers what little survives about the six who did the sealing. Most of the old sources are scorched, water-stained, or simply blank where ink ought to be, as if the century before the Schism did not want to be remembered.</p><p>Readers hoping to learn who the six were will be disappointed. The chapter that recorded them survives in no copy yet found.</p>`,
+`<div class="plate">${PLATE1}<p>Plate I. The Six at the Edge of the Mist.</p></div>`,
+`<h2>I. The Long Silence</h2><p>Before the kingdoms, there was a thing that had no name, or whose name has been lost, which comes to the same. One badly smudged fragment suggests it was not always a thing at all: <span class="smudge">it was someone, once, and it</span>${BURN(18)}</p><p>It did not rule with armies. It did not need them. Under it, people woke, worked, ate and slept exactly as they were told, and never once noticed they were being told. The old fragments describe a land where nobody argued, nobody sang out of turn, and nobody laughed unless it was wanted.</p><p>The fragments call this time the Long Silence. One says it lasted <span class="smudge">a hundred</span>${BURN(16)}. The people living through it would not have known to count.</p>`,
+`<h2>II. The Six</h2><p>A few did not obey. The sources agree there were six of them, and agree on very little else.</p><p>They were young, by most accounts. They were not soldiers or priests. One fragment begins to describe them, and the rest of the page is ash.</p><p>No one knows why the thing's voice slid off them. Some say they were blessed, some say cursed, and one scholar, now mostly ignored, says that perhaps they simply did not belong to the world ${BURN(26)}</p>`,
+`<div class="plate">${PLATE2}<p>Plate II. The Circle, as seen from above.</p></div>`,
+`<h2>III. The Circle</h2><p>The six drew a circle and stood in it. Every source repeats this line, and none explains it.</p><p>Where the circle was drawn, one account says only “beneath the ${BURN(24)}” and the line is scorched through. What happened inside it is described as “a great quiet, and then a greater noise.”</p><p>When it was over, the thing with no name was gone from the world. Not dead, the oldest fragments insist. Sealed. Held. Waiting.</p><p>Below this, one line survives, smudged almost past reading: <span class="smudge">it will hold until the hundredth year, and then</span>${BURN(20)}</p>`,
+`<h2>IV. What It Cost</h2><p>The price of the sealing was the memory of it. This is the event the calendar counts from, the Memory Schism.</p><p>The whole land forgot, a little. The six forgot the most. By every account they walked out of the circle unsure of what they had done or who they had been.</p><p>The old rolls of honour leave space for their names. In every roll that has been found, the space is empty.</p><p>What was known of them was set down in the chapter that follows. It is reproduced here exactly as it survives.</p>`,
+`<h2>V. Who They Were</h2><p>Of the six, the oldest sources record their names, their faces, and where each ${BURN(20)}</p><p>${BURN(30)} <span class="smudge">and the</span> ${BURN(22)}</p><p><span class="smudge">would not</span> ${BURN(40)}</p><p>${BURN(52)}</p><p>${BURN(18)} <span class="smudge">before the circle</span> ${BURN(16)}</p><p>${BURN(46)}</p>`,
+`<p>${BURN(40)}</p><p>${BURN(22)} <span class="smudge">all six</span></p><p>${BURN(50)}</p>`,
+`<h2>VI. Where Did They Go?</h2><p>Three answers are common.</p><p>The first is that they died in the circle, and the noise afterward was the sound of it.</p><p>The second is that they scattered and founded the kingdoms, which is why every kingdom claims them.</p><p>The third comes from a nursery tale and is not taken seriously by anyone with a degree. It says the six are only sleeping, and will come back when they are needed, though they will not know themselves when they do.</p>`,
+`<div class="plate">${PLATE3}<p>Plate III. The Six Walk Into the Mist.</p></div>`,
+`<h2>A Note on the Plates</h2><p>The plates are copied from engravings older than any printing house in Nocturne. Readers often remark that the faces are cut with unusual care, as though the engraver knew the sitters well.</p><p>Readers of earlier printings will notice that the plates are less clear in this one. The printer apologizes. The blocks have been cleaned, recut twice, and finally replaced, and still each run comes out softer than the last.</p><p>It is as if the faces did not wish to be kept.</p>`,
+`<h2>Printings</h2><ul class="toc"><li><span>First printing</span><span>6 MS</span></li><li><span>Second printing</span><span>22 MS</span></li><li><span>Third printing</span><span>39 MS</span></li><li><span>Fourth printing</span><span>51 MS</span></li><li><span>Fifth printing</span><span>70 MS</span></li><li><span>Sixth printing</span><span>84 MS</span></li><li><span>Seventh printing</span><span>97 MS</span></li></ul><p class="small">Copies of the first printing are not known to survive. Those who claim to have seen one describe the faces as perfectly clear, and cannot quite say what they looked like.</p>`
+]},
+
+{id:'tide',title:"The Captain's Log of the Gray Tide",short:'Log of the Gray Tide',sub:'Out of Umbra, bound west',author:'Captain Odran Pell, master',c1:'#55656f',c2:'#1d262d',g:'#e3d3a6',motif:'tide',theme:'log',tags:['world'],pages:[
+`<div class="tp"><h1>The Captain's Log of the Gray Tide</h1><div class="rule"></div><p class="sub">Out of Umbra, bound west, past the Last Buoy</p><p>Captain Odran Pell, master</p><p class="imp">Transcribed by the Harbor Office of Umbra</p></div>`,
+`<h2>From the Harbor Office</h2><p>This log was found aboard a hull drifting off the Ember Isles. There was no crew. The book was dry.</p><p>The shipwrights' guild examined the hull and judged its timber to be well over a hundred years old. The paint was fresh.</p><p>We have transcribed the captain's entries exactly as written, including the dates, which we cannot explain and have not tried to correct.</p>`,
+`<b>Day 1. Year 97 MS.</b><p>Cleared Umbra harbor at dawn with fourteen hands and stores for sixty days. Heading due west past the Last Buoy, where the charts stop. The harbormaster called us fools. I wagered him a barrel we'd come home with a new coast on the map. Wind fair.</p><b>Day 4.</b><p>Open water. No birds since yesterday. The bosun says that is common. It isn't.</p><b>Day 9.</b><p>Sea flat as a plate. Compass steady, which I mention only because nothing else feels steady.</p>`,
+`<b>Day 13.</b><p>Fog at the sixth bell, thick as wool. The compass is turning slow, like a sleepy dog circling a bed. Hove to and waited.</p><b>Day 14.</b><p>LAND. The crew cheered and so did I. Then the fog lifted.</p><p>It is the Ember Isles. The stilt villages, the white sand, all of it. We sailed due west for thirteen days and came in from the east.</p><p>The navigator wept. I let him.</p>`,
+`<b>Day 15.</b><p>Put in at Umbra for water. The harbor is smaller than I left it. The halls under the water are not built yet. Not damaged. Not built.</p><p>The harbormaster is a stranger. He swears no ship called the Gray Tide was ever registered here.</p><p>I asked him the year, to find out if he was drunk. He said 3 MS.</p><p>He was not drunk. I may be.</p>`,
+`<b>Day 20.</b><p>Sailed west again. I did not tell the crew where I thought we'd land. I needn't have bothered.</p><b>Day 31.</b><p>Fog.</p><b>Day 32.</b><p>The Ember Isles. From the east.</p><b>Day 33.</b><p>Umbra again, bigger this time. A clerk says the year is 61 MS and asked if we'd come to sell swords for the trouble brewing in Kirael. I said what trouble. He looked at me as if I'd asked him what water was.</p>`,
+`<b>Day 34.</b><p>Three hands left the ship in the night. I cannot blame them.</p><p>Cook says the sea is a bowl and we are marbles rolling round the bottom of it. The bosun says the sea is fine and it's the horizon that is lying.</p><b>Day 50.</b><p>Fourth crossing. Fourth return. I have stopped asking the year. The answer is never the same, and it is never the one I left.</p>`,
+`<b>Day 51.</b><p>A boy on the docks asked if I was the captain from the story, the one who sailed off the edge of the world.</p><p>I asked him how the story ends. He said nobody knows, because the captain never came back to tell it.</p><p>I told him I was standing right in front of him. He laughed and ran off.</p><p>I have been thinking about that all day.</p>${SK_COAST}`,
+`<b>Day ?</b><p>I am setting this down plainly so whoever finds it believes me.</p><p>There is no west. There is no east either, not really. There is only here, and the sea hands us back to it however far we sail.</p><p>I mean to try once more. If this book reaches you and I do not, then I found the way through, or there was never one to find.</p><p>Odran Pell, master, Gray Tide.</p><p class="fade">The fog is coming up again. It is very</p>`,
+`<h2>A Closing Note</h2><p class="small">From the Harbor Office of Umbra</p><p>The Harbor Office has no record of any Captain Odran Pell, nor of any ship registered as the Gray Tide.</p><p>The story the boy spoke of is still told on the docks. In it, a captain sails off the edge of the world and never returns.</p><p>His ship, the dockhands say, was called the Gray Tide. They have been telling it for as long as anyone can remember.</p>`
+]},
+
+{id:'remedies',tocSel:'h2',tocName:'Contents',title:'Recipes and Remedies',short:'Recipes and Remedies',sub:'Third edition, revised and enlarged',author:'The Herb Wives of Zenith',c1:'#7a5a33',c2:'#3b2a17',g:'#f1d58e',motif:'remedies',tags:['world'],pages:[
+`<div class="tp"><h1>Recipes and Remedies</h1><div class="rule"></div><p class="sub">For Kitchen and Stillroom. Third Edition, Revised and Enlarged.</p><p>Set down by the Herb Wives of Zenith</p><p class="imp">Now with forty new recipes</p><p class="hand" style="margin:4cqw 0 0">Read the margins. Trust them.<br>C.W.</p></div>`,
+`<h2>Contents</h2><!--TOC-->`,
+`<h2>To the Reader</h2><p>This third edition adds forty new recipes gathered from kitchens across Kirael, from palace cooks in Zenith to farmhouses along the river. We have also fixed the measures in the bread chapter and removed the recipe for mushroom wine, after a great many letters.</p><p>The remedies in these pages are simple home cures for colds, cuts and sleepless nights. They are no substitute for a healer. Measure carefully, label every jar, and keep the strong ones on a high shelf.</p><p class="hand">Good riddance to the mushroom wine.<br>Skip ahead to the salve. Trust me.</p>`,
+`<h2>Honeyed Moss Bread</h2><p class="small">A soft, sweet loaf from the Sylph Woods</p><ul><li>Two cups fine flour</li><li>One cup dried sweet moss, rubbed fine</li><li>Half a cup of clover honey</li><li>A pinch of salt and a knob of butter</li></ul><p>Warm the honey and butter together. Work in the flour, moss and salt. Rest it under a cloth for an hour, shape, and bake until it sounds hollow when knocked.</p><p class="hand r">Make extra. Kraken will like this more than fish and will never admit it.</p>`,
+`<h2>Sylph Woods Tea for Sleeplessness</h2><ul><li>A pinch of dried moonpetal</li><li>Two leaves of drowsy mint</li><li>A curl of willow bark</li></ul><p>Steep in water just off the boil for as long as it takes to say a short prayer, or a long complaint. Drink warm, in bed, with the lamp low. Do not take with wine.</p><p class="hand">Don't drink this on the last night. You need to be awake for it. You'll know which night.</p>`,
+`<h2>Frost-Bite Salve</h2><ul><li>Goose fat, clarified</li><li>Ember-root, grated</li><li>Beeswax to set</li></ul><p>Melt the fat and wax gently, stir in the ember-root, and pour into small tins. Rub into frost-nipped fingers and toes. It stings, then warms, then works.</p><p class="hand r">Make double.<br><b>Make TRIPLE.</b><br>The cold comes up from BELOW. It doesn't stop at the door.</p>`,
+`<h2>Fever-Willow Draught</h2><p class="small">For children's fevers</p><p>Boil a handful of fever-willow bark in two cups of water until one cup remains. Sweeten with honey, for it is bitter. Give a spoonful every hour and keep the child cool.</p>${SK_WILLOW}<p>Most fevers break by the third day. If one does not, send for a healer, and do not wait.</p><p class="hand">It won't work for her. It never works for her. That isn't your fault, and it isn't his either.</p>`,
+`<h2>A Word on Mushrooms</h2><p>Do not eat any mushroom you cannot name. Do not eat any mushroom you can name but are not sure of. Above all, do not eat the pale-gilled caps that grow in the dark under old willows.</p><p>Certain caps sold in Zenith are said to show visions. This book does not recommend them.</p><p class="hand r">Half a cap. NOT the whole thing. You'll see the city burning again and it won't tell you anything new.</p>`,
+`<h2>Calendula Wash for Cuts</h2><p>Steep a handful of calendula petals, also called marigold, in hot water until it turns gold. Cool, and bathe cuts and scrapes. It soothes and keeps them clean.</p>${FLOWER}<p class="small ctr" style="font-style:italic;margin-top:1cqw">A dried marigold has been pressed between these pages.</p>`,
+`<h2>Honey-Ember Chicken Wings</h2><p class="small">A tavern favourite from Zenith's river quarter</p><ul><li>Two dozen chicken wings</li><li>Half a cup of clover honey</li><li>Two spoons of crushed ember-pepper</li><li>Butter, garlic, and a squeeze of lemon</li></ul><p>Roast the wings hot until the skin crackles. Melt the butter with the honey, garlic and ember-pepper, toss the wings in it while they are still hot, and finish with lemon. Serve with plenty of napkins.</p><p class="hand r">MY FAVOURITE. Obviously.<br>Double the ember-pepper.</p>`,
+`<div class="lines" style="position:absolute;inset:0"></div><h2 style="position:relative">Notes</h2><div style="position:relative"><p class="hand">Count the freezes. They get longer. When one doesn't end, <s>run to</s> <s>find</s></p><p class="hand r">The locket matters more than anyone thinks. Keep it close.</p><p class="hand">I wrote all of this down last time too. I hope you read it sooner this time.</p><p class="hand r">C.W.</p></div>`
+]},
+
+{id:'diary',title:'A Worn Leather Journal',short:'A Worn Leather Journal',sub:'',author:'',c1:'#5a3b2a',c2:'#24150e',g:'#d9b56a',motif:'diary',theme:'diary',plain:true,tags:['world'],pages:[
+`<div class="tp" style="gap:4cqw"><p class="d4" style="font-family:Caveat,cursive;font-size:6cqw;transform:rotate(-3deg)">If found, return to no one.</p></div>`,
+`<span class="date">The first autumn</span><p>They have given me a house at the edge of nothing and called it mercy.</p><p>T. did not come to watch me go. I do not blame her. I would not have come either.</p><p>The river has her locket now, the one I gave her. I still see it at her throat when I close my eyes, catching the light, and then I remember the water.</p>`,
+`<span class="date">For T.</span><p>Silver city, silver crown,<br>I gave the autumn moon to you,<br>and set our faces in its case<br>to rest above your heart, in place.<br>The river has it now. I find<br>I keep it better in my mind.</p>${SK_LOCKET}`,
+`<span class="date">The second winter</span><p>The quiet here is loud. I have started hearing it.</p><p>A voice like an old friend's, very patient. It says I was right to fear them. The council. Her ministers with their careful faces.</p><p>I told it to go away. It went. It came back. It is good company, which is the worst thing I can say about it.</p>`,
+`<span class="date">Spring, the fourth year</span><p>Time stopped again today. Three breaths long. The birds hung in the air like ornaments on a tree.</p><p>No one else noticed. No one ever notices.</p><p>I think it is me. When I am frightened the world holds its breath with me. I must not be frightened. I must not be frightened. I must not</p>`,
+`<span class="date">For T.</span><p>Titania, Titania,<br>the summer's in your name.<br>I'd fold the stars to paper boats<br>and sail them back the way we came.<br>They'd sink. Of course they'd sink. They do.<br>I'd still be rowing back to you.</p>`,
+`<span class="date">The seventh year? The eighth?</span><p>They are watching the house. Moths at the window every night, the same moths. Hers? The voice says hers. <s>The voice is wrong.</s> The voice is usually right.</p><p>I counted them. Forty-one. Tomorrow I will count again, and if there are forty-two then someone is lying to me.</p>`,
+`<p>I dreamed of six people standing in a circle. I knew their faces. I knew all of them.</p><p>When I woke I could not keep a single one.</p><p>The voice was very quiet afterward. As if it was listening for them too.</p>`,
+`<p class="big">SHE TOOK MY NAME OUT OF THE SONGS.</p><p>A minstrel in the village sang the old summer ballad and where my name goes he only HUMMED. As if I were a gap.</p><p>Maybe I am a gap. Maybe I am the hole the world keeps falling through.</p>`,
+`<p>autumn moon autumn moon<br>you were in a case and now you are in a river<br>and I am in a house and the house is in a fog<br>and the fog is in my head<br>and my head is in a house<br>T. if you ever read this<br><s>don't</s><br><s>don't</s><br>do</p>`,
+`<p>Too loud. The clocks. I smashed the clocks and they are STILL TICKING, it is inside the walls.</p><p>Someone is coming. The voice says soon. Be ready, ready, READY.</p><p>If something goes wrong I know what I'll do. I always know what I'll do.</p><p>I just never remember doing it.</p><svg viewBox="0 0 40 40" style="position:absolute;width:12cqw;right:4cqw;bottom:4cqw" aria-hidden="true"><path d="M20 6c4 0 5 5 9 4s5 5 2 8 3 6-1 9-4 6-9 5-7 3-10-1-6-4-4-8-3-9 2-12 7-5 6-5z" fill="#2b2140" opacity=".85"/><circle cx="35" cy="8" r="1.6" fill="#2b2140"/><circle cx="5" cy="30" r="1.2" fill="#2b2140"/><circle cx="33" cy="33" r=".9" fill="#2b2140"/></svg>`,
+`<p style="font-size:.95em">I am still me. I am still me. I am still me.</p><p style="font-size:.8em;opacity:.8">I am still me. I am still me.</p><p style="font-size:.6em;opacity:.55">I am still me.</p><p style="font-family:Caveat,cursive;font-weight:500;letter-spacing:0;font-size:.82em;transform:rotate(-1.4deg);color:#2b2140;margin-top:7cqw">My love, if this finds you, I am sorry for all of it. Bring the moon home.<br>O.</p>`
+],pageCls:['d','d','d','d','d d1','d d1','d d2','d d2','d d3','d d4','d d4','d d3']},
+
+{id:'wild',tocSel:'h2',tocName:'Contents',title:'On Wild Magic and Its Perils',short:'On Wild Magic',sub:'A practical guide for the gifted and those who live near them',author:'Magistra Ilse Varrow',c1:'#3a2463',c2:'#120a22',g:'#e6c66e',motif:'wild',tags:['lib'],pages:[
+`<div class="tp"><h1>On Wild Magic and Its Perils</h1><div class="rule"></div><p class="sub">A Practical Guide for the Gifted, and for Those Who Live Near Them</p><p>by Magistra Ilse Varrow</p><p class="imp">Department of Arcane Foundations, Elthizar Academy</p></div>`,
+`<h2>Contents</h2><!--TOC-->`,
+`<h2>Introduction</h2><p>Most magic is learned. Wild magic is had.</p><p>A wizard spends years with books and chalk to coax a spell into being. A wild mage sneezes and the curtains catch fire. Neither is the better path, but only one of them requires a bucket of water.</p><p>This book is for students who have found themselves gifted with wild magic, and for their roommates, teachers, friends and long-suffering families.</p>`,
+`<h2>I. What Wild Magic Is</h2><p>Wild magic comes from inside the caster rather than from study. It may arrive with birth, run in a bloodline, or follow a brush with raw magic, a storm, a strange place, or a creature of the fey.</p><p>A wizard follows a recipe. A wild mage cooks by smell. The results can be wonderful. Sometimes the kitchen catches fire.</p><p>Wild magic answers the caster's heart before it answers their will. That is its gift, and its problem.</p>`,
+`<h2>II. Signs in the Young</h2><p>Wild magic usually wakes between the ages of five and twelve, most often in a moment of strong feeling. Parents and teachers may notice:</p><ul><li>Candles that flare or gutter when the child is upset.</li><li>Small objects that drift into the air during a tantrum.</li><li>Sudden, harmless changes, such as hair turning blue for an afternoon.</li><li>Animals that seem drawn to the child for no clear reason.</li></ul><p>One odd afternoon proves nothing. When the signs repeat, and the child cannot make them happen on purpose or stop them, it is time to find a teacher who knows wild magic.</p>`,
+`<h2>III. Surges</h2><p>A surge is magic slipping out sideways: a spell that does something else, or something more, or something nobody asked for.</p><p>Surges are most often set off by strong feeling. Fear is the worst of these, then grief, then fury. Exhaustion is close behind. Even great joy has been known to do it, which is why wild mages are not invited to many weddings.</p><p>The following surges are all on record at the Academy.</p>${SK_FROGS}`,
+`<h3 style="margin-top:0">Recorded Surges</h3><ul><li>A rain of small, warm frogs over the market at Kore.</li><li>Every bell in Golvane rang at once, for an hour, backwards.</li><li>A student's shadow came loose and attended lectures alone for a week.</li><li>The tide at a stilt village went out and would not return until asked politely.</li><li>A caster turned bright blue, along with everyone within thirty feet.</li><li>A meadow in Kirael bloomed in midwinter and has not stopped since.</li><li>A mage sneezed and was briefly in two places.</li><li>Every door in an inn opened onto the same room.</li></ul>`,
+`<h2>IV. Notable Wild Mages</h2><p><b>Oberon, King of Kirael.</b> The best known wild mage in Nocturne. The court has never allowed him to be studied, and this author has no wish to be turned into a hedge.</p><p><b>Tibb Cobblescale of Vardok.</b> A kobold who could only cast while singing, and only on key. Golvane's choirs improved enormously during his lifetime.</p>`,
+`<p><b>Maren of the Stilts.</b> An Ember Isles fisher who could calm a storm by shouting at it. She could also start one the same way, and frequently did when the catch was poor.</p><p><b>Brother Halvard of Kore.</b> Hid his gift inside the church for forty years. When it finally surfaced, every window in the cathedral changed colour at once. He was asked to leave, and did, cheerfully.</p><p><b>A current student,</b> unnamed at their request, whose sneezes the department has catalogued separately.</p>`,
+`<h2>V. Living With It</h2><ul><li>Learn your triggers. Write them down.</li><li>Steady the body first: breath, then shoulders, then hands.</li><li>Practise small spells often, and great spells rarely.</li><li>Never cast exhausted.</li><li>Keep a friend nearby who knows what to do.</li></ul><p>The Academy asks wild mages to practise in the east courtyard, which has been rebuilt four times and is now made mostly of things that do not burn.</p>`,
+`<h2>VI. Perils</h2><p>It would be dishonest to say wild magic is safe. It is not.</p><p>The larger the working, the less of it belongs to the caster. A surge inside a great spell can travel far beyond the room, the street, or the town. A mage who surges under great strain may be left exhausted for days, and those nearby may be left with stranger things than frogs.</p><p>For this reason, wild mages are urged to save their greatest magic for their calmest days.</p>`,
+`<h2>Afterword</h2><p>Wild magic is not a curse. Many wild mages live long and happy lives, and the world is more interesting for them.</p><p>If you are one, be kind to yourself, and be patient with the people who flinch when you sneeze.</p><p>If you live with one, keep a bucket of water handy, and remember that they did not choose this either.</p><p class="sub">I. V.</p>`
+]}
+];
+const ART_ARCANE=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" width="600" height="900" role="img" aria-label="Cover of Principles of the Arcane: a gold ritual circle of nine sigils, one torn away" xmlns:c2pa="http://c2pa.org/manifest">
+<defs>
+<radialGradient id="pa-bg" cx=".5" cy=".45" r=".75"><stop offset="0" stop-color="#5a4290"/><stop offset=".6" stop-color="#3a2864"/><stop offset="1" stop-color="#1e1436"/></radialGradient>
+<filter id="pa-glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="pa-soft"><feGaussianBlur stdDeviation="14"/></filter>
+<pattern id="pa-grain" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="none"/><circle cx="1" cy="1" r=".6" fill="#000" opacity=".12"/><circle cx="4" cy="4" r=".5" fill="#fff" opacity=".04"/></pattern>
+</defs>
+<rect width="600" height="900" fill="url(#pa-bg)"/>
+<rect width="600" height="900" fill="url(#pa-grain)"/>
+<circle cx="300" cy="420" r="170" fill="#c9a84c" opacity=".12" filter="url(#pa-soft)"/>
+<!-- ritual circle -->
+<mask id="pa-rip"><rect x="-300" y="-420" width="600" height="900" fill="#fff"/><path d="M-36 -250 L-28 -224 L-40 -210 L-22 -198 L-14 -172 L0 -182 L12 -166 L22 -190 L40 -200 L32 -226 L38 -250 Z" fill="#000"/></mask>
+<g transform="translate(300 420)" fill="none" stroke="#d8b95a" filter="url(#pa-glow)" mask="url(#pa-rip)">
+<circle r="200" stroke-width="2.5"/>
+<circle r="188" stroke-width="1"/>
+<circle r="130" stroke-width="1.5"/>
+<circle r="60" stroke-width="1.5"/>
+<!-- nine-point star, drawn as {9/4} -->
+<path stroke-width="1.4" d="M0.0,-200.0 L68.4,187.9 L-128.6,-153.2 L173.2,100.0 L-197.0,-34.7 L197.0,-34.7 L-173.2,100.0 L128.6,-153.2 L-68.4,187.9 Z" stroke-dasharray="0" opacity=".85"/>
+<!-- inner eye -->
+<path stroke-width="2" d="M-38 0 Q0 -26 38 0 Q0 26 -38 0 Z"/>
+<circle r="9" fill="#d8b95a"/>
+</g>
+<!-- nine sigil nodes; the ninth (top) is torn away -->
+<g transform="translate(300 420)" fill="#2a1d4a" stroke="#d8b95a" stroke-width="2">
+<g transform="rotate(40)"><circle cy="-200" r="20"/><path d="M-7 -200 h14 M0 -207 v14" /></g>
+<g transform="rotate(80)"><circle cy="-200" r="20"/><path d="M-8 -194 L0 -208 L8 -194 Z"/></g>
+<g transform="rotate(120)"><circle cy="-200" r="20"/><circle cy="-200" r="7"/></g>
+<g transform="rotate(160)"><circle cy="-200" r="20"/><path d="M-7 -207 L7 -193 M7 -207 L-7 -193"/></g>
+<g transform="rotate(200)"><circle cy="-200" r="20"/><path d="M0 -209 v18 M-6 -203 h12"/></g>
+<g transform="rotate(240)"><circle cy="-200" r="20"/><path d="M-8 -200 Q0 -212 8 -200 Q0 -188 -8 -200"/></g>
+<g transform="rotate(280)"><circle cy="-200" r="20"/><path d="M-6 -207 L6 -207 L-6 -193 L6 -193"/></g>
+<g transform="rotate(320)"><circle cy="-200" r="20"/><path d="M0 -208 L8 -200 L0 -192 L-8 -200 Z"/></g>
+</g>
+<g transform="translate(300 420)" fill="none" stroke="#c9a84c" stroke-width="1.2" opacity=".75"><circle cy="-200" r="20" stroke-dasharray="3 5"/><text y="-193" text-anchor="middle" font-family="Georgia, serif" font-size="20" fill="#c9a84c" stroke="none">?</text></g>
+<g transform="translate(300 420)" stroke="#8a6a1f" stroke-width="1" fill="none" opacity=".8"><path d="M-28 -224 l-7 -2 M-22 -198 l-6 3 M12 -166 l2 6 M22 -190 l7 1 M32 -226 l6 -3"/></g>
+<!-- frame -->
+<rect x="22" y="22" width="556" height="856" fill="none" stroke="#c9a84c" stroke-width="2"/>
+<rect x="32" y="32" width="536" height="836" fill="none" stroke="#c9a84c" stroke-width=".8"/>
+<g fill="#c9a84c">
+<path d="M22 22 h36 v4 h-32 v32 h-4z"/><path d="M578 22 h-36 v4 h32 v32 h4z"/><path d="M22 878 h36 v-4 h-32 v-32 h-4z"/><path d="M578 878 h-36 v-4 h32 v-32 h4z"/>
+</g>
+<text x="300" y="82" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="13" letter-spacing="5" fill="#c9a84c">REQUIRED READING · ARCANE FOUNDATIONS</text>
+<line x1="170" y1="690" x2="430" y2="690" stroke="#c9a84c" stroke-width="1"/>
+<text x="300" y="672" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="20" letter-spacing="8" fill="#e8d9a8">PRINCIPLES</text>
+<text x="300" y="755" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="30" font-style="italic" fill="#e8d9a8">of the</text>
+<text x="300" y="815" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="64" letter-spacing="6" fill="#f1e4b8">ARCANE</text>
+<text x="300" y="848" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="13" font-style="italic" fill="#c9b98a">Third revised printing · Elthizar Adventurer Academy</text>
+</svg>`;
+const ART_BEASTS=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900" width="600" height="900" role="img" aria-label="Cover of Vanished Beasts: a star-antlered elk skull rising from mist" xmlns:c2pa="http://c2pa.org/manifest">
+<defs>
+<linearGradient id="vb-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1a24"/><stop offset=".55" stop-color="#1c3340"/><stop offset="1" stop-color="#2b4a52"/></linearGradient>
+<radialGradient id="vb-moon" cx=".5" cy=".42" r=".5"><stop offset="0" stop-color="#e9e2c6" stop-opacity=".55"/><stop offset=".35" stop-color="#c9b98a" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<linearGradient id="vb-mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfdcdc" stop-opacity="0"/><stop offset=".5" stop-color="#cfdcdc" stop-opacity=".35"/><stop offset="1" stop-color="#cfdcdc" stop-opacity=".6"/></linearGradient>
+<filter id="vb-blur"><feGaussianBlur stdDeviation="9"/></filter>
+<filter id="vb-glow"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="600" height="900" fill="url(#vb-bg)"/>
+<rect width="600" height="900" fill="url(#vb-moon)"/>
+<!-- stars -->
+<g fill="#efe6c8">
+<circle cx="70" cy="120" r="1.4"/><circle cx="140" cy="210" r="1"/><circle cx="520" cy="140" r="1.6"/><circle cx="470" cy="250" r="1"/><circle cx="90" cy="330" r="1.1"/><circle cx="540" cy="360" r="1.2"/><circle cx="210" cy="95" r="1"/><circle cx="400" cy="90" r="1.3"/><circle cx="35" cy="470" r="1"/><circle cx="565" cy="480" r="1"/>
+</g>
+<!-- antlers with stars -->
+<g stroke="#e6dcc0" stroke-width="7" stroke-linecap="round" fill="none" opacity=".92">
+<path d="M268 420 C240 360 210 320 160 300 M220 340 C200 300 205 260 190 225 M180 310 C140 290 120 250 110 215 M160 300 C120 300 95 285 70 265"/>
+<path d="M332 420 C360 360 390 320 440 300 M380 340 C400 300 395 260 410 225 M420 310 C460 290 480 250 490 215 M440 300 C480 300 505 285 530 265"/>
+<path d="M190 225 C185 200 192 180 200 165 M410 225 C415 200 408 180 400 165" stroke-width="5"/>
+</g>
+<g fill="#f6efd2" filter="url(#vb-glow)">
+<circle cx="200" cy="165" r="4"/><circle cx="110" cy="215" r="3.5"/><circle cx="70" cy="265" r="3"/><circle cx="190" cy="225" r="2.5"/>
+<circle cx="400" cy="165" r="4"/><circle cx="490" cy="215" r="3.5"/><circle cx="530" cy="265" r="3"/><circle cx="410" cy="225" r="2.5"/>
+</g>
+<g stroke="#f6efd2" stroke-width=".8" opacity=".45" fill="none"><path d="M200 165 L190 225 L110 215 L70 265"/><path d="M400 165 L410 225 L490 215 L530 265"/></g>
+<!-- skull -->
+<g fill="#e6dcc0" stroke="#b9ab84" stroke-width="2">
+<path d="M300 392 C258 392 244 425 248 462 C252 500 266 530 274 570 C278 600 276 630 284 650 C290 662 310 662 316 650 C324 630 322 600 326 570 C334 530 348 500 352 462 C356 425 342 392 300 392 Z"/>
+</g>
+<g fill="#1a2c36">
+<ellipse cx="276" cy="468" rx="14" ry="11" transform="rotate(18 276 468)"/>
+<ellipse cx="324" cy="468" rx="14" ry="11" transform="rotate(-18 324 468)"/>
+<path d="M288 612 C292 630 296 644 300 648 C304 644 308 630 312 612 C306 606 294 606 288 612 Z"/>
+</g>
+<g stroke="#b9ab84" stroke-width="1.5" fill="none" opacity=".8"><path d="M300 400 L300 560"/><path d="M285 520 C290 540 292 560 294 580 M315 520 C310 540 308 560 306 580"/></g>
+<!-- mist bands -->
+<g filter="url(#vb-blur)">
+<ellipse cx="300" cy="640" rx="380" ry="55" fill="#cfdcdc" opacity=".35"/>
+<ellipse cx="150" cy="700" rx="260" ry="45" fill="#cfdcdc" opacity=".4"/>
+<ellipse cx="470" cy="690" rx="240" ry="40" fill="#cfdcdc" opacity=".35"/>
+</g>
+<rect y="600" width="600" height="300" fill="url(#vb-mist)"/>
+<!-- frame -->
+<rect x="22" y="22" width="556" height="856" fill="none" stroke="#c9a84c" stroke-width="2"/>
+<rect x="32" y="32" width="536" height="836" fill="none" stroke="#c9a84c" stroke-width=".8"/>
+<g fill="#c9a84c"><path d="M300 26 l6 6 -6 6 -6 -6z"/><path d="M300 862 l6 6 -6 6 -6 -6z"/></g>
+<!-- type -->
+<text x="300" y="82" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="11" letter-spacing="3.5" fill="#c9a84c">ELTHIZAR ADVENTURER ACADEMY · LOWER ARCHIVE</text>
+<text x="300" y="745" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="58" fill="#1b2a33" letter-spacing="2">Vanished</text>
+<text x="300" y="802" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="58" fill="#1b2a33" letter-spacing="2">Beasts</text>
+<text x="300" y="834" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="15" font-style="italic" fill="#33474f">Bones Beneath the Mist · Orsolya Fenwright</text>
+</svg>`;
+BOOKS.unshift(
+{id:'arcane',tocSel:'h2',tocName:'Contents',title:'Principles of the Arcane',short:'Principles of the Arcane',sub:'An introduction to magical theory for first years',author:'Elthizar Adventurer Academy',c1:'#5a4290',c2:'#1d1236',g:'#e3c56f',motif:'arcane',art:ART_ARCANE,tags:['lib'],pages:[
+`<div class="tp"><h1>Principles of the Arcane</h1><div class="rule"></div><p class="sub">An Introduction to Magical Theory for First Years</p><p>Compiled from older texts by the Academy faculty</p><p class="imp">Required reading for Arcane Foundations, Elthizar Adventurer Academy. Third revised printing.</p></div>`,`<h2>Contents</h2><!--TOC-->`],
+flow:`<h2>Preface</h2><p>Magic is not a gift; it is a grammar. Every spell is a sentence spoken in the language beneath the world, and every caster, whether wizard, cleric or fae, is learning to speak it. This book will teach you the rules of that grammar as far as they are known.</p><p>Students should be warned that this text has gaps. Some of the older works we drew from are incomplete, and certain passages in our sources were found blank, smudged, or written in a hand no faculty member could read. Where the source fails, we have marked it. Do not let the gaps alarm you. Every field of study has its unanswered questions.</p><h2>Chapter One: The Weave and the Word</h2><p>All magic draws on the same underlying source, which scholars call the <strong>Weave</strong>. A caster shapes it with three tools:</p><ul><li><strong>Word</strong> (verbal components), the sound that names what the spell will do.</li><li><strong>Gesture</strong> (somatic components), the motion that gives it shape.</li><li><strong>Matter</strong> (material components), the object that anchors it to the physical world.</li></ul><p>Remove one and most spells fall apart. A caster who is silenced, bound, or robbed of their focus is very nearly no caster at all.</p><h3>Where the Weave Comes From</h3><p>Every kingdom answers this differently. Kirael says the Weave grows like a forest. Vardok’s scholars say it flows from the old dragons. Evron’s church teaches that it is a gift from the divine.</p><p>The oldest source we consulted begins a fourth answer: <em>“The Weave was whole until the”</em>, and the page ends there. The next page is missing. No surviving copy has it.</p><h2>Chapter Two: The Schools of Magic</h2><p>Magic is traditionally divided into <strong>eight schools</strong>:</p><table><thead><tr><th>School</th><th>What it does</th></tr></thead><tbody><tr><td>Abjuration</td><td>Protects, wards and banishes</td></tr><tr><td>Conjuration</td><td>Summons and creates</td></tr><tr><td>Divination</td><td>Reveals and foresees</td></tr><tr><td>Enchantment</td><td>Influences minds</td></tr><tr><td>Evocation</td><td>Unleashes energy</td></tr><tr><td>Illusion</td><td>Deceives the senses</td></tr><tr><td>Necromancy</td><td>Manipulates life and death</td></tr><tr><td>Transmutation</td><td>Changes what a thing is</td></tr></tbody></table><p>Older texts sometimes refer to a <strong>ninth school</strong>. No two sources agree on its name, and every description of it has been lost. Some scholars believe it was simply a mistranslation. The faculty has chosen not to include it in this edition.</p><p><em>A student’s note in the margin of this library copy:</em> “Ninth school = time? Ask Euduneus.” <em>Underneath, in different ink:</em> “He laughed, then went very quiet.”</p><h2>Chapter Three: Spell Levels and the Limits of the Mind</h2><p>Spells are ranked by <strong>level</strong>, from cantrips (simple workings any trained caster can repeat freely) up to ninth level, the greatest magic known.</p><p>A caster’s mind can only hold so much magic before it must rest. This is why wizards study their spellbooks each morning and why even the greatest caster tires.</p><p>The highest spell of all is called <strong>Wish</strong>. Every text we have consulted mentions it. Every text says it is the most dangerous magic in existence. Not one explains why. Readers are advised that Wish is far beyond the study of first years, and that the faculty is unable to supply further detail at this time.</p><h2>Chapter Four: Wild Magic</h2><p>Some casters do not shape magic so much as let it pour through them. These are <strong>wild mages</strong>, and their spells can twist, surge, and bloom into effects no one intended. Fae bloodlines are especially prone to it.</p><p>Wild magic is not evil, but it is unpredictable. A wild mage casting a small spell is a delight. A wild mage casting a great spell is a gamble with the world as the stake. Students who show signs of wild magic should report to the Arcane Foundations professor.</p><h2>Chapter Five: Ritual Magic</h2><p>A <strong>ritual</strong> is a spell cast slowly and carefully, without spending a caster’s daily strength. Rituals take longer, but they cost the mind nothing.</p><h3>How a Ritual Works</h3><ol type="1"><li>The spell must have the <strong>ritual</strong> tag. Not every spell can be cast this way.</li><li>The caster must know or have prepared the spell, according to their tradition.</li><li>The ritual adds <strong>10 minutes</strong> to the spell’s casting time.</li><li>The caster speaks, gestures, and uses components as normal, but slowly, tracing the spell’s full shape rather than its shorthand.</li><li>When the ritual is complete, the spell takes effect without using a spell slot.</li></ol><h3>Ritual Circles</h3>${SK_RITUAL}<p>Many casters draw a <strong>ritual circle</strong> in chalk, salt or silver dust to steady their concentration. It is not required, but students who use one report fewer mistakes. A broken circle does not end a ritual, though it is considered extremely bad luck.</p><h3>Common First-Year Rituals</h3><p><em>Detect Magic, Identify, Find Familiar, Comprehend Languages, Alarm,</em> and <em>Unseen Servant</em> are all within a first year’s reach.</p><h3>The Great Rituals</h3><p>Some rituals are worked by many casters at once and take hours or days. The Academy’s founding wards were laid this way. So, according to legend, was the sealing of “what the first wardens sealed.”</p><p>The account of that ritual in our oldest source reads, in full: <em>“Six stood in the circle. They gave”</em>, followed by four blank pages. The faculty believes the ink has faded. The faculty has noticed that the ink around it has not.</p><div class="blankpages" data-n="4"></div><h2>Chapter Six: Scribing a Spell Scroll</h2><p>Any student who can cast a spell can learn to capture it on a <strong>spell scroll</strong>: a single sheet that holds one casting, ready to be read aloud later. When the scroll is read, the spell is cast and the scroll crumbles to dust. <strong>Each scroll works only once.</strong></p><h3>Who Can Scribe a Scroll</h3><ul><li>You must be able to cast the spell yourself, and have it prepared on the day you scribe it.</li><li>You must be proficient in <strong>Arcana</strong> (or know the Calligrapher’s Supplies, at the DM’s discretion).</li><li>A second-year student or a first-year wizard of some practice <em>(a level 2 wizard)</em> can scribe scrolls of <strong>cantrips and 1st-level spells</strong>.</li></ul><h3>What You Need</h3><table><thead><tr><th>Item</th><th>Cantrip scroll</th><th>1st-level scroll</th></tr></thead><tbody><tr><td>Time</td><td>1 day (8 hours of work)</td><td>1 day (8 hours of work)</td></tr><tr><td>Cost of materials</td><td>15 gp</td><td>25 gp</td></tr><tr><td>Blank vellum or fine paper</td><td>1 sheet</td><td>1 sheet</td></tr><tr><td>Arcane ink</td><td>Basic ink (included in cost)</td><td>Ink with a pinch of crushed gemstone (included in cost)</td></tr><tr><td>The spell’s material components</td><td>Yes, if it has any</td><td>Yes, if it has any (consumed if the spell consumes them)</td></tr></tbody></table><h3>The Scribing, Step by Step</h3>${SK_SCROLL}<ol type="1"><li><strong>Prepare the page.</strong> Smooth the vellum and draw a faint guiding circle in the center.</li><li><strong>Mix the ink.</strong> Arcane ink is ordinary ink stirred under the light of a lit candle while the caster speaks the spell’s name. 1st-level spells need crushed gemstone dust added; the Academy store sells it by the pinch.</li><li><strong>Write the spell’s full shape.</strong> Unlike a spellbook’s shorthand, a scroll holds every word and every gesture, written out as symbols spiraling inward toward the circle.</li><li><strong>Seal it.</strong> Cast the spell into the page as the final symbol is drawn. The ink flares and sets. If you are interrupted during this step, the scroll is ruined and the materials are lost.</li><li><strong>Roll it, tie it, label it.</strong> Unlabeled scrolls are how first years end up reading <em>Fog Cloud</em> at dinner.</li></ol><h3>Using a Scroll</h3><ul><li>Anyone whose class has the spell on its list can read the scroll.</li><li>Reading it takes the spell’s normal casting time, and uses no spell slot.</li><li>The scroll uses your own spellcasting ability for any save DC or attack.</li><li>When the spell is cast, the scroll crumbles to dust.</li></ul><h3>Optional Rule: Scribing in a Hurry</h3><p>You can rush a scroll in a short rest instead of a full day by succeeding on a <strong>DC 13 Intelligence (Arcana)</strong> check. On a failure, the materials are wasted. On a roll of 1, the ink flares and you take 1d4 fire damage.</p><h2>Afterword</h2><p>The faculty thanks the reader for their patience with the gaps in this book. Magic is old, and records are fragile. Future editions will restore what we can.</p><p><em>Inside the back cover of the library copy, someone has written, very small:</em> “Everything that’s missing is missing from the same hundred years.”</p> `},
+{id:'beasts',tocSel:'h3,h2',tocName:'Catalogue',title:'Vanished Beasts',short:'Vanished Beasts',sub:'A catalogue of the vanished beasts of Nocturne',author:'Orsolya Fenwright',c1:'#2b4a52',c2:'#0d1a24',g:'#e6dcc0',motif:'beasts',art:ART_BEASTS,breakAt:'H3',theme:'cat',tags:['lib'],pages:[
+`<div class="tp"><h1>Vanished Beasts</h1><div class="rule"></div><p class="sub">A Catalogue of the Vanished Beasts of Nocturne</p><p>by Orsolya Fenwright, Keeper of the Lower Archive</p><p class="imp">Elthizar Adventurer Academy. Library copy; do not remove from the reading room.<br>With sketches by the author.</p></div>`],
+flow:`<h2>A Note to the Reader</h2><p>Every child in Nocturne knows the old rhymes: the moth that carried lanterns, the whale that sang the tide in, the great elk with stars in its antlers. Most of us assume these are stories. I have spent my life proving they are not.</p><p>What follows are creatures that once lived in Nocturne and live here no longer. I have found their bones in the black sands of Golvane, their likenesses carved into Kirael’s oldest shrines, and their feathers pressed between the pages of books no one remembers writing. I have not found a single living one.</p><p>I cannot tell you why they vanished. I can only tell you that they did, and that most of them seem to have vanished <em>all at once</em>.</p><div class="tocpage"></div><div class="solo">${BEAST.moth}</div><h3>The Lanternwing Moth</h3><p><strong>Size:</strong> wingspan of a cart wheel · <strong>Habitat:</strong> Kirael’s deep forests · <strong>Evidence:</strong> wing scales that still glow faintly in the dark</p><p>Great soft moths whose wings held a pale, steady light. Kirael’s old songs say travellers once followed them home through the woods at night, and that it was bad luck to harm one. The fae still hang lanterns in moth shapes at midwinter, though few can say why.</p><p><em>Curious note:</em> every wing scale I have found glows brighter during the strange stillnesses lately reported around Zenith.</p><div class="solo">${BEAST.whale}</div><h3>The Tidecaller Whale</h3><p><strong>Size:</strong> longer than three ships · <strong>Habitat:</strong> the open sea beyond the Ember Isles · <strong>Evidence:</strong> a jawbone used as the arch of Umbra’s oldest gate</p><p>A vast, gentle whale whose song was said to bring the tides in. The stilt villages of the Ember Isles still sing a “calling song” at low tide, and old fishers swear it once got an answer.</p><p><em>Curious note:</em> no one has sailed far enough to find where the Tidecaller lived. Every ship that tries says the sea simply goes on.</p><div class="solo">${BEAST.elk}</div><h3>The Starhorn Elk</h3><p><strong>Size:</strong> taller than a horse at the shoulder · <strong>Habitat:</strong> the high meadows above the Academy · <strong>Evidence:</strong> antlers set with tiny, glittering crystal</p><p>Elk whose antlers held crystal that caught the starlight. Shed antlers were prized as wands. One hangs above the fireplace in the Academy’s oldest common room; most students think it is decorative.</p><div class="solo">${BEAST.tortoise}</div><h3>The Ashback Tortoise</h3><p><strong>Size:</strong> the size of a cottage · <strong>Habitat:</strong> the volcanic edges of Vardok · <strong>Evidence:</strong> fused shell plates found in the black sand of Golvane</p><p>Slow, enormous tortoises that slept in warm ash and carried small gardens on their backs. Vardok’s dragonkin say their ancestors rode them across the desert before roads existed. Melchazor’s coins bear a tortoise on the reverse, worn nearly smooth.</p><div class="solo">${BEAST.drake}</div><h3>The Glasswing Drake</h3><p><strong>Size:</strong> the size of a hawk · <strong>Habitat:</strong> everywhere, once · <strong>Evidence:</strong> delicate, clear skeletons preserved in amber</p><p>Tiny dragonkin with wings so thin you could see through them. Vardok’s kobolds kept them as messengers and companions. The kobold word for “friend” still shares its root with their name.</p><div class="solo">${BEAST.otter}</div><h3>The Riverglass Otter</h3><p><strong>Size:</strong> a large dog · <strong>Habitat:</strong> the rivers of Kirael · <strong>Evidence:</strong> smooth river stones each etched with the same tiny paw mark</p><p>Clever otters said to keep the rivers clean by eating whatever made the water sick. Kirael’s farmers left shells on the banks for them as payment.</p><p><em>Curious note:</em> Kirael’s rivers have grown sick in recent years. I do not think that is a coincidence, but I cannot prove it.</p><div class="solo">${BEAST.wolf}</div><h3>The Hushwolf</h3><p><strong>Size:</strong> larger than a bear · <strong>Habitat:</strong> the forest near the Academy · <strong>Evidence:</strong> pawprints pressed into the Academy’s foundation stones</p><p>Silent grey wolves that hunted without a sound and were said to guard the forest’s edge. Old Academy rules forbade students from entering the woods “without the wolves’ leave.” The rule remains; the wolves do not.</p><div class="solo">${BEAST.serpent}</div><h3>The Mirrorscale Serpent</h3><p><strong>Size:</strong> as long as a rowboat · <strong>Habitat:</strong> the Gulwarp Swamplands near Evron · <strong>Evidence:</strong> shed skins that show a reflection a beat too late</p><p>Swamp snakes with scales like polished mirrors. Evron’s church once taught that they showed you as you truly are. The church now calls them unholy and has burned every skin it could find.</p><div class="solo">${BEAST.cloud}</div><h3>The Cloudstrider</h3><p><strong>Size:</strong> a winged horse twice the size of a pegasus · <strong>Habitat:</strong> the highest clouds · <strong>Evidence:</strong> a single feather the length of a person, kept in the Academy vault</p><p>The pegasi of the Cloud Kingdom speak of the Cloudstriders as their elders, who flew higher than anything alive and “left when the sky closed.” The pegasi will not explain what they mean by that.</p><div class="solo">${BEAST.hearth}</div><h3>The Hearthbird</h3><p><strong>Size:</strong> a large rooster · <strong>Habitat:</strong> every home in Nocturne · <strong>Evidence:</strong> fire-blackened feathers found inside old chimneys</p><p>Small fire birds who nested in hearths and kept homes warm through winter. A home with a hearthbird was a lucky home. Every kingdom has a lullaby about them.</p><h2>What I Believe</h2><p>Every creature in this book shares three things. They vanished in the same rough age. They left behind remains that look far younger than they should. And every one of them appears in sailors’ tales of lands <em>beyond the sea</em>, lands that do not exist.</p><p>I do not know what that means. I know only that the bones are real, and that sometimes, on very still nights, the lanternwing scales on my desk begin to glow.</p><p><em>Orsolya Fenwright</em></p> `});
+MOTIF.arcane=(()=>{let s='';for(let i=0;i<9;i++){const a=(i*40-90)*Math.PI/180,x=50+38*Math.cos(a),y=50+38*Math.sin(a);s+=i===4?`<circle cx="${x}" cy="${y}" r="5" fill="none" stroke="${G}" stroke-dasharray="1.5 2"/>`:`<circle cx="${x}" cy="${y}" r="5" fill="none" stroke="${G}" stroke-width="1.6"/>`}return `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="${G}" stroke-width="2"/>${s}</svg>`})();
+MOTIF.beasts=`<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M44 50q-4 24 6 34q10-10 6-34z" fill="none" stroke="${G}" stroke-width="2"/><path d="M44 50Q30 30 18 22M36 38l-12 2M30 30l-4-14M56 50Q70 30 82 22M64 38l12 2M70 30l4-14" fill="none" stroke="${G}" stroke-width="2"/></svg>`;
+async function syncSupabaseBooks(){
+  const host=window;
+  if(!host.sb||!host.currentUserId)return;
+  try{
+    let query=host.sb.from('library_books').select('*').order('sort_order',{ascending:true});
+    if(!host.currentUserIsDM)query=query.eq('visible_to_players',true);
+    const {data,error}=await query;if(error||!Array.isArray(data))return;
+    for(const row of data){
+      let book=BOOKS.find(b=>b.title.trim().toLowerCase()===String(row.title||'').trim().toLowerCase());
+      if(!book){
+        const tag=row.collection==='world'?'world':'lib';
+        const body=host.marked&&typeof host.marked.parse==='function'?host.marked.parse(row.body||''):`<p>${esc(row.body||'').replace(/\n/g,'<br>')}</p>`;
+        book={id:`supabase-${row.id}`,title:row.title,short:row.title,author:row.author||'',sub:'',c1:row.color||'#4a357a',c2:'#171222',g:'#d8b45c',motif:'primer',theme:'',tags:[tag],pages:[`<div class="tp"><h1>${esc(row.title)}</h1><div class="rule"></div><p class="sub">${esc(row.author||'')}</p></div>`],flow:body};
+        BOOKS.push(book);S.assign[book.id]=[tag];
+      }
+      book.coverUrl=row.cover_url||'';
+    }
+    renderShelf();
+  }catch(e){}
+}
+// ---------- location tags ----------
+// To give every visitor the same tags, paste a setup copied from "Manage location tags" between the braces below.
+const DEFAULT_SETUP={"tags":[{"id":"lib","name":"Alexios Library","color":"#d8b45c"},{"id":"world","name":"Found in the world","color":"#6fb3a8"}],"assign":null};
+const COLORS=['#d8b45c','#6fb3a8','#c98bd8','#e08a6e','#8fb36f','#7f9be0'];
+const KEY='alexios-library-v1';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>{const root=document.getElementById('alexios-native-root');return root?root.querySelector(`#${CSS.escape(id)}`):document.getElementById(id)};
+const baseAssign=()=>Object.fromEntries(BOOKS.map(b=>[b.id,[...b.tags]]));
+function fresh(){return{tags:DEFAULT_SETUP.tags.map(t=>({...t})),assign:DEFAULT_SETUP.assign?JSON.parse(JSON.stringify(DEFAULT_SETUP.assign)):baseAssign()}}
+function clean(st){
+  if(!st||!Array.isArray(st.tags))return fresh();
+  st.tags=st.tags.filter(t=>t&&typeof t.id==='string'&&typeof t.name==='string').map(t=>({id:t.id,name:t.name.slice(0,40),color:COLORS.includes(t.color)?t.color:COLORS[0]}));
+  const ids=new Set(st.tags.map(t=>t.id)),a={};
+  for(const b of BOOKS){const v=st.assign&&Array.isArray(st.assign[b.id])?st.assign[b.id]:b.tags;a[b.id]=v.filter(x=>ids.has(x))}
+  st.assign=a;return st}
+let S;try{S=clean(JSON.parse(localStorage.getItem(KEY)))}catch(e){S=fresh()}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const tagById=id=>S.tags.find(t=>t.id===id);
+let filter='all',confirmDel=null,manageOpen=false;
+
+// ---------- covers and shelf ----------
+function coverHTML(b){if(b.coverUrl)return `<div class="cover uploaded" style="--c1:${b.c1};--c2:${b.c2};--g:${b.g}"><img src="${esc(b.coverUrl)}" alt=""></div>`;if(b.art)return `<div class="cover art" style="--c1:${b.c1};--c2:${b.c2};--g:${b.g}">${b.art}</div>`;return `<div class="cover${b.plain?' plain':''}" style="--c1:${b.c1};--c2:${b.c2};--g:${b.g}"><div class="fr"></div>${b.plain?'':`<div class="ct">${esc(b.title)}${b.sub?`<span class="cs">${esc(b.sub)}</span>`:''}</div>`}${MOTIF[b.motif]}${b.author?`<div class="ca">${esc(b.author)}</div>`:''}</div>`}
+const chip=(t,on,attr)=>`<button class="chip" aria-pressed="${on}" ${attr}><span class="dot" style="background:${t.color}"></span>${esc(t.name)}</button>`;
+function renderShelf(){
+  $('filters').innerHTML=`<button class="chip" aria-pressed="${filter==='all'}" data-f="all">All books</button>`+S.tags.map(t=>chip(t,filter===t.id,`data-f="${esc(t.id)}"`)).join('');
+  const list=BOOKS.filter(b=>filter==='all'||S.assign[b.id].includes(filter));
+  $('shelf').innerHTML=list.length?list.map(b=>`<a class="card" href="#book-${b.id}" aria-label="Open ${esc(b.title)}">${coverHTML(b)}<h3>${esc(b.title)}</h3><div class="ctags">${S.assign[b.id].map(id=>{const t=tagById(id);return t?`<span class="tag"><span class="dot" style="background:${t.color}"></span>${esc(t.name)}</span>`:''}).join('')}</div></a>`).join(''):`<p class="empty">No books carry this tag yet. Add it to a book under Manage location tags.</p>`;
+  renderManage()}
+function renderManage(){
+  const m=$('manage');m.hidden=!manageOpen;$('manageBtn').setAttribute('aria-expanded',manageOpen);
+  if(!manageOpen)return;
+  m.innerHTML=`<h2>Location tags</h2><p>Tags mark where each book was found. Add a place, then switch it on for the books found there.</p>
+  <h3>Your tags</h3>${S.tags.map(t=>{const n=BOOKS.filter(b=>S.assign[b.id].includes(t.id)).length;return `<div class="trow"><span class="dot" style="background:${t.color}"></span><span class="nm">${esc(t.name)} <span class="count">(${n} ${n===1?'book':'books'})</span></span>${confirmDel===t.id?`<span class="note">Delete this tag from every book?</span><button class="btn warn" data-del-yes="${esc(t.id)}">Delete</button><button class="btn" data-del-no>Keep</button>`:`<button class="btn warn" data-del="${esc(t.id)}" aria-label="Delete tag ${esc(t.name)}">Delete</button>`}</div>`}).join('')||'<p>No tags yet.</p>'}
+  <h3>Add a tag</h3><form class="addf" id="addForm"><label for="newTag" class="count">Place name</label><input type="text" id="newTag" maxlength="40" placeholder="For example: Sylviess Palace" autocomplete="off"><div class="sw" role="radiogroup" aria-label="Tag colour">${COLORS.map((c,i)=>`<input type="radio" name="col" id="col${i}" value="${c}" ${i===S.tags.length%COLORS.length?'checked':''}><label for="col${i}" style="background:${c}" title="Colour ${i+1}"></label>`).join('')}</div><button class="btn solid" type="submit">Add tag</button></form>
+  <h3>Where each book was found</h3>${BOOKS.map(b=>`<div class="brow"><b>${esc(b.title)}</b><div class="opts">${S.tags.map(t=>chip(t,S.assign[b.id].includes(t.id),`data-book="${b.id}" data-tag="${esc(t.id)}"`)).join('')}</div></div>`).join('')}
+  <h3>Share this setup</h3><p>Tags are saved in this browser only. To show the same tags to everyone on the wiki, copy the setup and paste it into the DEFAULT_SETUP line near the end of this page's file.</p>
+  <div class="tools" style="margin-top:8px"><button class="btn" id="copyBtn">Copy setup</button><button class="btn" id="resetBtn">Reset to the starting tags</button><span class="note" id="copyNote" aria-live="polite"></span></div>
+  <details style="margin-top:12px"><summary class="count">Paste a setup</summary><textarea id="pasteBox" aria-label="Paste a copied setup"></textarea><button class="btn" id="pasteBtn" style="margin-top:8px">Load pasted setup</button></details>`}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.f){filter=t.dataset.f;renderShelf();return}
+  if(t.id==='manageBtn'){manageOpen=!manageOpen;renderManage();if(manageOpen)$('manage').scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(t.dataset.del){confirmDel=t.dataset.del;renderManage();return}
+  if('delNo' in t.dataset){confirmDel=null;renderManage();return}
+  if(t.dataset.delYes){const id=t.dataset.delYes;S.tags=S.tags.filter(x=>x.id!==id);for(const k in S.assign)S.assign[k]=S.assign[k].filter(x=>x!==id);if(filter===id)filter='all';confirmDel=null;save();renderShelf();return}
+  if(t.dataset.book){const a=S.assign[t.dataset.book],id=t.dataset.tag,i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);save();renderShelf();return}
+  if(t.id==='copyBtn'){const txt=JSON.stringify(S);const done=()=>$('copyNote').textContent='Setup copied.';try{navigator.clipboard.writeText(txt).then(done,()=>{$('pasteBox').value=txt;$('pasteBox').closest('details').open=true;$('copyNote').textContent='Copy the text in the box below.'})}catch(err){$('pasteBox').value=txt;$('pasteBox').closest('details').open=true}return}
+  if(t.id==='resetBtn'){S=fresh();filter='all';save();renderShelf();return}
+  if(t.id==='pasteBtn'){try{S=clean(JSON.parse($('pasteBox').value));save();filter='all';renderShelf();$('copyNote').textContent='Setup loaded.'}catch(err){$('copyNote').textContent='That text is not a valid setup.'}return}
+});
+document.addEventListener('submit',e=>{if(e.target.id!=='addForm')return;e.preventDefault();const name=$('newTag').value.trim().slice(0,40);if(!name)return;if(S.tags.some(t=>t.name.toLowerCase()===name.toLowerCase())){$('newTag').value='';return}const col=(e.target.querySelector('input[name=col]:checked')||{}).value||COLORS[0];S.tags.push({id:'t'+Date.now().toString(36),name,color:col});save();renderShelf();$('newTag').focus()});
+
+
+// ---------- automatic pagination for long books ----------
+function paginate(b){
+  const box=document.createElement('div');box.style.cssText='position:absolute;left:-9999px;top:0;width:420px;height:630px';
+  box.innerHTML=`<div class="page right ${b.theme||''}"><div class="pin"></div></div>`;document.body.appendChild(box);
+  const pin=box.querySelector('.pin'),src=document.createElement('div');src.innerHTML=b.flow;
+  const q=[...src.children],pages=[];
+  const over=()=>pin.scrollHeight>pin.clientHeight+1;
+  const flush=()=>{const carry=[];while(pin.children.length>1&&/^H[2-4]$/.test(pin.lastElementChild.tagName)){const h=pin.lastElementChild;h.remove();carry.unshift(h)}
+    if(pin.children.length)pages.push(pin.innerHTML);pin.innerHTML='';carry.forEach(c=>pin.appendChild(c))};
+  const splitList=(el)=>{const items=[...el.children],tb=el.tagName==='TABLE';let A,rows;
+    if(tb){A=el.cloneNode(false);const th=el.querySelector('thead');if(th)A.appendChild(th.cloneNode(true));const body=document.createElement('tbody');A.appendChild(body);rows=[...el.querySelectorAll('tbody tr')];pin.appendChild(A);let k=0;for(;k<rows.length;k++){body.appendChild(rows[k].cloneNode(true));if(over()){body.lastChild.remove();break}}A.remove();if(!k)return null;const B=el.cloneNode(false);if(th)B.appendChild(th.cloneNode(true));const b2=document.createElement('tbody');rows.slice(k).forEach(r=>b2.appendChild(r));B.appendChild(b2);return[A,B]}
+    A=el.cloneNode(false);pin.appendChild(A);let k=0;for(;k<items.length;k++){A.appendChild(items[k].cloneNode(true));if(over()){A.lastChild.remove();break}}A.remove();if(!k)return null;const B=el.cloneNode(false);items.slice(k).forEach(i=>B.appendChild(i));if(el.tagName==='OL')B.setAttribute('start',(+el.getAttribute('start')||1)+k);return[A,B]};
+  const splitPara=(el)=>{const tok=el.innerHTML.split(/(<[^>]+>|\s+)/).filter(t=>t!=='');const cuts=[];tok.forEach((t,i)=>{if(/^\s+$/.test(t))cuts.push(i)});if(cuts.length<4)return null;
+    const build=(n)=>{const st=[];let h='';for(let i=0;i<n;i++){const t=tok[i];h+=t;const m=t.match(/^<(\/?)(\w+)/);if(m&&!t.endsWith('/>')){if(m[1])st.pop();else st.push(t)}}return[h+st.slice().reverse().map(o=>'</'+o.match(/^<(\w+)/)[1]+'>').join(''),st.join('')+tok.slice(n).join('')]};
+    const A=el.cloneNode(false);pin.appendChild(A);let lo=0,hi=cuts.length-1,best=-1;while(lo<=hi){const mid=(lo+hi)>>1;A.innerHTML=build(cuts[mid])[0];if(over())hi=mid-1;else{best=mid;lo=mid+1}}A.remove();if(best<2)return null;
+    const [h1,h2]=build(cuts[best]);A.innerHTML=h1;const B=el.cloneNode(false);B.innerHTML=h2.replace(/^\s+/,'');return[A,B]};
+  while(q.length){const el=q.shift();
+    if(el.classList.contains('solo')){flush();if((b.pages.length+pages.length)%2===0)pages.push(`<div class="soloin"><p class="small ctr" style="font-style:italic;max-width:60cqw">The plates in this catalogue were drawn by the author from the evidence described beside each one.</p>${MOONVIG}</div>`);pages.push(`<div class="soloin">${el.innerHTML}</div>`);continue}
+    if(el.classList.contains('tocpage')){flush();pages.push('<h2>The Catalogue</h2><!--TOC-->');continue}
+    if(el.classList.contains('blankpages')){flush();for(let i=0;i<(+el.dataset.n||1);i++)pages.push('');continue}
+    if((el.tagName==='H2'||el.tagName===b.breakAt)&&pin.children.length&&!(pin.children.length===1&&/^H2$/.test(pin.lastElementChild.tagName)))flush();
+    pin.appendChild(el);if(!over())continue;el.remove();
+    const tag=el.tagName,parts=/^(UL|OL|TABLE)$/.test(tag)?splitList(el):tag==='P'?splitPara(el):null;
+    if(parts){pin.appendChild(parts[0]);flush();q.unshift(parts[1]);continue}
+    if(pin.children.length){flush();q.unshift(el)}else{pin.appendChild(el);flush()}}
+  if(pin.children.length)flush();box.remove();return pages}
+function ready(b){if(b.flow&&!b._paged){b.pages=b.pages.concat(paginate(b));b._paged=true}
+  if(b.tocSel&&!b.toc){const at=b.pages.findIndex(p=>p.includes('<!--TOC-->'));const d=document.createElement('div');const seen=new Set();b.toc={at,items:[]};
+    b.pages.forEach((p,ci)=>{if(ci<=at)return;d.innerHTML=p;d.querySelectorAll(b.tocSel).forEach(h=>{const t=h.textContent.trim();if(t&&!seen.has(t)){seen.add(t);const pl=ci>0&&b.pages[ci-1].startsWith('<div class="soloin"')&&!b.pages[ci-1].includes('plates in this catalogue');b.toc.items.push({t,ci:pl?ci-1:ci})}})});
+    b.toc.items.sort((x,y)=>x.ci-y.ci)}}
+const tocList=b=>`<ul class="toc toclinks">${b.toc.items.map(it=>`<li><a href="#" data-go="${it.ci+2}"><span>${esc(it.t)}</span><span>${it.ci+1}</span></a></li>`).join('')}</ul>`;
+
+// ---------- reader ----------
+let B=null,N=0,mode='spread',pos=0,busy=false,readerTextSize=100;
+const DUR=matchMedia('(prefers-reduced-motion: reduce)').matches?0:720;
+function fitPageText(){
+  $('textScaleValue').textContent=`${readerTextSize}%`;
+  $('book').querySelectorAll('.page').forEach(page=>{
+    const pin=page.querySelector('.pin');
+    if(pin){
+      const content=pin.querySelector('.fit-content');
+      content.style.zoom=1;
+      const fit=Math.min(pin.clientWidth/Math.max(content.scrollWidth,1),pin.clientHeight/Math.max(content.scrollHeight,1));
+      content.style.zoom=Math.min(readerTextSize/100,fit);
+    }
+    const titlePage=page.querySelector('.tp');
+    if(titlePage){
+      titlePage.style.transform='scale(1)';
+      const fit=Math.min(titlePage.clientWidth/Math.max(titlePage.scrollWidth,1),titlePage.clientHeight/Math.max(titlePage.scrollHeight,1));
+      titlePage.style.transform=`scale(${Math.min(readerTextSize/100,fit)})`;
+    }
+  });
+}
+function changeTextSize(delta){readerTextSize=Math.max(80,Math.min(125,readerTextSize+delta));if(B)draw();else $('textScaleValue').textContent=`${readerTextSize}%`}
+function bookplate(b){const ids=S.assign[b.id],lib=ids.includes('lib');const others=ids.filter(i=>i!=='lib').map(i=>tagById(i)).filter(Boolean).map(t=>esc(t.name));
+  return `<div class="plate-ex"><div class="ex">Ex Libris</div>${MOONVIG}<div class="wh">${lib?'Alexios Library<br><span class="small">Elthizar Academy</span>':'Found'}</div>${others.length?`<div class="k">${lib?'Also noted: ':''}${others.join(', ')}</div>`:''}${lib?'<div class="k">Please return to Alexios Library at Elthizar Academy.</div>':''}</div>`}
+function pageHTML(i,side){
+  if(i<0||i>=N)return '';
+  const th=B.theme||'';
+  if(i===0)return `<div class="page ${side}">${coverHTML(B)}</div>`;
+  if(i===N-1)return `<div class="page ${side} back"><div class="cover${B.plain?' plain':''}" style="--c1:${B.c1};--c2:${B.c2};--g:${B.g}"><div class="fr"></div>${MOTIF[B.motif]}</div></div>`;
+  if(i===1)return `<div class="page ${side} ${th}">${bookplate(B)}</div>`;
+  const ci=i-2;let html=B.pages[ci];if(html&&B.toc&&html.includes('<!--TOC-->'))html=html.replace('<!--TOC-->',tocList(B));
+  if(html===undefined)return `<div class="page ${side} ${th}"></div>`;
+  if(html==='')return `<div class="page ${side} ${th}"><div class="folio">${ci+1}</div></div>`;
+  const pc=(B.pageCls&&B.pageCls[ci])||'';
+  const isTP=html.startsWith('<div class="tp"'),isPlate=html.startsWith('<div class="plate"')||html.startsWith('<div class="soloin"');
+  return `<div class="page ${side} ${th} ${pc}">${isTP||isPlate||B.theme==='diary'?'':`<div class="rh">${esc(B.short)}</div>`}${isTP?html:isPlate?html:`<div class="pin"><div class="fit-content">${html}</div></div>`}${isTP?'':`<div class="folio">${ci+1}</div>`}</div>`}
+function size(){
+  const st=$('stage'),w=st.clientWidth-16,h=Math.max(320,innerHeight-($('readerView').querySelector('.rbar').offsetHeight+120));
+  const bk=$('book');
+  if(mode==='spread'){const W=Math.min(w,h*4/3,1240);bk.style.width=W+'px';bk.style.height=W*3/4+'px'}
+  else{const W=Math.min(w,h*2/3,560);bk.style.width=W+'px';bk.style.height=W*3/2+'px'}}
+const kMax=()=>N/2;
+function draw(){
+  const bk=$('book');bk.className='book '+mode;
+  if(mode==='spread'){$('sL').innerHTML=pageHTML(2*pos-1,'left');$('sR').innerHTML=pageHTML(2*pos,'right');bk.classList.toggle('front',pos===0);bk.classList.toggle('backc',pos===kMax())}
+  else{$('sR').innerHTML=pageHTML(pos,'right')}
+  fitPageText();status()}
+function status(){
+  let a,b,c;
+  if(mode==='spread'){const l=2*pos-1,r=2*pos;a=pos===0;b=pos===kMax();c=a?'Front cover':b?'Back cover':`Pages ${l+1} and ${r+1} of ${N}`}
+  else{a=pos===0;b=pos===N-1;c=a?'Front cover':b?'Back cover':`Page ${pos+1} of ${N}`}
+  $('prevBtn').disabled=a;$('nextBtn').disabled=b;$('count').textContent=c;
+  $('nextBtn').textContent=a?'Open the book':'Turn the page'}
+function leafEl(front,back,cls,start){
+  const lf=document.createElement('div');lf.className='leaf';Object.assign(lf.style,cls);
+  lf.innerHTML=`<div class="face">${front}</div><div class="face bk">${back}</div>`;
+  lf.style.transform=`rotateY(${start}deg)`;$('book').appendChild(lf);fitPageText();return lf}
+function animate(lf,end,done){
+  if(!DUR){lf.remove();done();return}
+  lf.getBoundingClientRect();
+  lf.style.transition=`transform ${DUR}ms cubic-bezier(.35,.1,.25,1)`;
+  requestAnimationFrame(()=>{lf.style.transform=`rotateY(${end}deg)`});
+  let fin=false;const f=()=>{if(fin)return;fin=true;lf.remove();done()};
+  lf.addEventListener('transitionend',f,{once:true});setTimeout(f,DUR+120)}
+function turn(dir){
+  if(!B||busy)return;
+  const bk=$('book');
+  if(mode==='spread'){
+    const k=pos,nk=k+dir;if(nk<0||nk>kMax())return;busy=true;
+    if(dir>0){
+      const lf=leafEl(pageHTML(2*k,'right'),pageHTML(2*k+1,'left'),{left:'50%',width:'50%',transformOrigin:'0 50%'},0);
+      $('sR').innerHTML=pageHTML(2*k+2,'right');pos=nk;bk.classList.toggle('front',false);bk.classList.toggle('backc',pos===kMax());status();
+      animate(lf,-180,()=>{$('sL').innerHTML=pageHTML(2*pos-1,'left');busy=false})}
+    else{
+      const lf=leafEl(pageHTML(2*k-1,'left'),pageHTML(2*k-2,'right'),{left:'0',width:'50%',transformOrigin:'100% 50%'},0);
+      $('sL').innerHTML=pageHTML(2*k-3,'left');pos=nk;bk.classList.toggle('backc',false);bk.classList.toggle('front',pos===0);status();
+      animate(lf,180,()=>{$('sR').innerHTML=pageHTML(2*pos,'right');busy=false})}
+  }else{
+    const i=pos,ni=i+dir;if(ni<0||ni>=N)return;busy=true;
+    const blankBack='<div class="page left"></div>';
+    if(dir>0){const lf=leafEl(pageHTML(i,'right'),blankBack,{left:'0',width:'100%',transformOrigin:'0 50%'},0);$('sR').innerHTML=pageHTML(ni,'right');pos=ni;status();animate(lf,-180,()=>{busy=false})}
+    else{const lf=leafEl(pageHTML(ni,'right'),blankBack,{left:'0',width:'100%',transformOrigin:'0 50%'},-180);pos=ni;status();animate(lf,0,()=>{$('sR').innerHTML=pageHTML(pos,'right');busy=false})}
+  }}
+function goTo(i){if(!B||busy||i<0||i>=N)return;const bk=$('book');bk.classList.add('jump');pos=mode==='spread'?Math.ceil(i/2):i;draw();setTimeout(()=>bk.classList.remove('jump'),260)}
+function setMode(){
+  const m=innerWidth<760?'single':'spread';
+  if(B&&m!==mode){pos=m==='single'?Math.max(0,Math.min(N-1,2*pos-(pos>0?1:0))):Math.ceil(pos/2)}
+  mode=m;if(B){size();draw()}}
+async function openBook(id){
+  const nb=BOOKS.find(b=>b.id===id);if(!nb){closeBook();return}
+  if(nb.flow&&!nb._paged){try{await document.fonts.ready}catch(e){}}
+  B=nb;ready(B);$('shelf').innerHTML='';
+  N=B.pages.length+3;if(N%2)N++;pos=0;busy=false;
+  $('shelfView').hidden=true;$('readerView').hidden=false;$('rtitle').textContent=B.title;$('tocBtn').hidden=!B.toc;$('tocBtn').textContent=B.toc?'Back to '+(B.tocName==='Catalogue'?'the catalogue':'contents'):'';document.title=B.title+' | Alexios Library';
+  setMode();size();draw();scrollTo(0,0);$('nextBtn').focus({preventScroll:true})}
+function closeBook(){B=null;$('readerView').hidden=true;$('shelfView').hidden=false;document.title='Alexios Library';renderShelf()}
+function route(){const h=location.hash.slice(1);if(h.startsWith('book-'))openBook(h.slice(5));else closeBook()}
+$('prevBtn').onclick=()=>turn(-1);$('tocBtn').onclick=()=>{if(B&&B.toc)goTo(B.toc.at+2)};
+$('textDown').onclick=()=>changeTextSize(-5);$('textUp').onclick=()=>changeTextSize(5);
+$('stage').addEventListener('click',e=>{const a=e.target.closest('a[data-go]');if(!a)return;e.preventDefault();goTo(+a.dataset.go)});$('nextBtn').onclick=()=>turn(1);
+$('backBtn').onclick=()=>{if(location.hash)location.hash='';else closeBook()};
+$('stage').addEventListener('click',e=>{if(!B||e.target.closest('a,button'))return;const r=$('book').getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right)return;
+  const mid=mode==='spread'&&pos!==0&&pos!==kMax()?r.left+r.width/2:(r.left+r.right)/2;turn(e.clientX>=mid?1:-1)});
+let sx=null,sy=0;$('stage').addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY});
+$('stage').addEventListener('pointerup',e=>{if(sx===null)return;const dx=e.clientX-sx,dy=e.clientY-sy;sx=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3){e.preventDefault();turn(dx<0?1:-1);swiped=true;setTimeout(()=>swiped=false,50)}});
+let swiped=false;$('stage').addEventListener('click',e=>{if(swiped)e.stopImmediatePropagation()},true);
+document.addEventListener('keydown',e=>{if(!B||e.target.matches('input,textarea'))return;if(e.key==='ArrowRight'||e.key==='PageDown'){e.preventDefault();turn(1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();turn(-1)}else if(e.key==='Escape'){$('backBtn').click()}});
+const ro=new ResizeObserver(()=>{if(B){const m=innerWidth<760?'single':'spread';if(m!==mode&&!busy)setMode();else{size();if(!busy)draw()}}});ro.observe(document.body);
+addEventListener('hashchange',route);
+const pencilTarget=document.getElementById('alexios-native-root')||document.body;pencilTarget.insertAdjacentHTML("afterbegin",PENCIL);renderShelf();route();window.syncNocturneLibraryBooks=syncSupabaseBooks;syncSupabaseBooks();
+
+// ---------- layout audit (open with #audit to check every page fits) ----------
+if(location.hash==='#audit')(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{
+  const box=document.createElement('div');box.style.cssText='position:absolute;left:-9999px;top:0;width:420px;height:630px';document.body.appendChild(box);
+  const bad=[];for(const b of BOOKS){ready(b);B=b;N=b.pages.length+3;if(N%2)N++;for(let i=2;i<N-1;i++){box.innerHTML=pageHTML(i,'right');const p=box.querySelector('.pin');if(p&&p.scrollHeight>p.clientHeight+1)bad.push(b.id+' p'+(i-1)+' over by '+(p.scrollHeight-p.clientHeight))}}
+  B=null;const pre=document.createElement('pre');pre.id='audit';pre.textContent='AUDIT:'+(bad.length?bad.join('; '):'all pages fit');document.body.appendChild(pre);pre.textContent+=' | '+BOOKS.map(b=>b.id+':'+b.pages.length).join(' ')})
+}</script></body></html>
+// ---------- layout audit (open with #audit to check every page fits) ----------
+if(location.hash==='#audit')(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{
+  const box=document.createElement('div');box.style.cssText='position:absolute;left:-9999px;top:0;width:420px;height:630px';document.body.appendChild(box);
+  const bad=[];for(const b of BOOKS){ready(b);B=b;N=b.pages.length+3;if(N%2)N++;for(let i=2;i<N-1;i++){box.innerHTML=pageHTML(i,'right');const p=box.querySelector('.pin');if(p&&p.scrollHeight>p.clientHeight+1)bad.push(b.id+' p'+(i-1)+' over by '+(p.scrollHeight-p.clientHeight))}}
+  B=null;const pre=document.createElement('pre');pre.id='audit';pre.textContent='AUDIT:'+(bad.length?bad.join('; '):'all pages fit');document.body.appendChild(pre);pre.textContent+=' | '+BOOKS.map(b=>b.id+':'+b.pages.length).join(' ')})
+}</script></body></html>

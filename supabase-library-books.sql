@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS public.library_books (
   author text NOT NULL DEFAULT '',
   body text NOT NULL DEFAULT '',
   cover_url text,
+
   cover_path text,
   sort_order integer NOT NULL DEFAULT 0,
   visible_to_players boolean NOT NULL DEFAULT true,
@@ -52,9 +53,18 @@ CREATE POLICY library_books_dm_write
     )
   );
 
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('library-covers', 'library-covers', true)
-ON CONFLICT (id) DO UPDATE SET public = true;
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+  'library-covers',
+  'library-covers',
+  true,
+  10485760,
+  ARRAY['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp', 'image/tiff', 'image/heic', 'image/heif', 'image/svg+xml']
+)
+ON CONFLICT (id) DO UPDATE SET
+  public = true,
+  file_size_limit = EXCLUDED.file_size_limit,
+  allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 DROP POLICY IF EXISTS "library_covers_public_read" ON storage.objects;
 CREATE POLICY "library_covers_public_read"
