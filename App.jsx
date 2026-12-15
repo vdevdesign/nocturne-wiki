@@ -121,21 +121,49 @@ function AuthScreen() {
 }
 
 // Grouped by how the pages get used: things needed mid-session first, then
-// between-session academy life, then reference reading.
+// between-session academy life, then the wider world.
 const navigationGroups = [
-  [null, [['home', 'Home', '⌂']]],
+  [null, [['home', 'Home']]],
   ['At the Table', [
-    ['characters', 'Players', '♙'], ['loot', 'Inventory', '❖'],
-    ['quest-board', 'Quest & Rumor Board', '⚑'], ['summaries', 'Session Summaries', '≡']
+    ['characters', 'Players'], ['loot', 'Inventory'],
+    ['quest-board', 'Quest & Rumor Board'], ['summaries', 'Session Summaries']
   ]],
   ['Academy Life', [
-    ['common-rooms', 'Common Rooms', '☾'], ['games', 'House Games', '⚄'],
-    ['classes', 'Classes', '✎'], ['npcs', 'NPCs & Friendship Points', '♡']
+    ['common-rooms', 'Common Rooms'], ['games', 'House Games'],
+    ['classes', 'Classes'], ['library', 'Library']
   ]],
   ['The Realm', [
-    ['worldbook', 'Worldbook', '◇'], ['library', 'Library', '▤'], ['primer', 'Player Primer', '✦']
+    ['npcs', 'NPCs & Friendship Points'], ['worldbook', 'Worldbook'], ['primer', 'Player Primer']
   ]]
 ];
+
+// One line-icon family for the sidebar. Every page gets a different outline so
+// they stay distinguishable when the sidebar is collapsed to icons only.
+// Colour comes from the theme (--symbol), so paths only use currentColor.
+const NAV_ICONS = {
+  'session-chats': ['M4 4h11a1.5 1.5 0 0 1 1.5 1.5V12a1.5 1.5 0 0 1-1.5 1.5H8.5L5 16.8v-3.3H4A1.5 1.5 0 0 1 2.5 12V5.5A1.5 1.5 0 0 1 4 4Z', 'M19.5 9h.5a1.5 1.5 0 0 1 1.5 1.5v6A1.5 1.5 0 0 1 20 18h-1v3l-3.5-3h-4'],
+  home: ['M3 11.5 12 4l9 7.5', 'M5.5 9.5V20h13V9.5', 'M10 20v-4.5a2 2 0 0 1 4 0V20'],
+  characters: ['M12.2 8a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 0 1 6.4 0Z', 'M3 20c0-3.6 2.6-6 6-6s6 2.4 6 6', 'M15.5 5a3.2 3.2 0 0 1 0 6', 'M17.5 14.3c2.2.8 3.5 2.9 3.5 5.7'],
+  loot: ['M6 10.5a6 6 0 0 1 12 0V19a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 19Z', 'M9.5 5V3.5h5V5', 'M6 13h12', 'M10.5 13v3h3v-3'],
+  'quest-board': ['M3 4.5h18v12H3Z', 'M6.5 16.5V21M17.5 16.5V21', 'M6.5 8h4.5v5H6.5Z', 'M14 8.5h4M14 12h4'],
+  summaries: ['M20.2 12.2a6 6 0 0 0-8.4-8.4L5 10.5V19h8.5Z', 'M16 8 2.5 21.5', 'M17 15H9'],
+  'common-rooms': ['M2.5 4.5h19', 'M4.5 4.5V20.5h15V4.5', 'M7.5 20.5V14a4.5 4.5 0 0 1 9 0v6.5', 'M12 20.5c-1.3 0-2.1-.8-2.1-2 0-1.5 1.5-2 2.1-3.8.6 1.8 2.1 2.3 2.1 3.8 0 1.2-.8 2-2.1 2Z'],
+  games: ['M12 2.5 20.5 7.3v9.4L12 21.5l-8.5-4.8V7.3Z', 'M12 7.5 16.5 15h-9Z', 'M12 2.5v5M20.5 7.3 16.5 15l4 1.7M3.5 7.3 7.5 15l-4 1.7M7.5 15l4.5 6.5 4.5-6.5'],
+  classes: ['M2.5 9 12 4.5 21.5 9 12 13.5Z', 'M6.5 11v5c1.5 1.6 3.3 2.4 5.5 2.4s4-.8 5.5-2.4v-5', 'M21.5 9v6.5'],
+  npcs: ['M12 20.5 4.2 12.7a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1Z'],
+  worldbook: ['M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20Z', 'M9 4v13.5M15 6.5V20'],
+  library: ['M12 6.5C10 5 7 4.5 2.5 4.5v14c4.5 0 7.5.5 9.5 2 2-1.5 5-2 9.5-2v-14C17 4.5 14 5 12 6.5Z', 'M12 6.5v14', 'M5.5 8.5c1.5.1 2.6.3 3.8.7M5.5 12c1.5.1 2.6.3 3.8.7M18.5 8.5c-1.5.1-2.6.3-3.8.7M18.5 12c-1.5.1-2.6.3-3.8.7'],
+  primer: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z', 'M16 8l-2.5 5.5L8 16l2.5-5.5Z'],
+  restricted: ['M5 10.5h14v10H5Z', 'M8 10.5V7.5a4 4 0 0 1 8 0v3', 'M12 14v3'],
+  inbox: ['M3 5.5h18v13H3Z', 'M3.5 6.5 12 13l8.5-6.5'],
+  suggest: ['M9 17.5c0-2-3-3.5-3-7.5a6 6 0 0 1 12 0c0 4-3 5.5-3 7.5Z', 'M9.5 20.5h5'],
+  signout: ['M14 4H5.5v16H14', 'M10 12h11M17.5 8.5 21 12l-3.5 3.5']
+};
+
+function NavIcon({ name }) {
+  return h('svg', { className: 'nav-icon', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true, focusable: false },
+    NAV_ICONS[name].map((d, index) => h('path', { key: index, d, className: index ? undefined : 'nav-icon-base' })));
+}
 
 let currentPage = window.history.state?.nocturnePage || null;
 let navigationIndex = Number.isInteger(window.history.state?.nocturneIndex)
@@ -157,6 +185,8 @@ function renderPage(target, showBack = false) {
   window.localStorage.setItem('nocturne-active-page', target);
   document.querySelectorAll('#react-root .navlist button[data-target]').forEach(button => {
     button.classList.toggle('active', button.dataset.target === target);
+    if (button.dataset.target === target) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
   });
   document.querySelectorAll('#react-root main section').forEach(section => {
     section.classList.toggle('active', section.id === target);
@@ -1862,7 +1892,7 @@ function Sidebar() {
   return h('nav', { className: `site-sidebar sidebar${savedSidebarCollapsed ? ' collapsed' : ''}`, id: 'appSidebar', style: { display: 'none' } },
     h('div', { className: 'sidebar-pattern', id: 'sidebarPattern', 'aria-hidden': true }, h(CandelabraPattern, { id: 'nocturneSidebarCandelabraPattern', layer: 'sidebar' })),
     h('button', { type: 'button', className: 'mobile-nav-close', 'aria-label': 'Close navigation menu', onClick: () => window.setMobileNavOpen(false) }, '×'),
-    h('div', { className: 'brand' }, h('div', { className: 'brand-title-row' }, h(Sigil), h('div', { className: 'brand-title-copy' }, h('h1', null, 'Nocturne'), h('p', null, 'Campaign Hub')), h('button', { type: 'button', className: 'sidebar-collapse-toggle', id: 'sidebarCollapseToggle', 'aria-expanded': String(!savedSidebarCollapsed), 'aria-label': savedSidebarCollapsed ? 'Expand navigation menu' : 'Collapse navigation menu', onClick: () => setSidebarCollapsed(!document.getElementById('appSidebar')?.classList.contains('collapsed')) }, savedSidebarCollapsed ? '›' : '‹')), h('div', { className: 'brand-meta-row' }, h('div', { className: 'brand-meta-actions' }, h('span', { className: 'role-pill', id: 'rolePill' }, 'player'),
+    h('div', { className: 'brand' }, h('div', { className: 'brand-title-row' }, h(Sigil), h('div', { className: 'brand-title-copy' }, h('h1', null, 'Nocturne'), h('div', { className: 'brand-tagline' }, h('p', null, 'Campaign Hub'), h('span', { className: 'role-pill', id: 'rolePill' }, 'player'))), h('button', { type: 'button', className: 'sidebar-collapse-toggle', id: 'sidebarCollapseToggle', 'aria-expanded': String(!savedSidebarCollapsed), 'aria-label': savedSidebarCollapsed ? 'Expand navigation menu' : 'Collapse navigation menu', onClick: () => setSidebarCollapsed(!document.getElementById('appSidebar')?.classList.contains('collapsed')) }, savedSidebarCollapsed ? '›' : '‹')), h('div', { className: 'brand-meta-row' }, h('div', { className: 'brand-meta-actions' },
             h('select', { className: 'theme-select-inline', id: 'themeSelectInline', 'aria-label': 'Choose site theme', defaultValue: 'nocturne', onChange: event => window.setNocturneTheme(event.target.value) },
               [
                 ['nocturne', 'Nocturne'], ['dracula', 'Dracula'], ['alucard', 'Alucard'], ['sylvan', 'Sylvan'],
@@ -1878,29 +1908,34 @@ function Sidebar() {
                 h('circle', { cx: 16, cy: 10, r: 1.3, fill: 'currentColor' })
               )
             )),
-          h('button', { className: 'inbox-button', id: 'inboxButton', title: 'DM requests', onClick: () => window.togglePasswordInbox() }, h('span', { className: 'email-icon', 'aria-hidden': true }, '✉'), h('span', { className: 'notification-bubble', id: 'inboxCount', style: { display: 'none' } }, '0'))), h('div', { className: 'password-inbox', id: 'passwordInbox', style: { display: 'none' } })),
+          h('button', { className: 'inbox-button', id: 'inboxButton', title: 'DM requests', 'aria-label': 'DM requests', onClick: () => window.togglePasswordInbox() }, h(NavIcon, { name: 'inbox' }), h('span', { className: 'notification-bubble', id: 'inboxCount', style: { display: 'none' } }, '0'))), h('div', { className: 'password-inbox', id: 'passwordInbox', style: { display: 'none' } })),
     h('div', { className: 'sidebar-resize-handle', role: 'separator', 'aria-label': 'Resize navigation menu', 'aria-orientation': 'vertical', onPointerDown: startSidebarResize }),
     h('ul', { className: 'navlist', id: 'navlist' },
-      h('li', { style: { padding: '0 4px' } }, h('button', { className: 'nav-chat-btn', 'data-target': 'session-chats', onClick: () => { window.setMobileNavOpen(false); window.openChatModal(); } },
-        h('span', { className: 'nav-chat-label' }, h('span', { className: 'nav-icon', 'aria-hidden': true }, '◈'), h('span', null, 'Session Chats')),
+      h('li', null, h('button', { className: 'nav-chat-btn', 'data-target': 'session-chats', title: 'Session Chats', onClick: () => { window.setMobileNavOpen(false); window.openChatModal(); } },
+        h(NavIcon, { name: 'session-chats' }),
+        h('span', { className: 'nav-label' }, 'Session Chats'),
         h('span', { id: 'navLiveBadge', className: 'nav-live-badge', style: { display: 'none' } }, 'LIVE')
       )),
       navigationGroups.map(([heading, pages]) => h(React.Fragment, { key: heading || 'top' },
         heading && h('li', { className: 'nav-group-heading' }, h('span', null, heading)),
-        pages.map(([target, label, icon]) => h('li', { key: target }, h('button', { 'data-target': target, className: target === 'home' ? 'active' : '', onClick: () => navigateTo(target) }, h('span', { className: 'nav-icon', 'aria-hidden': true }, icon), h('span', { className: 'nav-label' }, label))))
+        pages.map(([target, label]) => h('li', { key: target }, h('button', { 'data-target': target, title: label, className: target === 'home' ? 'active' : '', onClick: () => navigateTo(target) }, h(NavIcon, { name: target }), h('span', { className: 'nav-label' }, label))))
       )),
-      h('li', null, h('button', { 'data-target': 'restricted', className: 'dm-nav-btn', id: 'dmNavBtn', style: { display: 'none' }, onClick: () => navigateTo('restricted') }, h('span', { className: 'nav-icon', 'aria-hidden': true }, '🔒'), h('span', { className: 'nav-label' }, 'Restricted Archives')))
+      h('li', null, h('button', { 'data-target': 'restricted', title: 'Restricted Archives', className: 'dm-nav-btn', id: 'dmNavBtn', style: { display: 'none' }, onClick: () => navigateTo('restricted') }, h(NavIcon, { name: 'restricted' }), h('span', { className: 'nav-label' }, 'Restricted Archives')))
     ),
-    h('div', { className: 'suggestion-box' },
-      h('div', { className: 'suggestion-box-heading' }, h('span', { className: 'suggestion-box-title' }, 'Suggest a change'), h('span', { className: 'suggestion-box-icon', 'aria-hidden': true }, '✦')),
-      h('p', null, 'Have an idea or spotted a fix? Send it straight to the DM.'),
-      h('form', { id: 'suggestionForm', onSubmit: event => window.submitSuggestion(event) },
-        h('textarea', { id: 'suggestionInput', rows: 3, maxLength: 1000, placeholder: 'Feature idea or bug fix…', required: true, 'aria-label': 'Suggestion' }),
-        h('button', { className: 'btn btn-sm', type: 'submit' }, 'Send suggestion')
+    h('div', { className: 'nav-footer' },
+      h('details', { className: 'suggestion-box' },
+        h('summary', null, h(NavIcon, { name: 'suggest' }), h('span', { className: 'nav-label' }, 'Suggest a change')),
+        h('div', { className: 'suggestion-body' },
+          h('p', null, 'Have an idea or spotted a fix? Send it straight to the DM.'),
+          h('form', { id: 'suggestionForm', onSubmit: event => window.submitSuggestion(event) },
+            h('textarea', { id: 'suggestionInput', rows: 3, maxLength: 1000, placeholder: 'Feature idea or bug fix…', required: true, 'aria-label': 'Suggestion' }),
+            h('button', { className: 'btn btn-sm', type: 'submit' }, 'Send suggestion')
+          ),
+          h('div', { id: 'suggestionStatus', className: 'suggestion-status', role: 'status', 'aria-live': 'polite' })
+        )
       ),
-      h('div', { id: 'suggestionStatus', className: 'suggestion-status', role: 'status', 'aria-live': 'polite' })
-    ),
-    h('button', { className: 'logout-btn', id: 'logoutBtn', title: 'Sign out', onClick: () => window.handleLogout() }, h('span', { className: 'logout-label' }, 'Sign out'))
+      h('button', { className: 'logout-btn', id: 'logoutBtn', title: 'Sign out', onClick: () => window.handleLogout() }, h(NavIcon, { name: 'signout' }), h('span', { className: 'nav-label' }, 'Sign out'))
+    )
   );
 }
 
