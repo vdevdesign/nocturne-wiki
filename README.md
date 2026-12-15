@@ -41,7 +41,7 @@ Run [supabase-quest-board.sql](supabase-quest-board.sql) in the Supabase SQL edi
 
 ## Password reset requests
 
-Password recovery is admin-driven because campaign accounts use synthetic `@campaign.local` addresses. Run [supabase-password-reset-requests.sql](supabase-password-reset-requests.sql) in the Supabase SQL editor. Signed-out players can submit an inline reset request; only DMs can review requests and set a new password from the email inbox beside the campaign title. To enable password changes, install Node.js (which includes `npx`), then run these commands in PowerShell from the project folder:
+Password recovery is admin-driven because campaign accounts use synthetic `@campaign.local` addresses. Run [supabase-password-reset-requests.sql](supabase-password-reset-requests.sql) in the Supabase SQL editor. Signed-out players can submit an inline reset request; only DMs can review requests and set a new password from the email inbox beside the campaign title. DMs can also dismiss a request without setting a password; run [supabase-password-reset-dismiss.sql](supabase-password-reset-dismiss.sql) once in the Supabase SQL editor to allow the `dismissed` status. To enable password changes, install Node.js (which includes `npx`), then run these commands in PowerShell from the project folder:
 
 Player suggestions use the same DM inbox. Run [supabase-player-suggestions.sql](supabase-player-suggestions.sql) in the Supabase SQL editor once to create its table and access policies.
 

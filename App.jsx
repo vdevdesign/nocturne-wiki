@@ -1800,6 +1800,31 @@ window.togglePatternInverted = togglePatternInverted;
 // image is a reaction, not chat. The flag is forced true by updateChatUI();
 // this default just covers the moment before the first chat UI sync.
 window.__chatCanInteract = true;
+// Emoji insert into the chat input, so it follows the same rule as typing.
+window.__chatCanType = false;
+
+function ChatEmojiButton() {
+  const [, force] = React.useReducer(x => x + 1, 0);
+  React.useEffect(() => {
+    const sync = () => force();
+    window.addEventListener('nocturne-chat-state', sync);
+    return () => window.removeEventListener('nocturne-chat-state', sync);
+  }, []);
+  const disabled = !window.__chatCanType;
+  return h('button', {
+    type: 'button', id: 'chatEmojiBtn', className: 'chat-emoji-btn',
+    title: 'Insert emoji', 'aria-label': 'Open emoji picker',
+    'aria-expanded': 'false', disabled,
+    onClick: () => window.toggleEmojiPanel()
+  },
+    h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', 'aria-hidden': true },
+      h('circle', { cx: 12, cy: 12, r: 9, stroke: 'currentColor', 'stroke-width': 1.6 }),
+      h('circle', { cx: 9, cy: 10, r: 1.2, fill: 'currentColor' }),
+      h('circle', { cx: 15, cy: 10, r: 1.2, fill: 'currentColor' }),
+      h('path', { d: 'M8 14.5c1 1.4 2.3 2 4 2s3-.6 4-2', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round' })
+    )
+  );
+}
 
 function ChatGifButton() {
   const [, force] = React.useReducer(x => x + 1, 0);
@@ -1917,7 +1942,7 @@ function SessionChatsPage() {
         )
       ),
       h('div', { id: 'chatMessages', className: 'chat-messages' }),
-      h('form', { id: 'chatForm', className: 'chat-form', onSubmit: event => window.handleChatSubmit(event) }, h(ChatGifButton), h('div', { id: 'chatGifPanel', className: 'chat-gif-panel', style: { display: 'none' }, 'aria-label': 'Approved GIFs' }), h('input', { id: 'chatInput', className: 'input-control', placeholder: 'Type /help for chat commands...', disabled: true }), h('button', { id: 'chatSendBtn', className: 'btn', type: 'submit', disabled: true }, 'Send'), h('span', { className: 'dice-menu-anchor' }, h('button', { id: 'diceRollBtn', className: 'btn dice-roll-button', type: 'button', title: 'Open dice roller', disabled: true }, 'Roll dice'), h('span', { id: 'diceRollMenu', className: 'dice-roll-menu', style: { display: 'none' } }, h('span', { className: 'dice-menu-title' }, 'Roll dice'), h('label', null, 'Number of dice', h('input', { id: 'diceCountInput', className: 'input-field', type: 'number', min: 1, max: 100, defaultValue: 1 })), h('label', null, 'Dice type', h('select', { id: 'diceTypeInput', className: 'input-field', defaultValue: '20' }, h('option', { value: '4' }, 'd4'), h('option', { value: '6' }, 'd6'), h('option', { value: '8' }, 'd8'), h('option', { value: '10' }, 'd10'), h('option', { value: '12' }, 'd12'), h('option', { value: '20' }, 'd20'), h('option', { value: '100' }, 'd100'))), h('label', null, 'Modifier', h('input', { id: 'diceModifierInput', className: 'input-field', type: 'number', defaultValue: 0 })), h('button', { id: 'rollConfiguredDiceBtn', className: 'btn', type: 'button' }, 'Roll')))),
+      h('form', { id: 'chatForm', className: 'chat-form', onSubmit: event => window.handleChatSubmit(event) }, h(ChatGifButton), h('div', { id: 'chatGifPanel', className: 'chat-gif-panel', style: { display: 'none' }, 'aria-label': 'Approved GIFs' }), h(ChatEmojiButton), h('div', { id: 'chatEmojiPanel', className: 'chat-emoji-panel', style: { display: 'none' }, 'aria-label': 'Emoji picker' }), h('input', { id: 'chatInput', className: 'input-control', placeholder: 'Type /help for chat commands...', disabled: true }), h('button', { id: 'chatSendBtn', className: 'btn', type: 'submit', disabled: true }, 'Send'), h('span', { className: 'dice-menu-anchor' }, h('button', { id: 'diceRollBtn', className: 'btn dice-roll-button', type: 'button', title: 'Open dice roller', disabled: true }, 'Roll dice'), h('span', { id: 'diceRollMenu', className: 'dice-roll-menu', style: { display: 'none' } }, h('span', { className: 'dice-menu-title' }, 'Roll dice'), h('label', null, 'Number of dice', h('input', { id: 'diceCountInput', className: 'input-field', type: 'number', min: 1, max: 100, defaultValue: 1 })), h('label', null, 'Dice type', h('select', { id: 'diceTypeInput', className: 'input-field', defaultValue: '20' }, h('option', { value: '4' }, 'd4'), h('option', { value: '6' }, 'd6'), h('option', { value: '8' }, 'd8'), h('option', { value: '10' }, 'd10'), h('option', { value: '12' }, 'd12'), h('option', { value: '20' }, 'd20'), h('option', { value: '100' }, 'd100'))), h('label', null, 'Modifier', h('input', { id: 'diceModifierInput', className: 'input-field', type: 'number', defaultValue: 0 })), h('button', { id: 'rollConfiguredDiceBtn', className: 'btn', type: 'button' }, 'Roll')))),
       h('p', { className: 'chat-help' }, 'Type ', h('code', null, '/help'), ' for commands. Whispers show the sender and intended recipient.')
     )
     )

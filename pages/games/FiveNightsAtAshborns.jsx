@@ -37,47 +37,92 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
     if (!context) return undefined;
 
     const tile = 32;
+    // Four rooms joined by a central cross hall. Every room touches the hall
+    // through two or more doorways, so no room is a dead end.
     const map = [
-      '####################',
-      '#........#.........#',
-      '#........#.........#',
-      '###.#####.#####.####',
-      '#..................#',
-      '#...######.######..#',
-      '#........#.........#',
-      '######.###.###.#####',
-      '#........#.........#',
-      '#........#.........#',
-      '####################'
+      '######################',
+      '#.........#..........#',
+      '#.........#..........#',
+      '#.........#..........#',
+      '#.........#..........#',
+      '####..####.#####..####',
+      '#....................#',
+      '#....................#',
+      '####..####.#####..####',
+      '#.........#..........#',
+      '#.........#..........#',
+      '#.........#..........#',
+      '#.........#..........#',
+      '######################'
     ];
-    const hideouts = [{ x: 3.5, y: 2.5 }, { x: 6.5, y: 8.5 }, { x: 13.5, y: 2.5 }, { x: 15.5, y: 8.5 }];
-    const chests = [{ x: 5.5, y: 1.5 }, { x: 2.5, y: 8.5 }, { x: 12.5, y: 1.5 }, { x: 17.5, y: 8.5 }];
-    const doors = [
-      { x: 3.5, y: 3.5, label: 'WEST STAIR', closedUntil: 0 },
-      { x: 10.5, y: 4.5, label: 'MAIN HALL', closedUntil: 0 },
-      { x: 15.5, y: 3.5, label: 'EAST STAIR', closedUntil: 0 },
-      { x: 6.5, y: 7.5, label: 'WEST LOWER', closedUntil: 0 },
-      { x: 14.5, y: 7.5, label: 'EAST LOWER', closedUntil: 0 }
-    ];
+
+    const hideouts = [{ x: 2.5, y: 1.5 }, { x: 15.5, y: 1.5 }, { x: 8.5, y: 12.5 }, { x: 18.5, y: 11.5 }];
+    const chests = [{ x: 8.5, y: 1.5 }, { x: 13.5, y: 2.5 }, { x: 2.5, y: 11.5 }, { x: 17.5, y: 10.5 }];
+    const doorLabels = {
+      '4,5': 'WEST LIBRARY', '5,5': 'WEST LIBRARY',
+      '10,5': 'NORTH FOYER',
+      '16,5': 'EAST STUDY', '17,5': 'EAST STUDY',
+      '4,8': 'WEST GALLERY', '5,8': 'WEST GALLERY',
+
+      '16,8': 'SOUTH WING', '17,8': 'SOUTH WING'
+    };
+    // Doorways are double-width passages so the player never gets wedged.
+    const doorways = [[4, 5], [5, 5], [10, 5], [16, 5], [17, 5], [4, 8], [5, 8], [16, 8], [17, 8]];
+    const doors = doorways.map(([x, y]) => ({ x: x + 0.5, y: y + 0.5, label: doorLabels[`${x},${y}`], closedUntil: 0 }));
+    // Front door: the single exit on the east side of the cross hall.
+    const exitX = 21;
+    const exitTop = 6.15;
+    const exitBottom = 7.85;
+    const exitTriggerX = 20.55;
+    const hideoutRadius = 0.62;
+    const chestRadius = 0.62;
     const keyChest = Math.floor(Math.random() * chests.length);
     const openedChests = new Set();
-    const player = { x: 1.5, y: 5.5, facingX: 1, facingY: 0, hidden: false, invisibleUntil: 0, stunnedUntil: 0 };
+    const player = { x: 1.5, y: 6.5, facingX: 1, facingY: 0, hidden: false, invisibleUntil: 0, stunnedUntil: 0 };
     const guards = [
-      { x: 4.5, y: 3.5, route: [{ x: 4.5, y: 3.5 }, { x: 7.5, y: 3.5 }, { x: 7.5, y: 7.5 }, { x: 4.5, y: 7.5 }], target: 1, speed: 0.82, mode: 'seek', pauseUntil: 0, stunnedUntil: 0, tint: '#d48c67' },
-      { x: 13.5, y: 4.5, route: [{ x: 13.5, y: 4.5 }, { x: 17.5, y: 4.5 }, { x: 17.5, y: 7.5 }, { x: 13.5, y: 7.5 }], target: 1, speed: 0.9, mode: 'seek', pauseUntil: 0, stunnedUntil: 0, tint: '#b67c62' }
+      { x: 4.5, y: 1.5, route: [{ x: 4.5, y: 1.5 }, { x: 4.5, y: 12.5 }], target: 1, speed: 1.0, mode: 'patrol', pauseUntil: 0, stunnedUntil: 0, tint: '#d48c67' },
+      { x: 16.5, y: 12.5, route: [{ x: 16.5, y: 12.5 }, { x: 16.5, y: 1.5 }], target: 1, speed: 1.1, mode: 'patrol', pauseUntil: 0, stunnedUntil: 0, tint: '#b67c62' }
     ];
+    // Guards glide between waypoints along the graph of open tiles, so their
+    // patrol routes always follow hallways and doorways.
+    function findPath(start, goal, timeForDoors) {
+      const queue = [start];
+      const cameFrom = new Map([[`${start.x},${start.y}`, null]]);
+      const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (let index = 0; index < queue.length; index += 1) {
+        const current = queue[index];
+        if (current.x === goal.x && current.y === goal.y) {
+          const path = [];
+          let cursor = current;
+          while (cursor) {
+            path.unshift(cursor);
+            cursor = cameFrom.get(`${cursor.x},${cursor.y}`);
+          }
+          return path;
+        }
+        for (const [stepX, stepY] of directions) {
+          const next = { x: current.x + stepX, y: current.y + stepY };
+          const key = `${next.x},${next.y}`;
+          if (cameFrom.has(key) || map[next.y]?.[next.x] !== '.') continue;
+          if (timeForDoors && isClosedDoorAt(next.x, next.y, timeForDoors)) continue;
+          cameFrom.set(key, current);
+          queue.push(next);
+        }
+      }
+      return null;
+    }
     const keys = new Set();
     const cameraFeeds = {
-      west: { label: 'WEST HALL', x: 32, y: 48, width: 256, height: 256 },
-      foyer: { label: 'FOYER', x: 256, y: 112, width: 128, height: 128 },
-      east: { label: 'EAST HALL', x: 352, y: 48, width: 256, height: 256 }
+      west: { label: 'WEST HALL', x: 32, y: 96, width: 256, height: 160 },
+      foyer: { label: 'FOYER', x: 288, y: 192, width: 128, height: 64 },
+      east: { label: 'EAST HALL', x: 384, y: 96, width: 288, height: 160 }
     };
     const blackoutWings = {
-      west: { label: 'WEST WING', x: 32, y: 32, width: 256, height: 288 },
-      east: { label: 'EAST WING', x: 320, y: 32, width: 288, height: 288 }
+      west: { label: 'WEST WING', x: 0, y: 0, width: 160, height: 192 },
+      southEast: { label: 'SOUTH WING', x: 544, y: 224, width: 160, height: 224 }
     };
     function getBlackout(time) {
-      const id = Math.floor(time / 7) % 2 === 0 ? 'west' : 'east';
+      const id = Math.floor(time / 7) % 2 === 0 ? 'west' : 'southEast';
       return blackoutWings[id];
     }
     function isClosedDoorAt(x, y, time) {
@@ -91,29 +136,111 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
       return distance <= 5.2 && distance > 0
         && (offsetX * player.facingX + offsetY * player.facingY) / distance > 0.45;
     }
-    function nextGuardStep(guard) {
-      const start = { x: Math.floor(guard.x), y: Math.floor(guard.y) };
-      const goal = { x: Math.floor(player.x), y: Math.floor(player.y) };
-      if (start.x === goal.x && start.y === goal.y) return { x: player.x, y: player.y };
-
-      const queue = [{ ...start, firstStep: null }];
-      const visited = new Set([`${start.x},${start.y}`]);
-      const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-      for (let index = 0; index < queue.length; index += 1) {
-        const current = queue[index];
-        for (const [stepX, stepY] of directions) {
-          const next = { x: current.x + stepX, y: current.y + stepY };
-          const key = `${next.x},${next.y}`;
-          if (visited.has(key) || map[next.y]?.[next.x] !== '.' || isClosedDoorAt(next.x, next.y, now())) continue;
-          const firstStep = current.firstStep || next;
-          if (next.x === goal.x && next.y === goal.y) {
-            return { x: firstStep.x + 0.5, y: firstStep.y + 0.5 };
+    // Collision: walls are solid bounding boxes, closed doors seal their tile,
+    // and hideouts/chests block a small box around their footprint. The player
+    // is a small circle checked against those boxes so corners slide cleanly.
+    const bodyRadius = 0.24;
+    function solidBoxes(time) {
+      const boxes = [];
+      doors.forEach(door => {
+        if (door.closedUntil > time) {
+          const tx = Math.floor(door.x);
+          const ty = Math.floor(door.y);
+          boxes.push({ x0: tx + 0.08, y0: ty + 0.08, x1: tx + 0.92, y1: ty + 0.92 });
+        }
+      });
+      hideouts.forEach((spot, index) => boxes.push({ item: `hideout:${index}`, x0: spot.x - hideoutRadius, y0: spot.y - hideoutRadius, x1: spot.x + hideoutRadius, y1: spot.y + hideoutRadius }));
+      chests.forEach((chest, index) => boxes.push({ item: `chest:${index}`, x0: chest.x - chestRadius, y0: chest.y - chestRadius, x1: chest.x + chestRadius, y1: chest.y + chestRadius }));
+      return boxes;
+    }
+    function insideExitGap(x, y) {
+      return Math.abs(x - exitX) < 0.2 && y > exitTop && y < exitBottom;
+    }
+    function circleHitsBox(x, y, box, radius) {
+      const closestX = Math.max(box.x0, Math.min(x, box.x1));
+      const closestY = Math.max(box.y0, Math.min(y, box.y1));
+      return Math.hypot(x - closestX, y - closestY) < radius;
+    }
+    function positionBlocked(x, y, radius, time, ignoreBoxes) {
+      const minX = Math.floor(x - radius);
+      const maxX = Math.floor(x + radius);
+      const minY = Math.floor(y - radius);
+      const maxY = Math.floor(y + radius);
+      for (let ty = minY; ty <= maxY; ty += 1) {
+        for (let tx = minX; tx <= maxX; tx += 1) {
+          const cell = map[ty]?.[tx];
+          if (cell !== '.') {
+            if (circleHitsBox(x, y, { x0: tx, y0: ty, x1: tx + 1, y1: ty + 1 }, radius)) return true;
+          } else if (isClosedDoorAt(tx, ty, time)) {
+            if (circleHitsBox(x, y, { x0: tx + 0.08, y0: ty + 0.08, x1: tx + 0.92, y1: ty + 0.92 }, radius)) return true;
           }
-          visited.add(key);
-          queue.push({ ...next, firstStep });
         }
       }
-      return null;
+      return solidBoxes(time).some(box => !(ignoreBoxes && ignoreBoxes.includes(box.item)) && circleHitsBox(x, y, box, radius));
+    }
+    function guardPace(guard, delta, time) {
+      if (!guard.path || guard.pathIndex >= guard.path.length) {
+        const from = { x: Math.floor(guard.x), y: Math.floor(guard.y) };
+        const to = { x: Math.floor(guard.route[guard.target].x), y: Math.floor(guard.route[guard.target].y) };
+        const path = findPath(from, to, time);
+        if (!path || path.length < 2) {
+          guard.target = (guard.target + 1) % guard.route.length;
+          guard.path = null;
+          return;
+        }
+        guard.path = path.slice(1).map(cell => ({ x: cell.x + 0.5, y: cell.y + 0.5 }));
+        guard.pathIndex = 0;
+      }
+      const waypoint = guard.path[guard.pathIndex];
+      const dx = waypoint.x - guard.x;
+      const dy = waypoint.y - guard.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance < 0.06) {
+        guard.pathIndex += 1;
+        if (guard.pathIndex >= guard.path.length) {
+          guard.path = null;
+          guard.target = (guard.target + 1) % guard.route.length;
+        }
+        return;
+      }
+      const step = Math.min(distance, guard.speed * delta);
+      guard.x += (dx / distance) * step;
+      guard.y += (dy / distance) * step;
+    }
+    function guardChase(guard, delta, time) {
+      const goal = { x: Math.floor(player.x), y: Math.floor(player.y) };
+      const start = { x: Math.floor(guard.x), y: Math.floor(guard.y) };
+      if (start.x === goal.x && start.y === goal.y) {
+        const dx = player.x - guard.x;
+        const dy = player.y - guard.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance > 0.02) {
+          const step = Math.min(distance, guard.speed * delta);
+          guard.x += (dx / distance) * step;
+          guard.y += (dy / distance) * step;
+        }
+        return;
+      }
+      if (!guard.chasePath || guard.chaseGoalX !== goal.x || guard.chaseGoalY !== goal.y || guard.chaseAt < time - 0.35) {
+        guard.chaseAt = time;
+        guard.chaseGoalX = goal.x;
+        guard.chaseGoalY = goal.y;
+        const path = findPath(start, goal, time);
+        guard.chasePath = path && path.length > 1 ? path.slice(1) : null;
+        if (guard.chasePath) guard.chasePath[guard.chasePath.length - 1] = { x: player.x, y: player.y };
+      }
+      if (!guard.chasePath || !guard.chasePath.length) return;
+      const waypoint = guard.chasePath[0];
+      const dx = waypoint.x - guard.x;
+      const dy = waypoint.y - guard.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance < 0.08) {
+        guard.chasePath.shift();
+        return;
+      }
+      const step = Math.min(distance, guard.speed * delta);
+      guard.x += (dx / distance) * step;
+      guard.y += (dy / distance) * step;
     }
     const now = () => performance.now() / 1000;
     let alert = 0;
@@ -122,8 +249,10 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
     let lastTime = now();
     let lastHudUpdate = 0;
     let animationFrame = 0;
-    let interactionLock = false;
-    let abilityLock = false;
+    let pendingInteract = false;
+    let pendingAbility = false;
+    let abilityReadyAt = 0;
+    let graceUntil = now() + 2.6;
     let hasKeyLocal = hasKeyRef.current;
     let doorMessageShown = false;
     let lastNearbyHideout = false;
@@ -145,143 +274,181 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
     }
 
     function drawScene(time, flashlightOn) {
-      context.fillStyle = '#171a22';
+      context.fillStyle = '#0c0d12';
       context.fillRect(0, 0, canvas.width, canvas.height);
       for (let row = 0; row < map.length; row += 1) {
         for (let column = 0; column < map[row].length; column += 1) {
           const x = column * tile;
           const y = row * tile;
-          if (map[row][column] === '#') {
-            context.fillStyle = '#373943';
+          const isExitGap = column === exitX && row >= 6 && row <= 7;
+          if (map[row][column] === '#' || isExitGap) {
+            // Walls: dark slate bricks with a lit cap and deep mortar lines.
+            context.fillStyle = '#2a2d38';
             context.fillRect(x, y, tile, tile);
-            context.fillStyle = '#50515a';
-            context.fillRect(x, y, tile, 4);
-            context.fillStyle = '#292b34';
-            context.fillRect(x + 3, y + 8, 2, 18);
-            context.fillRect(x + 27, y + 8, 2, 18);
-          } else {
-            context.fillStyle = (row + column) % 2 ? '#6d665c' : '#746d62';
-            context.fillRect(x, y, tile, tile);
-            context.fillStyle = 'rgba(38, 35, 38, 0.22)';
-            context.fillRect(x, y + 30, tile, 2);
-            if (row === 0 || column === 0) continue;
-            if ((row === 2 || row === 8) && column % 2 === 0) {
-              context.fillStyle = '#9b8a76';
-              context.fillRect(x + 5, y + 5, 22, 22);
-              context.fillStyle = '#715b54';
-              context.fillRect(x + 8, y + 8, 16, 16);
-              context.fillStyle = '#c9ac71';
-              context.fillRect(x + 14, y + 8, 3, 16);
+            context.fillStyle = '#3a3e4c';
+            context.fillRect(x + 1, y + 1, 15, 14);
+            context.fillRect(x + 17, y + 1, 14, 14);
+            context.fillRect(x + 1, y + 17, 22, 14);
+            context.fillStyle = '#52576a';
+            context.fillRect(x, y, tile, 3);
+            if (map[row + 1]?.[column] === '.') {
+              context.fillStyle = '#0a0b10';
+              context.fillRect(x, y + tile - 3, tile, 3);
             }
+          } else {
+            // Floor: warm checkered boards, each tile clearly outlined.
+            context.fillStyle = (row + column) % 2 ? '#8a7f6d' : '#9a8e78';
+            context.fillRect(x, y, tile, tile);
+            context.strokeStyle = 'rgba(40, 30, 24, 0.5)';
+            context.lineWidth = 1;
+            context.strokeRect(x + 0.5, y + 0.5, tile - 1, tile - 1);
+            context.fillStyle = 'rgba(40, 30, 24, 0.16)';
+            context.fillRect(x + 14, y + 3, 1, tile - 6);
+            context.fillRect(x + 4, y + 18, 10, 1);
+            context.fillRect(x + 20, y + 9, 8, 1);
           }
         }
       }
 
-      // The foyer rug and fireplace anchor the mansion's two connected wings.
-      context.fillStyle = '#753f43';
-      context.fillRect(32, 144, 256, 64);
-      context.fillStyle = '#aa735a';
-      context.fillRect(40, 152, 240, 48);
-      context.fillStyle = '#753f43';
-      context.fillRect(48, 160, 224, 32);
-      context.fillStyle = '#8d4e3d';
-      context.fillRect(276, 45, 8, 76);
-      context.fillRect(280, 49, 16, 68);
-      context.fillStyle = '#d48549';
-      context.fillRect(284, 67, 8, 32);
-      context.fillStyle = '#f2c56b';
-      context.fillRect(288, 76, 4, 17);
+      // A red runner traces the main cross hall toward the front door.
+      for (let row = 0; row < map.length; row += 1) {
+        for (let column = 0; column < map[row].length; column += 1) {
+          if (map[row][column] !== '.') continue;
+          if (row === 6 || row === 7) {
+            context.fillStyle = 'rgba(122, 52, 56, 0.72)';
+            context.fillRect(column * tile + 4, row * tile + 6, tile - 8, tile - 12);
+            context.fillStyle = 'rgba(201, 150, 108, 0.5)';
+            context.fillRect(column * tile + 4, row * tile + 6, tile - 8, 2);
+          }
+        }
+      }
 
       hideouts.forEach((spot, index) => {
-        const x = spot.x * tile - 14;
-        const y = spot.y * tile - 12;
-        context.fillStyle = '#392f2d';
-        context.fillRect(x, y + 7, 28, 19);
-        context.fillStyle = '#75543e';
-        context.fillRect(x + 2, y + 2, 24, 18);
-        context.fillStyle = '#a3784c';
-        context.fillRect(x + 4, y + 4, 20, 4);
-        context.fillStyle = '#493a36';
-        context.fillRect(x + 12, y + 8, 4, 10);
-        context.fillStyle = '#d0ab65';
-        context.fillRect(x + 13, y + 12, 2, 3);
-        if (index === 0 || index === 3) {
-          context.fillStyle = '#4d624d';
-          context.fillRect(x - 7, y + 3, 5, 17);
-          context.fillRect(x - 11, y + 7, 5, 8);
-        }
+        const x = spot.x * tile - 15;
+        const y = spot.y * tile - 14;
+        // A warm lantern glow marks each hiding wardrobe as cover.
+        context.fillStyle = `rgba(140, 200, 150, ${0.12 + Math.sin(time * 2.5 + index) * 0.05})`;
+        context.beginPath();
+        context.arc(spot.x * tile, spot.y * tile, 22, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = '#1e1614';
+        context.fillRect(x - 1, y, 32, 29);
+        context.fillStyle = '#7a4f33';
+        context.fillRect(x + 1, y + 4, 28, 24);
+        context.fillStyle = '#a06c44';
+        context.fillRect(x + 3, y + 5, 24, 4);
+        context.fillStyle = '#33231e';
+        context.fillRect(x + 14, y + 6, 2, 20);
+        context.fillStyle = '#9bd3a3';
+        context.fillRect(x + 7, y + 3, 2, 2);
+        context.fillRect(x + 21, y + 3, 2, 2);
+        context.fillStyle = '#e3c677';
+        context.font = 'bold 8px monospace';
+        context.fillText('HIDE', x + 6, y + 39);
       });
 
-      context.font = 'bold 8px monospace';
-      context.fillStyle = 'rgba(238, 221, 181, 0.65)';
-      [['WEST LIBRARY', 44, 58], ['WEST GALLERY', 42, 286], ['EAST STUDY', 360, 58], ['SOUTH WING', 360, 286]]
+      context.font = 'bold 9px monospace';
+      context.fillStyle = 'rgba(240, 224, 186, 0.8)';
+      [['WEST LIBRARY', 40, 48], ['EAST STUDY', 356, 48], ['WEST GALLERY', 40, 404], ['SOUTH WING', 356, 404]]
         .forEach(([label, x, y]) => context.fillText(label, x, y));
 
       chests.forEach((chest, index) => {
-        const x = chest.x * tile - 12;
-        const y = chest.y * tile - 10;
+        const x = chest.x * tile - 14;
+        const y = chest.y * tile - 12;
         const opened = openedChests.has(index);
-        context.fillStyle = '#3e2d27';
-        context.fillRect(x, y + 7, 24, 13);
-        context.fillStyle = '#8d5b39';
-        context.fillRect(x + 2, y + 7, 20, 10);
-        context.fillStyle = '#bc8750';
-        context.fillRect(x + 2, opened ? y + 2 : y + 3, 20, 6);
-        context.fillStyle = '#e0bd72';
-        context.fillRect(x + 10, y + 8, 4, 5);
+        // A gold shimmer says "this is a chest you can search".
+        if (!opened) {
+          context.fillStyle = `rgba(240, 204, 110, ${0.14 + Math.sin(time * 4 + index) * 0.06})`;
+          context.beginPath();
+          context.arc(chest.x * tile, chest.y * tile, 21, 0, Math.PI * 2);
+          context.fill();
+        }
+        context.fillStyle = '#1f1613';
+        context.fillRect(x - 1, y + 6, 30, 21);
+        context.fillStyle = '#9a5f33';
+        context.fillRect(x + 1, y + 8, 26, 16);
+        context.fillStyle = '#d09a56';
+        context.fillRect(x + 1, opened ? y + 1 : y + 4, 26, 6);
+        context.fillStyle = '#3a2418';
+        context.fillRect(x + 1, y + 12, 26, 2);
+        context.fillStyle = '#ffe08a';
+        context.fillRect(x + 11, y + 10, 6, 6);
+        context.fillStyle = '#6b3f1f';
+        context.fillRect(x + 13, y + 12, 2, 2);
         if (opened) {
           context.fillStyle = '#231e1d';
-          context.fillRect(x + 5, y + 10, 14, 5);
+          context.fillRect(x + 4, y + 14, 20, 8);
           if (index === keyChest && !hasKeyLocal) {
             context.fillStyle = '#f2cf65';
-            context.fillRect(x + 10, y + 10, 7, 2);
-            context.fillRect(x + 14, y + 10, 2, 6);
-            context.fillRect(x + 12, y + 14, 2, 2);
+            context.fillRect(x + 9, y + 17, 10, 2);
+            context.fillRect(x + 16, y + 15, 2, 6);
+            context.fillRect(x + 12, y + 19, 2, 2);
           }
         }
+        context.fillStyle = opened ? '#8e8272' : '#ffe08a';
+        context.font = 'bold 8px monospace';
+        context.fillText(opened ? 'OPEN' : 'CHEST', x + 1, y + 39);
       });
 
       doors.forEach(door => {
         const x = door.x * tile;
         const y = door.y * tile;
-        context.fillStyle = '#473b34';
-        context.fillRect(x - 13, y - 15, 3, 30);
-        context.fillRect(x + 10, y - 15, 3, 30);
-        context.fillRect(x - 13, y - 15, 26, 3);
-        if (door.closedUntil > time) {
-          context.fillStyle = '#704832';
+        const isClosed = door.closedUntil > time;
+        // Door frames sit on the wall line; an open doorway shows a green light.
+        context.fillStyle = '#1c1714';
+        context.fillRect(x - 15, y - 3, 30, 6);
+        context.fillStyle = '#8a6a3e';
+        context.fillRect(x - 15, y - 3, 4, 6);
+        context.fillRect(x + 11, y - 3, 4, 6);
+        if (isClosed) {
+          context.fillStyle = '#1b120e';
+          context.fillRect(x - 11, y - 14, 22, 28);
+          context.fillStyle = '#7a4c2e';
           context.fillRect(x - 9, y - 12, 18, 24);
-          context.fillStyle = '#a87548';
+          context.fillStyle = '#b07b4c';
           context.fillRect(x - 6, y - 9, 12, 3);
-          context.fillStyle = '#e0bd72';
-          context.fillRect(x + 4, y - 1, 2, 4);
+          context.fillStyle = '#f0c869';
+          context.fillRect(x + 4, y - 1, 3, 4);
+        } else {
+          context.fillStyle = `rgba(129, 200, 130, ${0.55 + Math.sin(time * 4) * 0.2})`;
+          context.fillRect(x - 6, y - 2, 12, 4);
         }
       });
 
-      // A family portrait and the front-door glow make the route readable.
+      // Front door: the exit gap in the east wall of the cross hall.
+      const doorX = exitX * tile;
+      const doorY = 7 * tile;
+      context.fillStyle = '#0b140d';
+      context.fillRect(doorX, exitTop * tile, tile, (exitBottom - exitTop) * tile);
+      context.fillStyle = hasKeyLocal ? '#7fc27f' : '#7a4c2e';
+      context.fillRect(doorX + 6, exitTop * tile + 2, tile - 10, (exitBottom - exitTop) * tile - 4);
+      context.fillStyle = hasKeyLocal ? '#c1f0b4' : '#b07b4c';
+      context.fillRect(doorX + 9, exitTop * tile + 5, 4, (exitBottom - exitTop) * tile - 10);
+      context.fillStyle = hasKeyLocal ? '#1d3a22' : '#f0c869';
+      context.fillRect(doorX + 16, doorY - 2, 4, 5);
+      context.fillStyle = `rgba(140, 220, 140, ${0.1 + Math.sin(time * 3) * 0.05})`;
+      context.fillRect(doorX - 20, exitTop * tile, 52, (exitBottom - exitTop) * tile);
+      context.fillStyle = hasKeyLocal ? '#b9e8a6' : '#ffcf78';
+      context.font = 'bold 8px monospace';
+      context.save();
+      context.translate(doorX - 4, doorY - 4);
+      context.rotate(-Math.PI / 2);
+      context.fillText(hasKeyLocal ? 'EXIT OPEN' : 'EXIT LOCKED', 0, 0);
+      context.restore();
+      // A small family portrait hangs on the north hall wall.
       context.fillStyle = '#342d31';
-      context.fillRect(555, 108, 36, 48);
+      context.fillRect(646, 36, 30, 44);
       context.fillStyle = '#bf9a61';
-      context.fillRect(559, 112, 28, 40);
+      context.fillRect(650, 40, 22, 36);
       context.fillStyle = '#5c4c48';
-      context.fillRect(563, 116, 20, 32);
+      context.fillRect(653, 43, 16, 30);
       context.fillStyle = '#dbbd81';
-      context.fillRect(569, 121, 8, 8);
-      context.fillStyle = '#553d3a';
-      context.fillRect(570, 130, 7, 15);
-      context.fillStyle = hasKeyLocal ? '#8bb17c' : '#d9b06a';
-      context.fillRect(590, 145, 32, 62);
-      context.fillStyle = '#593d34';
-      context.fillRect(594, 149, 24, 54);
-      context.fillStyle = hasKeyLocal ? '#c1e39a' : '#e2c888';
-      context.fillRect(612, 175, 3, 3);
-      if (!hasKeyLocal) {
-        context.fillStyle = '#edb76a';
-        context.font = 'bold 8px monospace';
-        context.fillText('LOCKED', 588, 218);
-      }
-      context.fillStyle = `rgba(248, 197, 107, ${0.08 + Math.sin(time * 3) * 0.035})`;
-      context.fillRect(576, 140, 64, 80);
+      context.fillRect(657, 47, 8, 8);
+      context.fillStyle = hasKeyLocal ? '#b9e8a6' : '#ffcf78';
+      context.font = 'bold 8px monospace';
+      context.textAlign = 'center';
+      context.fillText(hasKeyLocal ? 'EXIT OPEN' : 'EXIT', doorX + 16, exitBottom * tile + 12);
+      context.textAlign = 'left';
 
       guards.forEach(guard => {
         const gx = guard.x * tile - 16;
@@ -335,7 +502,7 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
       context.fillRect(blackout.x, blackout.y, blackout.width, blackout.height);
       context.fillStyle = '#d7bd77';
       context.font = 'bold 11px monospace';
-      context.fillText(`LIGHTS OUT: ${blackout.label}`, 12, 340);
+      context.fillText(`LIGHTS OUT: ${blackout.label}`, 12, canvas.height - 12);
 
       const activeFeed = cameraFeeds[cameraRef.current];
       if (activeFeed) {
@@ -355,7 +522,7 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
         context.font = 'bold 12px monospace';
         context.fillText(`CAM 0${Object.keys(cameraFeeds).indexOf(cameraRef.current) + 1} / ${activeFeed.label}`, 12, 20);
         context.fillStyle = '#e58b71';
-        context.fillRect(617, 10, 7, 7);
+        context.fillRect(canvas.width - 23, 10, 7, 7);
       }
 
       if (flashlightOn) {
@@ -393,48 +560,49 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
       drawScene(frameTime, flashlightOn);
       if (!running) return;
 
-      const delta = Math.min(0.05, frameTime - lastTime);
+      const delta = Math.min(0.05, Math.max(0, frameTime - lastTime));
       lastTime = frameTime;
-      const speed = keys.has('shift') ? 3.1 : 2.25;
-      let dx = 0;
-      let dy = 0;
-      if (keys.has('arrowleft') || keys.has('a')) dx -= 1;
-      if (keys.has('arrowright') || keys.has('d')) dx += 1;
-      if (keys.has('arrowup') || keys.has('w')) dy -= 1;
-      if (keys.has('arrowdown') || keys.has('s')) dy += 1;
-      if (dx || dy) {
-        if (Math.abs(dx) >= Math.abs(dy)) {
-          player.facingX = Math.sign(dx);
+      const speed = keys.has('shift') ? 2.7 : 2.15;
+      let moveX = 0;
+      let moveY = 0;
+      if (keys.has('arrowleft') || keys.has('a')) moveX -= 1;
+      if (keys.has('arrowright') || keys.has('d')) moveX += 1;
+      if (keys.has('arrowup') || keys.has('w')) moveY -= 1;
+      if (keys.has('arrowdown') || keys.has('s')) moveY += 1;
+      if (moveX || moveY) {
+        if (Math.abs(moveX) >= Math.abs(moveY)) {
+          player.facingX = Math.sign(moveX);
           player.facingY = 0;
         } else {
           player.facingX = 0;
-          player.facingY = Math.sign(dy);
+          player.facingY = Math.sign(moveY);
         }
-        const magnitude = Math.hypot(dx, dy);
-        dx = (dx / magnitude) * speed * delta;
-        dy = (dy / magnitude) * speed * delta;
-        if (player.hidden) setHidden(false);
-        player.hidden = false;
-        const nextX = Math.max(1.3, Math.min(18.65, player.x + dx));
-        const nextY = Math.max(1.3, Math.min(9.65, player.y + dy));
-        if (map[Math.floor(player.y)]?.[Math.floor(nextX)] === '.'
-          && !isClosedDoorAt(Math.floor(nextX), Math.floor(player.y), frameTime)) player.x = nextX;
-        if (map[Math.floor(nextY)]?.[Math.floor(player.x)] === '.'
-          && !isClosedDoorAt(Math.floor(player.x), Math.floor(nextY), frameTime)) player.y = nextY;
+        const magnitude = Math.hypot(moveX, moveY);
+        const stepX = (moveX / magnitude) * speed * delta;
+        const stepY = (moveY / magnitude) * speed * delta;
+        if (!insideExitGap(player.x, player.y)) {
+          if (player.hidden) {
+            player.hidden = false;
+            setHidden(false);
+          }
+          // Move on each axis only if the new position clears every wall box.
+          if (!positionBlocked(player.x + stepX, player.y, bodyRadius, frameTime)) player.x += stepX;
+          if (!positionBlocked(player.x, player.y + stepY, bodyRadius, frameTime)) player.y += stepY;
+        }
       }
 
-      const nearSpot = hideouts.some(spot => Math.hypot(player.x - spot.x, player.y - spot.y) < 1.15);
+      const nearSpot = hideouts.some(spot => Math.hypot(player.x - spot.x, player.y - spot.y) < 1.2);
       if (nearSpot !== lastNearbyHideout) {
         lastNearbyHideout = nearSpot;
         setNearbyHideout(nearSpot);
       }
-      const chestIndex = chests.findIndex(chest => Math.hypot(player.x - chest.x, player.y - chest.y) < 1.15);
+      const chestIndex = chests.findIndex(chest => Math.hypot(player.x - chest.x, player.y - chest.y) < 1.2);
       const nextNearbyChest = chestIndex < 0 ? null : chestIndex;
       if (nextNearbyChest !== lastNearbyChest) {
         lastNearbyChest = nextNearbyChest;
         setNearbyChest(nextNearbyChest);
       }
-      const doorIndex = doors.findIndex(door => Math.hypot(player.x - door.x, player.y - door.y) < 1.15);
+      const doorIndex = doors.findIndex(door => Math.hypot(player.x - door.x, player.y - door.y) < 1.1);
       const nextNearbyDoor = doorIndex < 0 ? null : doorIndex;
       if (nextNearbyDoor !== lastNearbyDoor) {
         lastNearbyDoor = nextNearbyDoor;
@@ -452,8 +620,8 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
         lastDoorSeconds = secondsRemaining;
         setDoorSeconds(secondsRemaining);
       }
-      if (!interactionLock && keys.has('e')) {
-        interactionLock = true;
+      if (pendingInteract) {
+        pendingInteract = false;
         if (player.hidden) {
           player.hidden = false;
           setHidden(false);
@@ -466,7 +634,7 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
               hasKeyLocal = true;
               hasKeyRef.current = true;
               setHasKey(true);
-              setMessage('You found the brass key. The final door is unlocked.');
+              setMessage('You found the brass key. The front door is unlocked.');
             } else {
               setMessage('Empty chest. The key is hidden in another room.');
             }
@@ -486,29 +654,43 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
           setMessage('They stop to search for four seconds. Leave cover before the footsteps start again.');
         }
       }
-      if (!keys.has('e')) interactionLock = false;
-
-      if (!abilityLock && keys.has(' ')) {
-        abilityLock = true;
+      // Abilities are edge-triggered on keydown (queued in onKeyDown) so a
+      // quick tap is never missed, and a short cooldown stops re-triggering.
+      if (pendingAbility) {
+        pendingAbility = false;
         const timeNow = now();
-        if (pickedClass === 'fighter') {
-          const target = guards.find(guard => Math.hypot(player.x - guard.x, player.y - guard.y) < 1.8);
-          if (target) {
-            target.stunnedUntil = timeNow + 2.5;
-            setMessage('Shield bash! You have a moment to move.');
-          } else setMessage('No one is close enough to bash.');
-        } else if (pickedClass === 'rogue') {
-          player.x = Math.min(18.65, player.x + (dx >= 0 ? 2.2 : -2.2));
-          if (player.hidden) setHidden(false);
-          player.hidden = false;
-          alert = Math.max(0, alert - 22);
-          setMessage('Shadowstep! You vanish across the floorboards.');
-        } else {
-          player.invisibleUntil = timeNow + 2.8;
-          setMessage('Glamour holds for a few seconds. Keep moving.');
+        if (timeNow >= abilityReadyAt) {
+          abilityReadyAt = timeNow + 1.6;
+          if (pickedClass === 'fighter') {
+            const target = guards.find(guard => Math.hypot(player.x - guard.x, player.y - guard.y) < 1.8);
+            if (target) {
+              target.stunnedUntil = timeNow + 2.5;
+              setMessage('Shield bash! You have a moment to move.');
+            } else setMessage('No one is close enough to bash.');
+          } else if (pickedClass === 'rogue') {
+            // Shadowstep: blink up to 3 tiles in the facing direction, stopping
+            // at the last unblocked spot. Never lands inside a wall or off-map.
+            let landed = { x: player.x, y: player.y };
+            const dirX = player.facingX;
+            const dirY = player.facingY;
+            for (let step = 0.25; step <= 3.2 + 0.001; step += 0.25) {
+              const candX = player.x + dirX * step;
+              const candY = player.y + dirY * step;
+              if (positionBlocked(candX, candY, bodyRadius, frameTime)) break;
+              landed = { x: candX, y: candY };
+            }
+            player.x = landed.x;
+            player.y = landed.y;
+            if (player.hidden) setHidden(false);
+            player.hidden = false;
+            alert = Math.max(0, alert - 22);
+            setMessage('Shadowstep! You vanish across the floorboards.');
+          } else {
+            player.invisibleUntil = timeNow + 2.8;
+            setMessage('Glamour holds for a few seconds. Keep moving.');
+          }
         }
       }
-      if (!keys.has(' ')) abilityLock = false;
 
       const currentTime = now();
       if (flashlightOn) {
@@ -516,6 +698,7 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
           if (guardInFlashlight(guard)) guard.stunnedUntil = Math.max(guard.stunnedUntil, currentTime + 0.12);
         });
       }
+      const sightRadius = 2.6;
       guards.forEach(guard => {
         if (guard.stunnedUntil > currentTime) return;
         if (player.hidden) {
@@ -525,37 +708,36 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
           }
           if (guard.mode === 'search' && currentTime < guard.pauseUntil) return;
           if (guard.mode === 'search') guard.mode = 'patrol';
-        } else {
+        } else if (Math.hypot(player.x - guard.x, player.y - guard.y) < sightRadius) {
+          // Close enough to give chase: path toward the player's tile.
           guard.mode = 'seek';
-          const nextStep = nextGuardStep(guard);
-          if (!nextStep) return;
-          const distance = Math.hypot(nextStep.x - guard.x, nextStep.y - guard.y);
-          if (distance > 0.08) {
-            guard.x += ((nextStep.x - guard.x) / distance) * guard.speed * delta;
-            guard.y += ((nextStep.y - guard.y) / distance) * guard.speed * delta;
+          guardChase(guard, delta, currentTime);
+          return;
+        } else {
+          // Otherwise resume the patrol route (snapping back onto the path graph).
+          if (guard.mode !== 'patrol') {
+            guard.mode = 'patrol';
+            guard.path = null;
           }
+          guardPace(guard, delta, currentTime);
           return;
         }
-
-        const target = guard.route[guard.target];
-        const distance = Math.hypot(target.x - guard.x, target.y - guard.y);
-        if (distance < 0.1) guard.target = (guard.target + 1) % guard.route.length;
-        else {
-          guard.x += ((target.x - guard.x) / distance) * guard.speed * delta;
-          guard.y += ((target.y - guard.y) / distance) * guard.speed * delta;
-        }
+        if (guard.mode === 'patrol') guardPace(guard, delta, currentTime);
       });
 
-      const seen = !player.hidden && player.invisibleUntil < now()
+      const seen = currentTime > graceUntil && !player.hidden && player.invisibleUntil < currentTime
         && guards.some(guard => {
-          return guard.stunnedUntil < now() && Math.hypot(player.x - guard.x, player.y - guard.y) < 3.1;
+          return guard.stunnedUntil < currentTime && Math.hypot(player.x - guard.x, player.y - guard.y) < sightRadius;
         });
       const threatVisible = !player.hidden && guards.some(guard => Math.hypot(player.x - guard.x, player.y - guard.y) < 5.2);
       if (threatVisible !== lastVisualThreat) {
         lastVisualThreat = threatVisible;
         setVisualThreat(threatVisible);
       }
-      alert = Math.max(0, Math.min(100, alert + (seen ? 44 : -13) * delta));
+      // Suspicion rises slowly while a guard has you in sight and cools off
+      // quickly once you break line of sight. It takes roughly five seconds of
+      // continuous exposure to go from calm to caught, so one glimpse is not fatal.
+      alert = Math.max(0, Math.min(100, alert + (seen ? 20 : -16) * delta));
       if (cameraRef.current === 'off') powerLevel = Math.min(100, powerLevel + 5 * delta);
       else powerLevel = Math.max(0, powerLevel - 12 * delta);
       if (flashlightOn) flashlightLevel = Math.max(0, flashlightLevel - 32 * delta);
@@ -579,7 +761,7 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
         setMessage('The Ashborns caught your footsteps. Pick a class and try another route.');
         return;
       }
-      if (player.x > 18.3 && player.y > 4.25 && player.y < 6.2) {
+      if (player.x > exitTriggerX && player.y > exitTop && player.y < exitBottom) {
         if (hasKeyLocal) {
           running = false;
           setHidden(false);
@@ -610,8 +792,8 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
           }
           return;
         }
-        player.x = 18.15;
-        if (!doorMessageShown) setMessage('The final door is locked. Find the brass key in one of the chests.');
+        player.x = exitTriggerX - 0.01;
+        if (!doorMessageShown) setMessage('The front door is locked. Find the brass key in one of the chests.');
         doorMessageShown = true;
       } else {
         doorMessageShown = false;
@@ -620,9 +802,14 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
     }
 
     function onKeyDown(event) {
+      if (event.target && /^(input|textarea|select)$/i.test(event.target.tagName)) return;
+
       const key = event.key.toLowerCase();
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) event.preventDefault();
       keys.add(key);
+      if (event.repeat) return;
+      if (key === ' ') pendingAbility = true;
+      if (key === 'e') pendingInteract = true;
     }
     function onKeyUp(event) { keys.delete(event.key.toLowerCase()); }
     window.addEventListener('keydown', onKeyDown);
@@ -656,21 +843,34 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
     setFlashlightCharge(100);
     setFlashlightLit(false);
     setVisualThreat(false);
-    setMessage('Search the rooms for the key, then make it to the final door.');
+    setMessage('Search the rooms for the key, then make it to the front door.');
     setStatus('playing');
   }
 
+  function controlTarget() {
+    return canvasRef.current || window;
+  }
+
   function pressControl(key) {
-    window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    controlTarget().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
   }
 
   function releaseControl(key) {
-    window.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+    controlTarget().dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
   }
 
-  function tapControl(key) {
-    pressControl(key);
-    window.setTimeout(() => releaseControl(key), 90);
+
+
+  function useAbility() {
+    if (status !== 'playing') return;
+    pressControl(' ');
+    window.setTimeout(() => releaseControl(' '), 90);
+  }
+
+  function pressInteract() {
+    if (status !== 'playing') return;
+    pressControl('e');
+    window.setTimeout(() => releaseControl('e'), 90);
   }
 
   const playing = status === 'playing';
@@ -690,7 +890,7 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
 
       <div className="ashborn-layout">
         <div className="ashborn-stage-wrap">
-          <canvas ref={canvasRef} className="ashborn-stage" width="640" height="352" aria-label="Pixel art map of the Ashborn mansion" />
+          <canvas ref={canvasRef} className="ashborn-stage" width="704" height="448" aria-label="Pixel art map of the Ashborn mansion" />
           <div className="ashborn-stage-footer"><span>THE ASHBORN MANOR</span><span>FOYER <b>→</b> FRONT DOOR</span></div>
         </div>
 
@@ -753,7 +953,7 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
               {nearbyDoor !== null ? <p className={`ashborn-door-status${doorClosed ? ' closed' : ''}`} role="status">{doorClosed ? `${doorLabel} SEALED · ${doorSeconds}s` : `${doorLabel} · E TO SHUT FOR 4s`}</p> : null}
               <p className="ashborn-key-status">{hasKey ? 'BRASS KEY FOUND' : nearbyChest !== null ? 'PRESS E TO SEARCH THIS CHEST' : 'FIND THE KEY IN ONE OF FOUR CHESTS'}</p>
               <p className="ashborn-message" aria-live="polite">{message}</p>
-              <div className="ashborn-keyguide"><span><b>WASD</b> MOVE</span><span><b>F</b> FLASHLIGHT</span><span><b>E</b> DOOR / SEARCH</span><span><b>SPACE</b> {currentClass.ability.toUpperCase()}</span></div>
+              <div className="ashborn-keyguide"><span><b>WASD</b> MOVE</span><span><b>F</b> FLASHLIGHT</span><span><b>E</b> DOOR / SEARCH / HIDE</span><span><b>SPACE</b> {currentClass.ability.toUpperCase()}</span></div>
               <div className="ashborn-mobile-controls" aria-label="Touch controls">
                 <div className="ashborn-dpad">
                   <button type="button" aria-label="Move up" onPointerDown={() => pressControl('ArrowUp')} onPointerUp={() => releaseControl('ArrowUp')} onPointerLeave={() => releaseControl('ArrowUp')}>↑</button>
@@ -761,9 +961,9 @@ window.FiveNightsAtAshborns = function FiveNightsAtAshborns() {
                   <button type="button" aria-label="Move down" onPointerDown={() => pressControl('ArrowDown')} onPointerUp={() => releaseControl('ArrowDown')} onPointerLeave={() => releaseControl('ArrowDown')}>↓</button>
                   <button type="button" aria-label="Move right" onPointerDown={() => pressControl('ArrowRight')} onPointerUp={() => releaseControl('ArrowRight')} onPointerLeave={() => releaseControl('ArrowRight')}>→</button>
                 </div>
-                <button className="ashborn-action" type="button" onPointerDown={() => pressControl(' ')} onPointerUp={() => releaseControl(' ')} onPointerLeave={() => releaseControl(' ')} onClick={() => tapControl(' ')}>{currentClass.ability}</button>
-                <button className={`ashborn-action${flashlightLit ? ' flashlight-on' : ''}`} type="button" onPointerDown={() => pressControl('f')} onPointerUp={() => releaseControl('f')} onPointerLeave={() => releaseControl('f')} onClick={() => tapControl('f')}>Flashlight</button>
-                {nearbyChest !== null ? <button className="ashborn-action hide-action" type="button" onPointerDown={() => pressControl('e')} onPointerUp={() => releaseControl('e')} onPointerLeave={() => releaseControl('e')} onClick={() => tapControl('e')}>Search chest</button> : nearbyDoor !== null ? <button className="ashborn-action hide-action" type="button" onPointerDown={() => pressControl('e')} onPointerUp={() => releaseControl('e')} onPointerLeave={() => releaseControl('e')} onClick={() => tapControl('e')}>{doorClosed ? `Open ${doorSeconds}s` : `Shut ${doorLabel}`}</button> : nearbyHideout ? <button className="ashborn-action hide-action" type="button" onPointerDown={() => pressControl('e')} onPointerUp={() => releaseControl('e')} onPointerLeave={() => releaseControl('e')} onClick={() => tapControl('e')}>{hidden ? 'Leave hiding place' : 'Hide'}</button> : null}
+                <button className="ashborn-action" type="button" onClick={useAbility}><span>{currentClass.ability.toUpperCase()}</span></button>
+                <button className={`ashborn-action${flashlightLit ? ' flashlight-on' : ''}`} type="button" onClick={() => { pressControl('f'); window.setTimeout(() => releaseControl('f'), 90); }}>Flashlight</button>
+                {nearbyChest !== null ? <button className="ashborn-action hide-action" type="button" onClick={pressInteract}>Search chest</button> : nearbyDoor !== null ? <button className="ashborn-action hide-action" type="button" onClick={pressInteract}>{doorClosed ? `Open ${doorSeconds}s` : `Shut ${doorLabel}`}</button> : nearbyHideout ? <button className="ashborn-action hide-action" type="button" onClick={pressInteract}>{hidden ? 'Leave hiding place' : 'Hide'}</button> : null}
               </div>
             </>
           )}

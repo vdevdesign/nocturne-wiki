@@ -377,16 +377,32 @@
   }
 
   /* ============ Theme Studio ============ */
-  /* Chat GIF picker */
-  .chat-gif-btn {
+  /* Chat GIF + emoji picker */
+  .chat-gif-btn, .chat-emoji-btn {
     display: inline-flex; align-items: center; justify-content: center;
     width: 38px; height: 38px; flex: 0 0 38px; padding: 0;
     border: 1px solid var(--line); border-radius: 6px;
     background: var(--surface); color: var(--text-dim); cursor: pointer;
   }
-  .chat-gif-btn:hover:not(:disabled), .chat-gif-btn:focus-visible { border-color: var(--gold); color: var(--gold); }
-  .chat-gif-btn[aria-expanded="true"] { color: var(--gold); border-color: var(--gold); }
-  .chat-gif-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .chat-gif-btn:hover:not(:disabled), .chat-gif-btn:focus-visible,
+  .chat-emoji-btn:hover:not(:disabled), .chat-emoji-btn:focus-visible { border-color: var(--gold); color: var(--gold); }
+  .chat-gif-btn[aria-expanded="true"], .chat-emoji-btn[aria-expanded="true"] { color: var(--gold); border-color: var(--gold); }
+  .chat-gif-btn:disabled, .chat-emoji-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .chat-emoji-panel {
+    position: absolute; bottom: 52px; left: 46px;
+    width: min(300px, 100%); max-height: 260px; overflow-y: auto;
+    display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px;
+    padding: 8px; z-index: 30;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+  }
+  .chat-emoji-item {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 30px; height: 30px; padding: 0; border: 1px solid transparent;
+    border-radius: 6px; background: transparent; font-size: 18px; line-height: 1;
+    cursor: pointer;
+  }
+  .chat-emoji-item:hover, .chat-emoji-item:focus-visible { background: var(--surface-2); border-color: var(--gold); }
   .chat-gif-panel {
     position: absolute; bottom: 52px; left: 0;
     width: min(360px, 100%); max-height: 300px; overflow-y: auto;
@@ -1447,34 +1463,79 @@
 .character-card-portrait { width: 112px; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 8px; border: 1px solid var(--gold-dim); background: var(--surface-2); }
 .character-card-portrait-placeholder { display: grid; place-items: center; color: var(--text-faint); font-size: 2rem; }
 .inventory-system { padding: clamp(16px, 2.5vw, 26px); border-color: var(--gold-dim); background: color-mix(in srgb, var(--surface-2) 78%, transparent); }
-.inventory-system-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 18px; }
+.inventory-system-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+.inventory-dm-view { display: grid; gap: 6px; flex: 0 1 300px; min-width: 180px; }
+.inventory-dm-view label { color: var(--text-faint); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
+.inventory-dm-view select { width: 100%; min-height: 40px; }
 .inventory-system-heading h3 { margin: 0; padding: 0; border: 0; }
 .inventory-system-heading p { max-width: 520px; margin-top: 6px; color: var(--text-faint); font-size: 13px; }
 .inventory-gold-balance { display: grid; justify-items: end; gap: 2px; min-width: 72px; color: var(--text-faint); font-size: 10px; text-transform: uppercase; }
 .inventory-gold-balance strong { color: var(--gold); font-family: var(--font-mono); font-size: 20px; }
-.inventory-toolbar { display: flex; align-items: end; gap: 12px; margin-bottom: 16px; }
+.inventory-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+.inventory-overview.stat-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.inventory-overview .stat-icon { display: grid; flex: 0 0 auto; place-items: center; width: 38px; height: 38px; border: 1px solid var(--gold-dim); border-radius: 10px; background: color-mix(in srgb, var(--gold) 12%, transparent); color: var(--gold); font-size: 18px; }
+.inventory-overview .stat-copy { display: grid; min-width: 0; gap: 2px; }
+.inventory-overview .stat-label { color: var(--text-faint); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.inventory-overview .stat-value { overflow: hidden; color: var(--text); font: 600 16px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.inventory-overview .stat-value.gold-value { color: var(--gold); }
+.inventory-overview .stat-card.gold-card { border-color: var(--gold-dim); background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 14%, transparent), color-mix(in srgb, var(--surface) 70%, transparent)); }
+.inventory-toolbar { display: flex; align-items: end; gap: 12px; margin-bottom: 12px; }
 .inventory-player-select { display: grid; flex: 0 1 300px; gap: 6px; }
 .inventory-player-select label, .inventory-search label { color: var(--text-faint); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; }
 .inventory-player-select select, .inventory-search input { width: 100%; min-height: 42px; }
 .inventory-search { display: grid; flex: 1 1 260px; gap: 6px; }
 .inventory-results-summary { margin: 0 0 12px; color: var(--text-faint); font-size: 12px; }
-.inventory-card-grid, .loot-card-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+.inventory-card-grid, .loot-card-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: stretch; }
 .inventory-card-grid > .block-card, .loot-card-grid > .block-card { height: 100%; margin: 0; }
-.inventory-item-card { display: flex; flex-direction: column; min-width: 0; padding: 16px; background: color-mix(in srgb, var(--surface) 80%, transparent); }
+.inventory-item-card { display: flex; flex-direction: column; min-width: 0; padding: 16px; background: color-mix(in srgb, var(--surface) 80%, transparent); transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease; }
+.inventory-item-card:hover { border-color: var(--gold-dim); box-shadow: 0 8px 22px rgba(0, 0, 0, .22); }
+.inventory-item-card.is-gifted { border-color: var(--gold-dim); }
 .inventory-item-view { display: flex; flex: 1; min-height: 100%; flex-direction: column; justify-content: flex-start !important; gap: 12px; }
 .inventory-item-copy { width: 100%; }
-.inventory-item-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
-.inventory-item-heading strong { color: var(--gold); font-family: var(--font-title); font-size: 17px; }
-.inventory-item-meta { color: var(--text-faint); font-family: var(--font-mono); font-size: 11px; }
-.inventory-item-description { margin-top: 9px; color: var(--text-dim); font-size: 13px; line-height: 1.55; }
-.inventory-item-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+.inventory-item-top { display: flex; align-items: flex-start; gap: 12px; }
+.inventory-item-thumb { flex: 0 0 auto; width: 58px; height: 58px; border: 1px solid var(--gold-dim); border-radius: 10px; background: var(--surface-2); object-fit: cover; }
+.inventory-item-thumb.placeholder { display: grid; place-items: center; color: var(--gold); font-family: var(--font-title); font-size: 26px; }
+.inventory-item-heading { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; }
+.inventory-item-heading strong { min-width: 0; color: var(--gold); font-family: var(--font-title); font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; }
+.inventory-item-meta { color: var(--text-faint); font-family: var(--font-mono); font-size: 11px; white-space: nowrap; }
+.inventory-item-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.inventory-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-2); color: var(--text-dim); font: 600 10.5px var(--font-mono); }
+.inventory-tag.qty-tag { border-color: var(--gold-dim); color: var(--gold); }
+.inventory-tag.value-tag { border-color: var(--purple-dim); color: var(--text); }
+.inventory-tag.gifted-tag { border-color: var(--gold-dim); color: var(--gold); }
+.inventory-item-description { margin-top: 10px; color: var(--text-dim); font-size: 13px; line-height: 1.55; }
+.inventory-item-description > :first-child { margin-top: 0; }
+.inventory-item-description > :last-child { margin-bottom: 0; }
+.inventory-item-description.is-collapsed { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.inventory-description-toggle { display: inline-block; margin-top: 6px; padding: 0; border: 0; background: none; color: var(--gold); font: 600 12px var(--font-body); cursor: pointer; }
+.inventory-description-toggle[hidden] { display: none; }
+.inventory-description-toggle:hover, .inventory-description-toggle:focus-visible { text-decoration: underline; }
+.inventory-item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
+.inventory-visibility { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; }
+.inventory-item-actions .btn { display: inline-flex; align-items: center; gap: 5px; }
 .inventory-item-edit { padding-top: 14px; border-top: 1px solid var(--line); }
 .inventory-item-edit .card-edit-form { display: grid; gap: 10px; }
 .inventory-item-edit .form-group { margin: 0; }
 .inventory-item-edit .character-image-upload { margin: 4px 0; }
-.inventory-empty-state { padding: 22px; border: 1px dashed var(--line); border-radius: 10px; text-align: center; }
+.inventory-empty-state { padding: 26px 22px; border: 1px dashed var(--line); border-radius: 10px; text-align: center; background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.inventory-empty-state .inventory-empty-icon { display: block; margin-bottom: 6px; color: var(--gold-dim); font-size: 30px; }
 .inventory-empty-state p { margin: 0 0 10px; color: var(--text-faint); }
+.inventory-inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
+.inventory-inline-actions .btn { min-height: 34px; }
+.inventory-gift-panel { display: grid; gap: 10px; margin-top: 12px; padding: 12px; border: 1px solid var(--gold-dim); border-radius: 10px; background: color-mix(in srgb, var(--gold) 7%, var(--surface)); }
+.inventory-gift-panel h5 { margin: 0; color: var(--gold); font-family: var(--font-title); font-size: 15px; }
+.inventory-gift-panel .form-row { flex-wrap: wrap; }
+.inventory-gift-panel .form-group { min-width: 140px; }
+.inventory-gift-panel .form-group label { font-size: 10.5px; }
+.inventory-gift-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inventory-gift-panel .inline-status { margin-top: 0; }
+.inventory-gift-hint { color: var(--text-faint); font-size: 11.5px; line-height: 1.4; }
+.inventory-gift-qty-row { display: flex; align-items: center; gap: 8px; }
+.inventory-gift-qty-row input[type="number"] { width: 84px; min-height: 36px; }
 .loot-add-toolbar { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+.loot-card-grid .block-card { display: flex; flex-direction: column; }
+.loot-card-grid .loot-view-mode { display: flex; flex: 1; flex-direction: column; }
+.loot-card-grid .loot-view-mode > .block-body { flex: 1; }
 .loot-card-grid .block-card { display: flex; flex-direction: column; }
 .loot-card-grid .loot-view-mode { display: flex; flex: 1; flex-direction: column; }
 .loot-card-grid .loot-view-mode > .block-body { flex: 1; }
@@ -1501,14 +1562,20 @@
 @media (max-width: 900px) {
   .character-roster-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .character-card-featured { grid-column: span 2; }
-  .inventory-card-grid, .loot-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .inventory-card-grid, .loot-card-grid { grid-template-columns: minmax(0, 1fr); }
+  .inventory-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 620px) {
-  .inventory-card-grid, .loot-card-grid { grid-template-columns: minmax(0, 1fr); }
   .faction-group { grid-template-columns: minmax(0, 1fr); padding: 14px; }
   .inventory-system-heading { flex-direction: column; }
+  .inventory-dm-view { flex: 1 1 auto; width: 100%; }
   .inventory-toolbar { align-items: stretch; flex-direction: column; }
   .inventory-player-select, .inventory-search { flex-basis: auto; }
+  .inventory-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .inventory-overview.stat-card { padding: 10px; }
+  .inventory-overview .stat-icon { width: 32px; height: 32px; font-size: 15px; }
+  .inventory-overview .stat-value { font-size: 14px; }
+  .inventory-item-thumb { width: 48px; height: 48px; }
   .restricted-tabs { top: 6px; gap: 6px; padding: 7px; }
   .restricted-tabs button { min-height: 36px; padding: 7px 10px; }
 }
@@ -1699,7 +1766,7 @@
     display: flex;
     position: sticky;
     top: 0;
-    z-index: 1050;
+    z-index: 1300;
     align-items: center;
     gap: 12px;
     min-height: 56px;
@@ -1723,20 +1790,24 @@
   }
   .mobile-nav-toggle:hover,
   .mobile-nav-toggle:focus-visible { border-color: var(--gold); color: var(--gold); }
-  .mobile-nav-title { font-family: var(--font-title); font-size: 23px; font-weight: 600; }
+  .mobile-nav-title { flex: 1; font-family: var(--font-title); font-size: 23px; font-weight: 600; }
   .mobile-theme-studio-btn {
     display: inline-flex;
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: center;
     width: 40px;
     height: 40px;
     margin-left: auto;
     padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--surface);
-    color: var(--text);
+    border: 1px solid var(--gold-dim);
+    border-radius: 8px;
+    background: var(--surface-2);
+    color: var(--gold);
     cursor: pointer;
+    touch-action: manipulation;
   }
   .mobile-theme-studio-btn:hover,
   .mobile-theme-studio-btn:focus-visible { border-color: var(--gold); color: var(--gold); }
@@ -2071,7 +2142,7 @@
 .ashborn-gold-reward { align-self: flex-start; padding: 7px 9px; border: 2px solid #d7bd77; color: #f2d785; font-size: 10px; font-weight: 700; }
 .ashborn-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(210px, 0.8fr); gap: 16px; margin-top: 18px; }
 .ashborn-stage-wrap { min-width: 0; padding: 7px; border: 3px solid #4d4338; background: #141519; box-shadow: inset 0 0 0 2px #29272a; }
-.ashborn-stage { display: block; width: 100%; height: auto; aspect-ratio: 20 / 11; image-rendering: pixelated; image-rendering: crisp-edges; background: #171a22; }
+.ashborn-stage { display: block; width: 100%; height: auto; aspect-ratio: 22 / 14; image-rendering: pixelated; image-rendering: crisp-edges; background: #171a22; }
 .ashborn-stage-footer { display: flex; justify-content: space-between; gap: 8px; padding: 7px 3px 1px; color: #baab8a; font-size: 9px; font-weight: 700; letter-spacing: 0.05em; }
 .ashborn-stage-footer b { color: #efc96f; }
 .ashborn-controls { display: flex; flex-direction: column; min-width: 0; padding: 13px; border: 2px solid #4d4338; background: #19191d; }
@@ -2313,7 +2384,7 @@
 <script type="text/babel" src="pages/games/RuneDuel.jsx?v=20261102-testmode-standalone"></script>
 <script type="text/babel" src="pages/games/SharedConstellation.jsx"></script>
 <script type="text/babel" src="pages/games/GoldGambling.jsx"></script>
-<script type="text/babel" src="pages/games/FiveNightsAtAshborns.jsx"></script>
+<script type="text/babel" src="pages/games/FiveNightsAtAshborns.jsx?v=20261214-edits"></script>
 <script type="text/babel" src="pages/games/GamesHub.jsx?v=20261102-testmode-standalone"></script>
 <script type="text/babel" src="App.jsx?v=20261111-custombase"></script>
 <div id="legacy-app" style="display:none;">
@@ -2446,14 +2517,36 @@
       <header class="inventory-system-heading">
         <div>
           <h3>🎒 Personal Inventory</h3>
-          <p>All character items live together here, including manually added items and campaign loot granted by the DM.</p>
+          <p id="inventorySystemSubtitle">All character items live together here. Add your own items, trade items with another player, or receive campaign loot granted by the DM.</p>
         </div>
-      </header>
-      <div class="inventory-toolbar">
-        <div class="inventory-player-select">
-          <label for="playerInventorySelector">Character inventory</label>
+        <div class="inventory-dm-view" id="inventoryDmView" hidden>
+          <label for="playerInventorySelector">View inventory for</label>
           <select id="playerInventorySelector" class="input-field" onchange="loadPlayerPrivateInventory()"></select>
         </div>
+        <div class="inventory-gold-balance" role="status" aria-label="Current gold balance">
+          <span>Gold</span>
+          <strong id="inventoryGoldBalance">0</strong>
+        </div>
+      </header>
+      <div class="inventory-overview" id="inventoryOverview" aria-live="polite">
+        <div class="stat-card inventory-overview-card gold-card">
+          <span class="stat-icon" aria-hidden="true">🪙</span>
+          <span class="stat-copy"><span class="stat-label">Gold</span><span class="stat-value gold-value" id="inventoryStatGold">—</span></span>
+        </div>
+        <div class="stat-card inventory-overview-card">
+          <span class="stat-icon" aria-hidden="true">🎒</span>
+          <span class="stat-copy"><span class="stat-label">Item stacks</span><span class="stat-value" id="inventoryStatStacks">—</span></span>
+        </div>
+        <div class="stat-card inventory-overview-card">
+          <span class="stat-icon" aria-hidden="true">🧮</span>
+          <span class="stat-copy"><span class="stat-label">Total items</span><span class="stat-value" id="inventoryStatTotal">—</span></span>
+        </div>
+        <div class="stat-card inventory-overview-card">
+          <span class="stat-icon" aria-hidden="true">🎁</span>
+          <span class="stat-copy"><span class="stat-label">Traded</span><span class="stat-value" id="inventoryStatTraded">—</span></span>
+        </div>
+      </div>
+      <div class="inventory-toolbar">
         <div class="inventory-search">
           <label for="player-inventory-search">Find an item</label>
           <input id="player-inventory-search" class="input-field" type="search" placeholder="Search name, description, or value" oninput="filterPlayerInventoryCards(this.value)" />
@@ -2834,6 +2927,7 @@
         <input type="password" id="password-reset-${request.id}" autocomplete="new-password" minlength="8" maxlength="128" placeholder="New password (at least 8 characters)" aria-label="New password for ${escapeHtml(request.username)}">
         <div class="password-request-actions">
           <button class="btn btn-sm btn-secondary" onclick="changeRequestedPassword('${request.id}')">Set password</button>
+          <button class="btn btn-sm btn-secondary" onclick="dismissPasswordRequest('${request.id}')">Dismiss</button>
         </div>
       </div>`).join('')}` : '<div class="empty-note">No pending DM requests.</div>';
   }
@@ -2846,6 +2940,28 @@
       .on('postgres_changes', { event: '*', schema: 'public', table: 'characters' }, () => loadPasswordRequests())
       .subscribe();
   }
+
+  async function dismissPasswordRequest(requestId) {
+    const card = document.getElementById(`password-request-${requestId}`);
+    const button = card?.querySelector('button[onclick*="dismissPasswordRequest"]');
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Dismissing…';
+    }
+    const { error } = await sb.from('password_reset_requests').update({
+      status: 'dismissed', handled_by: currentUser.id, handled_at: new Date().toISOString()
+    }).eq('id', requestId).eq('status', 'pending');
+    if (error) {
+      if (button) {
+        button.disabled = false;
+        button.textContent = 'Dismiss';
+      }
+      document.getElementById('passwordInbox').insertAdjacentHTML('afterbegin', `<div class="inline-status error">Could not dismiss request: ${escapeHtml(error.message)}</div>`);
+      return;
+    }
+    loadPasswordRequests();
+  }
+  window.dismissPasswordRequest = dismissPasswordRequest;
 
   async function handleSuggestion(id) {
     const { error } = await sb.from('player_suggestions').update({
@@ -3066,6 +3182,7 @@
   document.getElementById('chatGifBtn')?.addEventListener('click', () => toggleGifPanel());
   document.addEventListener('click', e => {
     if (!e.target.closest('#chatGifPanel') && !e.target.closest('#chatGifBtn')) toggleGifPanel(false);
+    if (!e.target.closest('#chatEmojiPanel') && !e.target.closest('#chatEmojiBtn')) toggleEmojiPanel(false);
   });
 
   async function loadSessionChatPage() {
@@ -3384,6 +3501,9 @@
     input.disabled = !canType;
     sendBtn.disabled = !canType;
     diceButton.disabled = !canType;
+    // Emoji insert writes into the chat input, so it follows the typing rule.
+    window.__chatCanType = canType;
+    if (!canType) toggleEmojiPanel(false);
     // GIFs stay available while the session is locked — sending an approved
     // image is treated as a reaction, not a chat message.
     window.__chatCanInteract = true;
@@ -3544,6 +3664,73 @@
     }
   }
 
+  /* ===================== SESSION CHAT EMOJI PICKER ===================== */
+  /* Basic emoji capability: a grid of common emoji inserts into the chat
+     input at the caret. Like typing, it is available while the session is
+     open (or to the DM). */
+
+  const CHAT_EMOJI = [
+    '😀','😃','😄','😁','😆','😅','🤣','😂','🙂','🙃','😉','😊','😇','🥰','😍','🤩',
+    '😘','😗','😚','😙','🥲','😋','😛','😜','🤪','😝','🤑','🤗','🤭','🤫','🤔','🫡',
+    '🤐','🤨','😐','😑','😶','🫠','😏','😒','🙄','😬','🤥','😌','😔','😪','🤤','😴',
+    '😷','🤒','🤕','🤢','🤮','🤧','🥵','🥶','🥴','😵','🤯','🤠','🥳','🥸','😎','🤓',
+    '🧐','😕','😟','🙁','😮','😯','😲','😳','🥺','🥹','😦','😧','😨','😰','😥','😢',
+    '😭','😱','😖','😣','😞','😓','😩','😫','🥱','😤','😡','😠','🤬','😈','👿','💀',
+    '💩','🤡','👻','👽','🤖','😺','😸','😹','😻','😼','😽','🙀','😿','😾','🙈','🙉',
+    '🙊','👋','🤚','🖐️','✋','🖖','👌','🤌','✌️','🤞','🤟','🤘','🤙','👈','👉','👆',
+    '👇','☝️','👍','👎','✊','👊','🤛','🤜','👏','🙌','🫶','👐','🤲','🤝','🙏','✍️',
+    '💪','🦾','🦿','🦵','🦶','💋','💌','💘','💝','💖','💗','💓','💞','💕','💟',
+    '❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💤','💨','💦','💬','💯',
+    '🎲','🎯','🎮','🎭','🎨','🎤','🎧','🎸','🎶','⚔️','🛡️','🏹','🪄','🧙','🧙‍♂️','🧙‍♀️',
+    '🐸','🐉','🦉','🦎','🕷️','🕸️','🍕','🍔','🍟','🌭','🍿','🧀','🥩','🍗','🍺','🍻',
+    '☕','🍵','🔥','✨','⭐','🌟','💫','⚡','☀️','🌙','🌧️','⛈️','❄️','🌈','🗡️','🔮',
+    '👑','💎','🪙','🗝️','🚪','🏰','⛰️','🌲','🌊','🧪','⚗️','📜','🎒','🏕️','🕯️','🪦'
+  ];
+
+  function insertChatEmoji(emoji) {
+    const input = document.getElementById('chatInput');
+    if (!input || input.disabled) return;
+    const start = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length;
+    const end = typeof input.selectionEnd === 'number' ? input.selectionEnd : input.value.length;
+    const next = input.value.slice(0, start) + emoji + input.value.slice(end);
+    input.value = next;
+    const caret = start + emoji.length;
+    input.focus();
+    try { input.setSelectionRange(caret, caret); } catch (_) { /* not focusable yet */ }
+  }
+
+  function toggleEmojiPanel(show) {
+    const btn = document.getElementById('chatEmojiBtn');
+    const panel = document.getElementById('chatEmojiPanel');
+    if (!btn || !panel) return;
+    const open = show !== undefined ? show : panel.style.display === 'none';
+    if (!open) {
+      panel.style.display = 'none';
+      btn.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    if (!window.__chatCanType) return;
+    toggleGifPanel(false);
+    panel.style.display = 'grid';
+    btn.setAttribute('aria-expanded', 'true');
+    if (!panel.childElementCount) {
+      const fragment = document.createDocumentFragment();
+      CHAT_EMOJI.forEach(emoji => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'chat-emoji-item';
+        item.textContent = emoji;
+        item.title = emoji;
+        item.setAttribute('aria-label', `Insert ${emoji}`);
+        item.addEventListener('click', () => insertChatEmoji(emoji));
+        fragment.appendChild(item);
+      });
+      panel.appendChild(fragment);
+    }
+  }
+  window.toggleEmojiPanel = toggleEmojiPanel;
+  window.insertChatEmoji = insertChatEmoji;
+
   /* ===================== SESSION CHAT GIF PICKER ===================== */
   /* Sends an approved GIF as a chat message: `[gif] <url>`. Rendering turns
      it back into an <img> for everyone — content stays plain text at rest. */
@@ -3563,13 +3750,22 @@
     // 1) Try the storage bucket.
     try {
       const { data, error } = await sb.storage.from(APPROVED_GIFS_BUCKET).list('', {
-        limit: 100, sortBy: { column: 'name', order: 'asc' }
+        limit: 1000, sortBy: { column: 'name', order: 'asc' }
       });
       if (!error && Array.isArray(data)) {
-        data.filter(f => f.name.toLowerCase() !== 'eggs.jpg' && /\.(gif|png|jpe?g|webp)$/i.test(f.name)).forEach(f => gifs.push({
-          name: f.name.replace(/\.[^.]+$/, ''),
-          url: sb.storage.from(APPROVED_GIFS_BUCKET).getPublicUrl(f.name).data.publicUrl
-        }));
+        // Newest first, matching the local manifest's newest-at-the-bottom order.
+        data.filter(f => f.name.toLowerCase() !== 'eggs.jpg' && /\.(gif|png|jpe?g|webp)$/i.test(f.name))
+          .sort((a, b) => {
+            const ta = Date.parse(a.created_at || a.updated_at || '') || 0;
+            const tb = Date.parse(b.created_at || b.updated_at || '') || 0;
+            return tb - ta || a.name.localeCompare(b.name);
+          })
+          .forEach(f => {
+            gifs.unshift({
+              name: f.name.replace(/\.[^.]+$/, ''),
+              url: sb.storage.from(APPROVED_GIFS_BUCKET).getPublicUrl(f.name).data.publicUrl
+            });
+          });
       }
     } catch (_) { /* bucket not set up — fall through */ }
     // 2) Fall back to the local manifest.
@@ -3620,6 +3816,7 @@
       btn.setAttribute('aria-expanded', 'false');
       return;
     }
+    toggleEmojiPanel(false);
     panel.style.display = 'grid';
     btn.setAttribute('aria-expanded', 'true');
     panel.innerHTML = '<p class="empty-note" style="grid-column:1/-1; padding:6px;">Loading media…</p>';
@@ -4631,6 +4828,52 @@
   /* ===================== LOOT & PLAYER PRIVATE INVENTORY SYSTEM ===================== */
 let activeLootItems = [];
 let playerInventorySearch = '';
+let playerInventoryProfiles = [];
+let currentInventoryItems = [];
+let inventoryTargetUserId = '';
+let openTradeInvId = null;
+let tradeRequestInFlight = false;
+
+/** Normalise the profiles query into a stable, duplicate-free list of players. */
+function normalizePlayerProfiles(profiles) {
+  const uniqueProfiles = [];
+  const seenPlayerKeys = new Set();
+  (profiles || []).forEach(profile => {
+    if (String(profile.role || '').trim().toLowerCase() === 'dm') return;
+    const key = String(profile.id || profile.email || '').trim().toLowerCase();
+    if (!key || seenPlayerKeys.has(key)) return;
+    seenPlayerKeys.add(key);
+    uniqueProfiles.push(profile);
+  });
+  return uniqueProfiles;
+}
+
+/** Players the current user may trade an item to (everyone else; never yourself). */
+function getTradeRecipients() {
+  const selfId = String(currentUser?.id || '').toLowerCase();
+  return playerInventoryProfiles.filter(profile => String(profile.id).toLowerCase() !== selfId);
+}
+
+/** Update the gold balance + overview cards from the loaded inventory and wallet. */
+function renderInventoryOverview(items, gold, goldError) {
+  const goldText = goldError ? '—' : String(gold ?? 0);
+  const goldEl = document.getElementById('inventoryGoldBalance');
+  if (goldEl) {
+    goldEl.textContent = goldText;
+    goldEl.title = goldError ? 'Gold balance is unavailable. Check the gold-gambling setup.' : `${gold ?? 0} gold`;
+  }
+  const statGold = document.getElementById('inventoryStatGold');
+  if (statGold) statGold.textContent = goldText;
+  const stacks = items.length;
+  const total = items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 1), 0);
+  const gifted = items.reduce((sum, item) => sum + (item.gifted_by || item.gifted_at ? Math.max(0, Number(item.quantity) || 1) : 0), 0);
+  const statStacks = document.getElementById('inventoryStatStacks');
+  if (statStacks) statStacks.textContent = String(stacks);
+  const statTotal = document.getElementById('inventoryStatTotal');
+  if (statTotal) statTotal.textContent = String(total);
+  const statTraded = document.getElementById('inventoryStatTraded');
+  if (statTraded) statTraded.textContent = String(gifted);
+}
 
 async function loadLoot() {
   const container = document.getElementById('loot-container');
@@ -4665,8 +4908,19 @@ async function loadLoot() {
     return;
   }
 
-  html += `<div class="loot-card-grid">${visibleItems.map(item => renderLootCard(item)).join('')}</div>`;
+  html += `
+    <div class="inventory-toolbar" style="margin-bottom:14px;">
+      <div class="inventory-search">
+        <label for="loot-pool-search">Find a homebrew item</label>
+        <input id="loot-pool-search" class="input-field" type="search" placeholder="Search name, description, or value" oninput="filterLootPoolCards(this.value)" />
+      </div>
+    </div>
+    <p class="inventory-results-summary" id="loot-results-summary" aria-live="polite"></p>
+    <div class="loot-card-grid">${visibleItems.map(item => renderLootCard(item)).join('')}</div>`;
   container.innerHTML = html;
+  setupInventoryDescriptionClamps(container);
+  const lootSearch = document.getElementById('loot-pool-search');
+  if (lootSearch && lootSearch.value) filterLootPoolCards(lootSearch.value);
 }
 
 // Helper: Capitalize player names (e.g., "marigold" -> "Marigold")
@@ -4679,18 +4933,20 @@ function formatPlayerName(email) {
 async function populatePlayerSelector() {
   const selector = document.getElementById('playerInventorySelector');
   if (!selector) return;
+  const dmView = document.getElementById('inventoryDmView');
+  const subtitle = document.getElementById('inventorySystemSubtitle');
+  if (dmView) dmView.hidden = !isDM;
+  const savedForDm = isDM ? (window.localStorage.getItem('nocturne-dm-inventory-view') || '') : '';
 
   selector.innerHTML = '';
   if (!isDM) {
-    const opt = document.createElement('option');
-    opt.value = currentUser?.id || '';
-    opt.textContent = `${formatPlayerName(currentUser?.email)} (You)`;
-    selector.appendChild(opt);
+    if (subtitle) subtitle.textContent = 'All character items live together here. Add your own items, trade items with another player, or receive campaign loot granted by the DM.';
     selector.disabled = true;
     await loadPlayerPrivateInventory();
     return;
   }
 
+  if (subtitle) subtitle.textContent = 'Everything players see on this page, plus the campaign loot pool below. Use “View inventory for” to look inside any player’s bag.';
   selector.disabled = true;
   const { data: profiles, error } = await sb
     .from('profiles')
@@ -4709,25 +4965,18 @@ async function populatePlayerSelector() {
   // selector, so clear again after the async query before appending options.
   selector.innerHTML = '';
 
-  if (!profiles || profiles.length === 0) {
+  // A profile can be returned more than once when legacy profile rows share
+  // the same account identity/email. Keep one entry per player so the
+  // inventory selector and trade recipient list never show duplicates.
+  const uniqueProfiles = normalizePlayerProfiles(profiles);
+  playerInventoryProfiles = uniqueProfiles;
+
+  if (!uniqueProfiles.length) {
     selector.innerHTML = '<option value="">No player accounts found</option>';
     document.getElementById('player-private-inventory-list').innerHTML =
       '<p class="empty-note">No player accounts found.</p>';
     return;
   }
-
-  // A profile can be returned more than once when legacy profile rows share
-  // the same account identity/email. Keep one option per player so the
-  // inventory selector never shows duplicates.
-  const uniqueProfiles = [];
-  const seenPlayerKeys = new Set();
-  (profiles || []).forEach(profile => {
-    if (profile.role === 'dm') return;
-    const key = String(profile.id || profile.email || '').trim().toLowerCase();
-    if (!key || seenPlayerKeys.has(key)) return;
-    seenPlayerKeys.add(key);
-    uniqueProfiles.push(profile);
-  });
 
   uniqueProfiles.forEach(profile => {
     const opt = document.createElement('option');
@@ -4738,9 +4987,20 @@ async function populatePlayerSelector() {
     selector.appendChild(opt);
   });
   selector.disabled = false;
+  if (savedForDm && uniqueProfiles.some(profile => String(profile.id) === savedForDm)) {
+    selector.value = savedForDm;
+  }
   if (!selector.value && uniqueProfiles.length) selector.selectedIndex = 0;
   await loadPlayerPrivateInventory();
 }
+window.populatePlayerSelector = populatePlayerSelector;
+window.setDmInventoryView = function (userId) {
+  const selector = document.getElementById('playerInventorySelector');
+  if (!selector || !isDM) return;
+  selector.value = userId;
+  window.localStorage.setItem('nocturne-dm-inventory-view', userId || '');
+  loadPlayerPrivateInventory();
+};
 
 async function loadPlayerPrivateInventory() {
   const selector = document.getElementById('playerInventorySelector');
@@ -4748,11 +5008,17 @@ async function loadPlayerPrivateInventory() {
   if (!selector || !container) return;
 
   const targetUserId = selector.value;
+  inventoryTargetUserId = targetUserId;
+  if (isDM && targetUserId) window.localStorage.setItem('nocturne-dm-inventory-view', targetUserId);
   if (!targetUserId) {
+    currentInventoryItems = [];
+    renderInventoryOverview([], 0, false);
     container.innerHTML = '<p class="empty-note">No player selected.</p>';
     return;
   }
   if (!isDM && targetUserId !== currentUser?.id) {
+    currentInventoryItems = [];
+    renderInventoryOverview([], 0, false);
     container.innerHTML = '<p class="error-msg">You can only view your own inventory.</p>';
     return;
   }
@@ -4768,88 +5034,198 @@ async function loadPlayerPrivateInventory() {
       .maybeSingle()
   ]);
 
-  const goldBalance = document.getElementById('inventoryGoldBalance');
-  if (goldBalance) {
-    goldBalance.textContent = walletError ? '—' : String(wallet?.balance ?? 0);
-    goldBalance.title = walletError ? 'Gold balance is unavailable. Check the gold-gambling setup.' : `${wallet?.balance ?? 0} gold`;
-  }
-
   if (error) {
+    currentInventoryItems = [];
+    renderInventoryOverview([], 0, true);
     container.innerHTML = `<p class="error-msg">Error loading private inventory: ${escapeHtml(error.message)}</p>`;
     return;
   }
 
-  const inventoryItems = (data || []).map(inv => {
+  const normalized = (data || []).map(inv => {
     const item = inv.loot || {};
-    const itemName = inv.item_name || item.name || 'Item';
-    const itemDesc = inv.item_description ?? item.description ?? item.body ?? '';
-    const itemValue = inv.item_value ?? item.value ?? '';
-    const qty = inv.quantity ?? item.quantity ?? 1;
-    const searchText = [itemName, itemDesc, itemValue].join(' ').toLowerCase();
-    const canManage = isDM || inv.user_id === currentUser?.id;
-    const editControls = canManage ? `
-      <div class="inventory-item-actions">
-        <button class="btn btn-sm btn-secondary" onclick="toggleInventoryItemEdit('${inv.id}')">Edit</button>
-        <button class="btn btn-sm btn-secondary" onclick="removeInventoryItem('${inv.id}')" style="color:var(--rose);">Remove</button>
-      </div>
-    ` : '';
+    return {
+      ...inv,
+      itemName: inv.item_name || item.name || 'Item',
+      itemDesc: inv.item_description ?? item.description ?? item.body ?? '',
+      itemValue: inv.item_value ?? item.value ?? '',
+      quantity: inv.quantity ?? item.quantity ?? 1,
+      imageUrl: inv.image_url || item.image_url || '',
+      isOwned: inv.user_id === currentUser?.id,
+      wasGifted: Boolean(inv.gifted_by || inv.gifted_at)
+    };
+  });
+  currentInventoryItems = normalized;
+  renderInventoryOverview(normalized, wallet?.balance ?? 0, Boolean(walletError));
 
-    return `
-      <article id="inventory-item-${inv.id}" class="block-card inventory-item-card" data-inventory-search="${escapeHtml(searchText)}">
-        <div class="inventory-item-view">
-          <div class="inventory-item-copy">
-            <div class="inventory-item-heading">
-              <strong>${escapeHtml(itemName)}</strong>
-              <span class="inventory-item-meta">Qty ${escapeHtml(String(qty))}${itemValue ? ` · ${escapeHtml(itemValue)}` : ''}</span>
-            </div>
-            ${itemDesc ? `<div class="inventory-item-description">${renderMarkdown(itemDesc)}</div>` : '<p class="inventory-item-description">No description provided.</p>'}
-            ${inv.image_url || item.image_url ? `<img class="character-card-portrait" src="${escapeHtml(inv.image_url || item.image_url)}" alt="Picture of ${escapeHtml(itemName)}" />` : ''}
-          </div>
-          ${editControls}
-        </div>
-        ${canManage ? `
-          <div class="inventory-item-edit" style="display:none;">
-            <div class="form-group">
-              <label>Item Name</label>
-              <input type="text" id="edit-inventory-name-${inv.id}" value="${escapeHtml(itemName)}" class="input-field" />
-            </div>
-            <div class="form-row">
-              <div class="form-group" style="flex:1;">
-                <label>Quantity</label>
-                <input type="number" id="edit-inventory-quantity-${inv.id}" value="${escapeHtml(String(qty))}" min="0" step="1" class="input-field" />
-              </div>
-              <div class="form-group" style="flex:1;">
-                <label>Value</label>
-                <input type="text" id="edit-inventory-value-${inv.id}" value="${escapeHtml(itemValue)}" class="input-field" />
-              </div>
-            </div>
-            <div class="form-group">
-              <label>Description</label>
-              ${markdownEditor(`edit-inventory-description-${inv.id}`, itemDesc, 3)}
-            </div>
-            ${renderEditableImageField('inventory', inv.id, inv.image_url || item.image_url, 'Item Picture', 'Upload a picture for this inventory item.')}
-            <div style="display:flex; gap:8px;">
-              <button class="btn btn-sm" onclick="saveInventoryItem('${inv.id}')">Save Changes</button>
-              <button class="btn btn-sm btn-secondary" onclick="toggleInventoryItemEdit('${inv.id}')">Cancel</button>
-            </div>
-          </div>
-        ` : ''}
-      </article>
-    `;
-  }).join('');
+  const inventoryItems = normalized.map(inv => renderItemCard({
+    ...inv,
+    id: inv.id,
+    idPrefix: 'inventory',
+    dataAttr: 'data-inventory-search',
+    canManage: isDM || inv.isOwned,
+    canTrade: isDM || inv.isOwned,
+    editFieldPrefix: 'inventory',
+    saveAction: 'saveInventoryItem',
+    toggleEditAction: 'toggleInventoryItemEdit',
+    removeAction: 'removeInventoryItem',
+    removeLabel: '✕ Remove',
+    tradeItemId: inv.id,
+    showVisibility: false
+  })).join('');
 
   container.innerHTML = `
     <p class="inventory-results-summary" id="inventory-results-summary" aria-live="polite"></p>
-    <div class="inventory-item-actions" style="margin:0 0 14px; padding:0; border:0;">
-      <button class="btn btn-secondary btn-sm" onclick="showNewInventoryItemForm()">+ Add Inventory Item</button>
+    <div class="inventory-inline-actions">
+      <button class="btn btn-secondary btn-sm" type="button" onclick="showNewInventoryItemForm()">+ Add Inventory Item</button>
     </div>
     <div id="new-inventory-item-form"></div>
     ${inventoryItems
       ? `<div class="inventory-card-grid">${inventoryItems}</div>`
-      : `<div class="inventory-empty-state"><p>This inventory is empty.</p><button class="btn btn-secondary btn-sm" onclick="showNewInventoryItemForm()">Add the first item</button></div>`}
+      : `<div class="inventory-empty-state"><span class="inventory-empty-icon" aria-hidden="true">🎒</span><p>This inventory is empty.</p><button class="btn btn-secondary btn-sm" type="button" onclick="showNewInventoryItemForm()">Add the first item</button></div>`}
     <p id="inventory-no-search-results" class="empty-note" hidden>No items match that search.</p>
   `;
   filterPlayerInventoryCards(document.getElementById('player-inventory-search')?.value || playerInventorySearch);
+  setupInventoryDescriptionClamps();
+}
+
+/** Collapse long item descriptions to a few lines and reveal a Read more toggle. */
+function setupInventoryDescriptionClamps(root = document) {
+  (root || document).querySelectorAll('.inventory-item-description[id]').forEach(desc => {
+    const invId = desc.id.replace('inventory-desc-', '');
+    const toggle = document.getElementById(`inventory-desc-toggle-${invId}`);
+    if (!toggle) return;
+    // Clamp first, then measure: only an actually-overflowing description gets the toggle.
+    desc.classList.add('is-collapsed');
+    toggle.hidden = true;
+    toggle.textContent = 'Read more';
+    toggle.setAttribute('aria-expanded', 'false');
+    if (desc.scrollHeight > desc.clientHeight + 2) {
+      toggle.hidden = false;
+    } else {
+      desc.classList.remove('is-collapsed');
+    }
+  });
+}
+
+function toggleInventoryDescription(invId) {
+  const desc = document.getElementById(`inventory-desc-${invId}`);
+  const toggle = document.getElementById(`inventory-desc-toggle-${invId}`);
+  if (!desc || !toggle) return;
+  const isCollapsed = desc.classList.toggle('is-collapsed');
+  toggle.textContent = isCollapsed ? 'Read more' : 'Show less';
+  toggle.setAttribute('aria-expanded', String(!isCollapsed));
+}
+window.toggleInventoryDescription = toggleInventoryDescription;
+
+/** Markup for the inline trade panel that opens inside an inventory card. */
+function renderTradePanel(inv, tradeRecipients) {
+  const isOpen = String(openTradeInvId) === String(inv.id);
+  const qty = Math.max(1, Number(inv.quantity) || 1);
+  const isOwned = Boolean(inv.isOwned);
+  const recipientOptions = tradeRecipients
+    .map(profile => `<option value="${escapeHtml(String(profile.id))}">${escapeHtml(formatPlayerName(profile.email))}</option>`)
+    .join('');
+  const maxQty = isDM && !isOwned ? qty : qty;
+  return `
+    <div class="inventory-gift-panel inventory-trade-panel" id="trade-panel-${inv.id}" data-trade-item="${escapeHtml(inv.itemName)}" style="display:${isOpen ? 'grid' : 'none'};">
+      <h5>🤝 Trade “${escapeHtml(inv.itemName)}”</h5>
+      <p class="inventory-gift-hint">${isDM && !isOwned
+        ? 'As DM you can hand this player a copy of the item.'
+        : 'Trade this item to another player. Their inventory updates instantly once the trade completes.'}</p>
+      <div class="form-row">
+        <div class="form-group">
+          <label for="trade-recipient-${inv.id}">Send to</label>
+          <select id="trade-recipient-${inv.id}" class="input-field">${recipientOptions}</select>
+        </div>
+        <div class="form-group">
+          <label for="trade-quantity-${inv.id}">Quantity (max ${maxQty})</label>
+          <div class="inventory-gift-qty-row">
+            <input type="number" id="trade-quantity-${inv.id}" class="input-field" value="${Math.min(qty, 1)}" min="1" max="${maxQty}" step="1" />
+            <span class="inventory-gift-hint">of ×${qty}</span>
+          </div>
+        </div>
+      </div>
+      <div id="trade-error-${inv.id}" class="inline-status error" style="display:none;" role="alert"></div>
+      <div class="inventory-gift-actions">
+        <button class="btn btn-sm" type="button" id="trade-send-${inv.id}" onclick="sendInventoryTrade('${inv.id}')">Trade Item</button>
+        <button class="btn btn-sm btn-secondary" type="button" onclick="toggleTradePanel('${inv.id}')">Cancel</button>
+      </div>
+    </div>
+  `;
+}
+
+function toggleTradePanel(invId) {
+  const items = Array.from(document.querySelectorAll('#player-private-inventory-list .inventory-trade-panel'));
+  const targetPanel = document.getElementById(`trade-panel-${invId}`);
+  if (!targetPanel) return;
+  const isCurrentlyOpen = targetPanel.style.display !== 'none';
+  items.forEach(panel => { panel.style.display = 'none'; });
+  targetPanel.style.display = isCurrentlyOpen ? 'none' : 'grid';
+  openTradeInvId = isCurrentlyOpen ? null : String(invId);
+  if (!isCurrentlyOpen) {
+    document.getElementById(`trade-recipient-${invId}`)?.focus();
+  }
+}
+
+function setTradeError(invId, message) {
+  const errorEl = document.getElementById(`trade-error-${invId}`);
+  if (!errorEl) return;
+  errorEl.textContent = message || '';
+  errorEl.style.display = message ? 'block' : 'none';
+}
+
+/** Send part or all of an inventory stack to another player. */
+async function sendInventoryTrade(invId) {
+  if (tradeRequestInFlight) return;
+  const inv = currentInventoryItems.find(item => String(item.id) === String(invId));
+  if (!inv) return;
+  const recipientSelector = document.getElementById(`trade-recipient-${invId}`);
+  const quantityInput = document.getElementById(`trade-quantity-${invId}`);
+  const toUserId = recipientSelector?.value || '';
+  const quantity = Number(quantityInput?.value);
+  const stackQty = Math.max(1, Number(inv.quantity) || 1);
+  const sendButton = document.getElementById(`trade-send-${invId}`);
+
+  setTradeError(invId, '');
+  if (!toUserId) {
+    setTradeError(invId, 'Choose a player to trade with.');
+    return;
+  }
+  if (toUserId === String(currentUser?.id)) {
+    setTradeError(invId, 'You cannot trade an item to yourself.');
+    return;
+  }
+  if (!Number.isInteger(quantity) || quantity < 1) {
+    setTradeError(invId, 'Enter a whole-number quantity of at least one.');
+    return;
+  }
+  if (quantity > stackQty) {
+    setTradeError(invId, `You only have ×${stackQty} of that item.`);
+    return;
+  }
+
+  tradeRequestInFlight = true;
+  if (sendButton) {
+    sendButton.disabled = true;
+    sendButton.textContent = 'Trading…';
+  }
+  try {
+    // Atomic transfer in the database: validates ownership, splits owned stacks
+    // so quantities are conserved, and writes the inventory_gifts history row.
+    const { error } = await sb.rpc('gift_inventory_item', {
+      p_inv_id: inv.id,
+      p_to_user_id: toUserId,
+      p_quantity: quantity
+    });
+    if (error) {
+      setTradeError(invId, `Trade failed: ${error.message}`);
+      return;
+    }
+    openTradeInvId = null;
+    await loadPlayerPrivateInventory();
+  } finally {
+    tradeRequestInFlight = false;
+  }
 }
 
 function filterPlayerInventoryCards(value) {
@@ -4870,6 +5246,23 @@ function filterPlayerInventoryCards(value) {
   if (emptyState) emptyState.hidden = Boolean(playerInventorySearch);
   if (noResults) noResults.hidden = visibleCount > 0 || !playerInventorySearch;
 }
+
+/** Filter the shared campaign loot / homebrew item library. */
+function filterLootPoolCards(value) {
+  const query = String(value || '').trim().toLowerCase();
+  const cards = Array.from(document.querySelectorAll('#loot-container [data-loot-search]'));
+  let visibleCount = 0;
+  cards.forEach(card => {
+    const matches = !query || card.dataset.lootSearch.includes(query);
+    card.hidden = !matches;
+    if (matches) visibleCount += 1;
+  });
+  const summary = document.getElementById('loot-results-summary');
+  if (summary) summary.textContent = cards.length
+    ? `Showing ${visibleCount} of ${cards.length} ${cards.length === 1 ? 'item' : 'items'}`
+    : '';
+}
+window.filterLootPoolCards = filterLootPoolCards;
 
 function showNewInventoryItemForm() {
   const formContainer = document.getElementById('new-inventory-item-form');
@@ -4906,10 +5299,15 @@ function showNewInventoryItemForm() {
 }
 
 function toggleInventoryItemEdit(invId) {
-  const card = document.getElementById(`inventory-item-${invId}`);
+  toggleCardEdit('inventory', invId);
+}
+
+function toggleCardEdit(prefix, itemId) {
+  const card = document.getElementById(`${prefix}-item-${itemId}`);
   if (!card) return;
   const view = card.querySelector('.inventory-item-view');
   const edit = card.querySelector('.inventory-item-edit');
+  if (!view || !edit) return;
   const isEditing = edit.style.display !== 'none';
   view.style.display = isEditing ? 'flex' : 'none';
   edit.style.display = isEditing ? 'none' : 'block';
@@ -4994,6 +5392,11 @@ async function saveInventoryItem(invId) {
   await loadPlayerPrivateInventory();
 }
 
+window.toggleTradePanel = toggleTradePanel;
+window.sendInventoryTrade = sendInventoryTrade;
+window.loadPlayerPrivateInventory = loadPlayerPrivateInventory;
+window.loadLoot = loadLoot;
+
 async function giveItemToSelectedPlayer(lootId) {
   if (!isDM) return;
   const selector = document.getElementById('playerInventorySelector');
@@ -5002,6 +5405,10 @@ async function giveItemToSelectedPlayer(lootId) {
   const item = activeLootItems.find(lootItem => String(lootItem.id) === String(lootId));
   if (!item) {
     alert('Could not find that campaign loot item. Refresh the loot pool and try again.');
+    return;
+  }
+  if (!targetUserId) {
+    alert('Select a player inventory first.');
     return;
   }
 
@@ -5016,11 +5423,14 @@ async function giveItemToSelectedPlayer(lootId) {
   });
 
   if (error) {
-    alert("Failed to give item: " + error.message);
+    alert("Failed to trade item: " + error.message);
   } else {
+    const targetName = playerInventoryProfiles.find(profile => profile.id === targetUserId)?.email;
+    alert(`Traded “${item.name}” to ${formatPlayerName(targetName)}.`);
     loadPlayerPrivateInventory();
   }
 }
+window.giveItemToSelectedPlayer = giveItemToSelectedPlayer;
 
 async function removeInventoryItem(invId) {
   const selector = document.getElementById('playerInventorySelector');
@@ -5032,88 +5442,155 @@ async function removeInventoryItem(invId) {
   if (error) {
     alert("Failed to remove item: " + error.message);
   } else {
+    openTradeInvId = null;
     loadPlayerPrivateInventory();
   }
 }
+window.removeInventoryItem = removeInventoryItem;
+window.toggleInventoryItemEdit = toggleInventoryItemEdit;
+window.saveInventoryItem = saveInventoryItem;
+window.showNewInventoryItemForm = showNewInventoryItemForm;
+window.addInventoryItem = addInventoryItem;
+window.filterPlayerInventoryCards = filterPlayerInventoryCards;
 
-function renderLootCard(item) {
-  const isVisible = item.visible_to_players ?? true;
-  if (!isDM && !isVisible) return '';
-
-  let dmControls = '';
-  if (isDM) {
-    dmControls = `
-      <div class="card-footer-controls">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <span class="status-badge ${isVisible ? 'public' : 'hidden'}">${isVisible ? 'Public' : 'Hidden'}</span>
-          <label class="switch">
-            <input type="checkbox" ${isVisible ? 'checked' : ''} onchange="toggleBlockVisibility('${item.id}', 'loot', 'loot-container', this.checked)">
-            <span class="slider"></span>
-          </label>
-        </div>
-        <div style="display:flex; gap:6px;">
-          <button class="btn btn-sm" onclick="giveItemToSelectedPlayer('${item.id}')">🎁 Give to Player</button>
-          <button class="btn btn-sm btn-secondary" onclick="toggleInlineEdit('loot', '${item.id}')">Edit</button>
-          <button class="btn btn-sm btn-secondary" onclick="deleteTableBlock('${item.id}', 'loot', 'loot-container')">Delete</button>
-        </div>
-      </div>`;
-  }
-
-  const valueDisplay = item.value ? `3 ${escapeHtml(item.value)} GP` : '';
-  const qtyDisplay = item.quantity ? `Qty: ${escapeHtml(String(item.quantity))}` : '';
-  const metaText = [qtyDisplay, valueDisplay].filter(Boolean).join(' | ');
+/**
+ * Shared item card renderer. Inventory items and campaign loot pool entries
+ * use the exact same markup, layout and controls; the loot pool simply sources
+ * its entries from the shared homebrew library table instead of a player's bag.
+ */
+function renderItemCard(options) {
+  const {
+    id,
+    idPrefix = 'inventory',
+    dataAttr = 'data-inventory-search',
+    itemName,
+    itemDesc,
+    itemValue,
+    quantity,
+    imageUrl,
+    isOwned = false,
+    wasGifted = false,
+    isVisible = true,
+    canManage = false,
+    canTrade = false,
+    editFieldPrefix = idPrefix,
+    saveAction = 'saveInventoryItem',
+    toggleEditAction = 'toggleInventoryItemEdit',
+    removeAction = 'removeInventoryItem',
+    removeLabel = '✕ Remove',
+    tradeItemId = id,
+    showVisibility = false
+  } = options;
+  const qty = quantity ?? 1;
+  const descIdSuffix = idPrefix === 'inventory' ? id : `${idPrefix}-${id}`;
+  const searchText = [itemName, itemDesc, itemValue].join(' ').toLowerCase();
+  const tradeRecipients = getTradeRecipients();
+  const canOpenTrade = canTrade && tradeRecipients.length > 0 && canManage;
+  const visibilityControls = showVisibility && canManage ? `
+      <span class="inventory-visibility">
+        <span class="status-badge ${isVisible ? 'public' : 'hidden'}">${isVisible ? 'Public' : 'Hidden'}</span>
+        <label class="switch" title="Show to players">
+          <input type="checkbox" ${isVisible ? 'checked' : ''} onchange="toggleBlockVisibility('${id}', 'loot', 'loot-container', this.checked)">
+          <span class="slider"></span>
+        </label>
+      </span>` : '';
+  const editControls = canManage ? `
+      <div class="inventory-item-actions">
+        ${canOpenTrade ? `<button class="btn btn-sm" type="button" onclick="toggleTradePanel('${tradeItemId}')">🤝 Trade</button>` : ''}
+        ${visibilityControls}
+        <button class="btn btn-sm btn-secondary" type="button" onclick="${toggleEditAction}('${id}')">✎ Edit</button>
+        <button class="btn btn-sm btn-secondary" type="button" onclick="${removeAction}('${id}')" style="color:var(--rose);">${removeLabel}</button>
+      </div>
+    ` : '';
+  const tradePanel = canOpenTrade ? renderTradePanel({
+    id: tradeItemId, itemName, quantity: qty, isOwned
+  }, tradeRecipients) : '';
 
   return `
-    <div class="block-card" id="loot-card-${item.id}">
-      <!-- View Mode -->
-      <div class="loot-view-mode">
-        <div class="card-title-group">
-          <div>
-            <h3 class="card-title">${escapeHtml(item.name || 'Unnamed Item')}</h3>
-            ${metaText ? `<p class="card-subtitle">${metaText}</p>` : ''}
+    <article id="${idPrefix}-item-${id}" class="block-card inventory-item-card${wasGifted ? ' is-gifted' : ''}" ${dataAttr}="${escapeHtml(searchText)}">
+      <div class="inventory-item-view">
+        <div class="inventory-item-copy">
+          <div class="inventory-item-top">
+            ${imageUrl
+              ? `<img class="inventory-item-thumb" src="${escapeHtml(imageUrl)}" alt="Picture of ${escapeHtml(itemName)}" />`
+              : `<span class="inventory-item-thumb placeholder" aria-hidden="true">✦</span>`}
+            <div class="inventory-item-heading">
+              <strong>${escapeHtml(itemName)}</strong>
+              <span class="inventory-item-meta" title="Quantity and value">×${escapeHtml(String(qty))}</span>
+            </div>
           </div>
+          <div class="inventory-item-tags">
+            <span class="inventory-tag qty-tag">Qty ${escapeHtml(String(qty))}</span>
+            ${itemValue ? `<span class="inventory-tag value-tag">${escapeHtml(itemValue)}</span>` : ''}
+            ${wasGifted ? '<span class="inventory-tag gifted-tag">🤝 Traded in</span>' : ''}
+          </div>
+          ${itemDesc
+            ? `<div class="inventory-item-description" id="inventory-desc-${descIdSuffix}">${renderMarkdown(itemDesc)}</div><button class="inventory-description-toggle" type="button" id="inventory-desc-toggle-${descIdSuffix}" aria-expanded="false" aria-controls="inventory-desc-${descIdSuffix}" onclick="toggleInventoryDescription('${descIdSuffix}')" hidden>Read more</button>`
+            : '<p class="inventory-item-description">No description provided.</p>'}
         </div>
-        ${item.image_url ? `<img class="character-card-portrait" src="${escapeHtml(item.image_url)}" alt="Picture of ${escapeHtml(item.name || 'item')}" />` : ''}
-        <div class="block-body" style="margin-top:10px;">${renderMarkdown(item.description || item.body, 'No description provided.')}</div>
-        ${dmControls}
+        ${editControls}
       </div>
-
-      <!-- Edit Mode -->
-      <div class="loot-edit-mode" style="display:none;">
-        <div class="card-edit-form">
-          <h4 style="margin:0 0 4px 0; color:var(--gold);">Edit Item</h4>
-          ${renderEditableImageField('loot', item.id, item.image_url, 'Item Picture', 'Upload a picture for this item.')}
-          
+      ${tradePanel}
+      ${canManage ? `
+        <div class="inventory-item-edit" style="display:none;">
           <div class="form-group">
             <label>Item Name</label>
-            <input type="text" id="edit-loot-name-${item.id}" value="${escapeHtml(item.name || '')}" class="input-field" />
+            <input type="text" id="edit-${editFieldPrefix}-name-${id}" value="${escapeHtml(itemName)}" class="input-field" />
           </div>
-
           <div class="form-row">
             <div class="form-group" style="flex:1;">
               <label>Quantity</label>
-              <input type="number" id="edit-loot-qty-${item.id}" value="${item.quantity ?? 1}" class="input-field" min="1" />
+              <input type="number" id="edit-${editFieldPrefix}-quantity-${id}" value="${escapeHtml(String(qty))}" min="0" step="1" class="input-field" />
             </div>
-            <div class="form-group" style="flex:2;">
+            <div class="form-group" style="flex:1;">
               <label>Value</label>
-              <input type="text" id="edit-loot-value-${item.id}" value="${escapeHtml(item.value || '')}" class="input-field" placeholder="500 gp" />
+              <input type="text" id="edit-${editFieldPrefix}-value-${id}" value="${escapeHtml(itemValue)}" class="input-field" />
             </div>
           </div>
-
           <div class="form-group">
             <label>Description</label>
-            ${markdownEditor(`edit-loot-desc-${item.id}`, item.description || item.body || '', 3)}
+            ${markdownEditor(`edit-${editFieldPrefix}-description-${id}`, itemDesc, 3)}
           </div>
-
-          <div style="display:flex; gap:8px; margin-top:4px;">
-            <button class="btn btn-sm" onclick="saveInlineLootEdit('${item.id}')">Save Changes</button>
-            <button class="btn btn-sm btn-secondary" onclick="toggleInlineEdit('loot', '${item.id}')">Cancel</button>
+          ${renderEditableImageField(editFieldPrefix, id, imageUrl, 'Item Picture', 'Upload a picture for this item.')}
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-sm" onclick="${saveAction}('${id}')">Save Changes</button>
+            <button class="btn btn-sm btn-secondary" onclick="${toggleEditAction}('${id}')">Cancel</button>
           </div>
         </div>
-      </div>
-    </div>
+      ` : ''}
+    </article>
   `;
 }
+
+/** Campaign loot pool entry: same card look, shared library item, no trade. */
+function renderLootCard(item) {
+  const isVisible = item.visible_to_players ?? true;
+  if (!isDM && !isVisible) return '';
+  return renderItemCard({
+    id: item.id,
+    idPrefix: 'loot',
+    dataAttr: 'data-loot-search',
+    itemName: item.name || 'Unnamed Item',
+    itemDesc: item.description || item.body || '',
+    itemValue: item.value || '',
+    quantity: item.quantity ?? 1,
+    imageUrl: item.image_url || '',
+    canManage: isDM,
+    canTrade: false,
+    isVisible,
+    editFieldPrefix: 'loot',
+    saveAction: 'saveInlineLootEdit',
+    toggleEditAction: 'toggleLootItemEdit',
+    removeAction: 'deleteTableBlock',
+    removeLabel: 'Delete',
+    showVisibility: true
+  });
+}
+
+function toggleLootItemEdit(itemId) {
+  toggleCardEdit('loot', itemId);
+}
+window.toggleLootItemEdit = toggleLootItemEdit;
 
 async function addLootItem() {
   if (!isDM) return;

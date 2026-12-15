@@ -139,7 +139,13 @@ window.LibraryPage = function LibraryPage() {
   const [importName, setImportName] = React.useState('');
   const [importRevision, setImportRevision] = React.useState(0);
   const [saving, setSaving] = React.useState(false);
+  const [coverPreview, setCoverPreview] = React.useState('');
+  const [authorFromFile, setAuthorFromFile] = React.useState('');
   const isDM = !!window.currentUserIsDM;
+
+  React.useEffect(() => {
+    if (!editor) setCoverPreview('');
+  }, [editor]);
 
   const loadBooks = React.useCallback(async () => {
     setLoading(true);
@@ -195,10 +201,28 @@ window.LibraryPage = function LibraryPage() {
     try {
       const text = await file.text();
       const fallbackTitle = file.name.replace(/\.(md|markdown|txt)$/i, '').replace(/[_-]+/g, ' ').trim();
+      // Read YAML-style front matter (--- \n title: ... \n author: ... \n ---) when present.
+      const front = /^---\s*\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n|$)/.exec(text);
+      let meta = {};
+      let bodyText = text;
+      if (front) {
+        front[1].split(/\r?\n/).forEach(line => {
+          const match = /^([a-zA-Z_]+)\s*:\s*(.*)$/.exec(line);
+          if (match) meta[match[1].toLowerCase()] = match[2].replace(/^["']|["']$/g, '').trim();
+        });
+        bodyText = text.slice(front[0].length);
+      } else {
+        // Fall back to the first “# Title” heading as the title.
+        const heading = /^#\s+(.+)$/m.exec(text);
+        if (heading) meta.title = heading[1].trim();
+      }
+      const nextAuthor = meta.author || '';
+      setAuthorFromFile(nextAuthor);
       setEditor(current => ({
         ...current,
-        title: String(current?.title || '').trim() || fallbackTitle || 'Imported Book',
-        body: text
+        title: String(current?.title || '').trim() || meta.title || fallbackTitle || 'Imported Book',
+        author: String(current?.author || '').trim() || nextAuthor,
+        body: bodyText.trim()
       }));
       setImportName(file.name);
       setImportRevision(revision => revision + 1);
@@ -208,6 +232,22 @@ window.LibraryPage = function LibraryPage() {
     } finally {
       event.target.value = '';
     }
+  }
+
+  function previewLibraryCover(event) {
+    const file = event.target.files?.[0];
+    if (!file) {
+      setCoverPreview('');
+      return;
+    }
+    if (!LIBRARY_COVER_TYPES.includes(file.type)) {
+      setStatus('Unsupported cover type. Use JPEG, PNG, WebP, GIF, AVIF, BMP, TIFF, HEIC/HEIF, or SVG.');
+      return;
+    }
+    setStatus('');
+    const reader = new FileReader();
+    reader.onload = () => setCoverPreview(String(reader.result || ''));
+    reader.readAsDataURL(file);
   }
 
   React.useEffect(() => {
@@ -306,7 +346,9 @@ window.LibraryPage = function LibraryPage() {
     }
 
     setEditor(null);
+    setCoverPreview('');
     setSaving(false);
+    setStatus(`Saved “${title}”.`);
     await loadBooks();
   }
 
@@ -378,6 +420,8 @@ window.LibraryPage = function LibraryPage() {
       #library .library-form input, #library .library-form textarea { width:100%; box-sizing:border-box; }
       #library .library-form textarea { min-height:220px; resize:vertical; }
       #library .library-form-row { display:flex; justify-content:flex-end; gap:8px; }
+      #library .library-cover-preview { display:flex; align-items:flex-end; gap:12px; }
+      #library .library-cover-preview img { width:96px; aspect-ratio:2/3; object-fit:cover; border-radius:4px 7px 7px 4px; border:1px solid var(--gold-dim, #8a713a); background:var(--surface-2); }
       #library .library-visible-row { display:flex; align-items:center; gap:8px; }
       #library .library-visible-row input { width:auto; }
       @media (max-width:560px) { #library .library-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } #library .library-card { min-height:235px; } #library .library-card-content { left:12px; right:12px; bottom:12px; } #library .library-reader-header { grid-template-columns:1fr; } }
@@ -502,12 +546,13 @@ window.LibraryPage = function LibraryPage() {
       h('div', { className: 'library-modal library-editor', role: 'dialog', 'aria-modal': true, 'aria-label': editor.id ? 'Edit book' : 'Add book' },
         h('h3', null, editor.id ? 'Edit book' : 'Add book'),
         h('form', { key: `library-editor-${importRevision}`, className: 'library-form', onSubmit: saveBook },
-          h('label', null, 'Import book file', h('input', { name: 'book_file', type: 'file', accept: '.md,.markdown,.txt,text/markdown,text/plain', onChange: importBookFile }), importName && h('span', { className: 'empty-note' }, `Imported: ${importName}`)),
+          h('label', null, 'Import .md book file', h('input', { name: 'book_file', type: 'file', accept: '.md,.markdown,.txt,text/markdown,text/plain', onChange: importBookFile }), h('span', { className: 'empty-note' }, 'Reads Markdown (and optional --- front matter for title/author). Maximum 2 MB.'), importName && h('span', { className: 'empty-note' }, `Imported: ${importName}`)),
           h('label', null, 'Title', h('input', { name: 'title', className: 'input-field', defaultValue: editor.title || '', required: true, maxLength: 120 })),
           h('label', null, 'Author or source', h('input', { name: 'author', className: 'input-field', defaultValue: editor.author || '', maxLength: 120 })),
-          h('label', null, 'Cover image', h('input', { name: 'cover_file', type: 'file', accept: LIBRARY_COVER_TYPES.join(',') }), h('span', { className: 'empty-note' }, 'JPEG, PNG, WebP, GIF, AVIF, BMP, TIFF, HEIC/HEIF, or SVG. Maximum 10 MB.')),
+          h('label', null, 'Cover photo', h('input', { name: 'cover_file', type: 'file', accept: 'image/*,' + LIBRARY_COVER_TYPES.join(','), onChange: previewLibraryCover }), h('span', { className: 'empty-note' }, 'JPEG, PNG, WebP, GIF, AVIF, BMP, TIFF, HEIC/HEIF, or SVG. Maximum 10 MB.')),
+          (coverPreview || editor.cover_url) && h('div', { className: 'library-cover-preview' }, h('img', { src: coverPreview || editor.cover_url, alt: 'Cover preview' }), h('span', { className: 'empty-note' }, coverPreview ? 'New cover preview — save to apply.' : 'Current cover')),
           h('label', null, 'Or cover image URL', h('input', { name: 'cover_url', className: 'input-field', type: 'url', defaultValue: editor.cover_url || '', placeholder: 'https://...' })),
-          h('label', null, 'Book text', h('textarea', { name: 'body', className: 'input-field', defaultValue: editor.body || '', placeholder: 'Use Markdown for headings, bold text, lists, and links.' })),
+          h('label', null, 'Book text (Markdown)', h('textarea', { name: 'body', className: 'input-field', defaultValue: editor.body || '', placeholder: 'Use Markdown for headings, bold text, lists, and links.' })),
           h('label', { className: 'library-visible-row' }, h('input', { name: 'visible', type: 'checkbox', defaultChecked: editor.visible_to_players !== false }), h('span', null, 'Visible to players')),
           h('div', { className: 'library-form-row' },
             h('button', { type: 'button', className: 'btn btn-secondary', onClick: () => setEditor(null) }, 'Cancel'),
