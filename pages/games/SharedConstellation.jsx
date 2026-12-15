@@ -1,3 +1,5 @@
+// The database picks the week's shape by its position here and checks its number of points,
+// so keep this list in step with place_constellation_star in supabase-common-rooms.sql.
 const constellationShapes = [
   { id: 'gate', name: 'The Gate', points: [[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7]] },
   { id: 'crown', name: 'The Crown', points: [[0.5, 0.18], [0.28, 0.38], [0.4, 0.72], [0.6, 0.72], [0.72, 0.38]] },
@@ -21,7 +23,8 @@ window.SharedConstellation = function SharedConstellation({ matchId, house, play
   const [channelAttempt, setChannelAttempt] = React.useState(0);
   const lastPresenceUpdate = React.useRef(0);
   const retryTimerRef = React.useRef(null);
-  const starsRef = React.useRef(stars);
+  const [serverShape, setServerShape] = React.useState(null);
+  const weekRef = React.useRef('');
   const isOffline = offline || window.currentUserId === 'dev-user';
   const todayKey = `nocturne-constellation-${house}-${window.currentUserId}-${new Date().toISOString().slice(0, 10)}`;
   const getCycleKey = (date = new Date()) => {
@@ -34,31 +37,43 @@ window.SharedConstellation = function SharedConstellation({ matchId, house, play
   const cycleKey = getCycleKey();
   const weeklyKey = `nocturne-constellation-complete-${house}-${window.currentUserId}-${cycleKey}`;
   const weeklyShape = constellationShapes[Array.from(cycleKey).reduce((sum, character) => sum + character.charCodeAt(0), 0) % constellationShapes.length];
-  const shape = constellationShapes.find(item => item.id === previewShapeId) || weeklyShape;
+  const shape = constellationShapes.find(item => item.id === previewShapeId) || constellationShapes[serverShape] || weeklyShape;
   const completionRef = React.useRef(false);
-  const cycleRef = React.useRef(cycleKey);
+  const savingRef = React.useRef(false);
 
-  starsRef.current = stars;
-
+  // Live games load saved stars from the database; browser storage is only for the offline preview.
   React.useEffect(() => {
+    if (!isOffline) return;
     setHasPlacedToday(window.localStorage.getItem(todayKey) === '1');
     setCompleted(window.localStorage.getItem(weeklyKey) === '1');
     completionRef.current = window.localStorage.getItem(weeklyKey) === '1';
-  }, [todayKey, weeklyKey]);
+  }, [todayKey, weeklyKey, isOffline]);
 
+  function showSaved(saved) {
+    const points = constellationShapes[saved.shape]?.points || [];
+    setServerShape(saved.shape);
+    setStars(saved.stars.filter(space => points[space]).map(space => ({ spaceIndex: space, x: points[space][0], y: points[space][1] })));
+    setHasPlacedToday(saved.placed_today);
+    setCompleted(saved.completed);
+    if (weekRef.current && weekRef.current !== saved.week) setMessage('A new constellation week has begun. Add the first dot.');
+    weekRef.current = saved.week;
+  }
+
+  async function loadSaved() {
+    const { data, error } = await sb.rpc('get_constellation');
+    if (!error) showSaved(data);
+    else setMessage(error.code === 'PGRST202'
+      ? 'Saved stars are not set up yet. The DM needs to run supabase-common-rooms.sql in the Supabase SQL editor.'
+      : `The saved stars could not be loaded: ${error.message}`);
+  }
+
+  // Housemates' stars arrive through the live channel. This also catches missed messages and the weekly reset.
   React.useEffect(() => {
-    const interval = window.setInterval(() => {
-      const currentCycleKey = getCycleKey();
-      if (currentCycleKey === cycleRef.current) return;
-      cycleRef.current = currentCycleKey;
-      setCompleted(false);
-      completionRef.current = false;
-      setStars([]);
-      setMessage('A new constellation week has begun. Add the first dot.');
-      if (!isOffline) channelRef.current?.send({ type: 'broadcast', event: 'weekly_reset', payload: {} });
-    }, 30000);
+    if (isOffline) return undefined;
+    loadSaved();
+    const interval = window.setInterval(() => { if (!document.hidden) loadSaved(); }, 60000);
     return () => window.clearInterval(interval);
-  }, [cycleKey, isOffline]);
+  }, [house, isOffline]);
 
   React.useEffect(() => {
     if (isOffline) {
@@ -72,33 +87,19 @@ window.SharedConstellation = function SharedConstellation({ matchId, house, play
     });
     channelRef.current = channel;
     channel
-      .on('broadcast', { event: 'star' }, ({ payload }) => {
-        if (active && payload?.star) setStars(previous => previous.some(star => star.spaceIndex === payload.star.spaceIndex) ? previous : [...previous, payload.star]);
-      })
-      .on('broadcast', { event: 'weekly_reset' }, () => {
-        if (active) {
-          setStars([]);
-          setCompleted(false);
-          completionRef.current = false;
-        }
-      })
+      .on('broadcast', { event: 'star' }, () => { if (active) loadSaved(); })
       .on('presence', { event: 'sync' }, () => {
         if (!active) return;
         const presence = channel.presenceState();
         const entries = Object.values(presence).flat();
         setCursors(entries.filter(entry => entry.cursor).map(entry => ({ name: entry.name, ...entry.cursor })));
-        setStars(previous => {
-          const allStars = entries.flatMap(entry => entry.stars || []);
-          return allStars.reduce((combined, star) => (
-            combined.some(existing => existing.spaceIndex === star.spaceIndex) ? combined : [...combined, star]
-          ), previous);
-        });
       })
       .subscribe(async status => {
         if (!active) return;
         if (status === 'SUBSCRIBED') {
           setConnection('connected');
-          await channel.track({ name: playerName, cursor: null, stars: starsRef.current });
+          loadSaved();
+          await channel.track({ name: playerName, cursor: null });
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           setConnection('disconnected');
           window.clearTimeout(retryTimerRef.current);
@@ -188,41 +189,25 @@ window.SharedConstellation = function SharedConstellation({ matchId, house, play
   }, [stars, cursors, canvasRevision, shape]);
 
   React.useEffect(() => {
-    if (completed || completionRef.current || stars.length < shape.points.length) return;
+    // In live games the database completes the constellation when the last star is saved.
+    if (!isOffline || completed || completionRef.current || stars.length < shape.points.length) return;
     completionRef.current = true;
-    setMessage('The constellation is complete. Recording 5 house points...');
-    if (isOffline) {
-      setCompleted(true);
-      setMessage('Dev preview: constellation complete. In the live game, the house would earn 5 points.');
-      return;
-    }
-    sb.rpc('award_constellation_points', { match_id: matchId }).then(({ data, error }) => {
-      if (error) {
-        completionRef.current = false;
-        setMessage(`The constellation is complete, but points could not be recorded: ${error.message}`);
-        return;
-      }
-      setCompleted(true);
-      window.localStorage.setItem(weeklyKey, '1');
-      window.dispatchEvent(new CustomEvent('nocturne-games-refresh'));
-      setMessage(data > 0
-        ? `Constellation complete. House ${house} earned 5 points. It resets Monday at 6:00 AM Eastern.`
-        : `This week's constellation is already complete. It resets Monday at 6:00 AM Eastern.`);
-    });
-  }, [completed, house, isOffline, matchId, shape.points.length, stars, weeklyKey]);
+    setCompleted(true);
+    setMessage('Dev preview: constellation complete. In the live game, the house would earn 5 points.');
+  }, [completed, isOffline, shape.points.length, stars]);
 
-  function publishPresence(cursor, currentStars = stars) {
+  function publishPresence(cursor) {
     if (isOffline) return;
     const channel = channelRef.current;
-    if (channel) channel.track({ name: playerName, cursor, stars: currentStars });
+    if (channel) channel.track({ name: playerName, cursor });
   }
 
-  function handlePlaceStar(event) {
+  async function handlePlaceStar(event) {
     if (connection !== 'connected') {
       setMessage('The constellation is reconnecting. Try your click again in a moment.');
       return;
     }
-    if (completed) return;
+    if (completed || savingRef.current) return;
     if (hasPlacedToday) {
       setMessage('You have already placed your daily dot. Come back tomorrow; your housemates can still add theirs today.');
       return;
@@ -244,19 +229,29 @@ window.SharedConstellation = function SharedConstellation({ matchId, house, play
       setMessage('That constellation space is already lit. Choose another glowing space.');
       return;
     }
-    const star = {
-      id: window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random()}`,
-      x: shape.points[nearest.spaceIndex][0],
-      y: shape.points[nearest.spaceIndex][1],
-      spaceIndex: nearest.spaceIndex
-    };
-    const nextStars = [...stars, star];
-    setStars(nextStars);
+    if (!isOffline) {
+      savingRef.current = true;
+      setMessage('Saving your star...');
+      const { data, error } = await sb.rpc('place_constellation_star', { p_match_id: matchId, p_space: nearest.spaceIndex });
+      savingRef.current = false;
+      if (error) {
+        await loadSaved();
+        setMessage(`Your star was not saved: ${error.message}`);
+        return;
+      }
+      showSaved(data);
+      channelRef.current?.send({ type: 'broadcast', event: 'star', payload: {} });
+      publishPresence(null);
+      if (data.completed) window.dispatchEvent(new CustomEvent('nocturne-games-refresh'));
+      setMessage(data.awarded > 0
+        ? `Constellation complete. Your house earned ${data.awarded} points. It resets Monday at 6:00 AM Eastern.`
+        : 'Your star is saved. You can place another one tomorrow.');
+      return;
+    }
+    setStars([...stars, { spaceIndex: nearest.spaceIndex, x: shape.points[nearest.spaceIndex][0], y: shape.points[nearest.spaceIndex][1] }]);
     window.localStorage.setItem(todayKey, '1');
     setHasPlacedToday(true);
     setMessage('Your dot is part of the shared constellation. You can place another one tomorrow.');
-    if (!isOffline) channelRef.current?.send({ type: 'broadcast', event: 'star', payload: { star } });
-    publishPresence(null, nextStars);
   }
 
   function handleMoveCursor(event) {

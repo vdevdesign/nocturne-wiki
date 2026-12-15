@@ -1,4 +1,5 @@
--- Common rooms: a private noticeboard for each house, a weekly house event, and a trophy shelf.
+-- Common rooms: a private noticeboard for each house, a weekly house event,
+-- a trophy shelf, and saved stars for the shared constellation.
 -- Run supabase-house-games.sql first, then run this file in the Supabase SQL editor.
 -- Safe to run more than once.
 
@@ -191,6 +192,100 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.house_trophies(text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.house_trophies(text) TO authenticated;
+
+-- ---------- Shared constellation ----------
+-- Every star is saved, so a half-finished constellation survives everyone leaving the room.
+-- Days and weeks both turn over at 6:00 AM Eastern; weeks start on Monday.
+CREATE TABLE IF NOT EXISTS public.constellation_stars (
+  house text NOT NULL CHECK (house IN ('phoenix', 'fox', 'selkie')),
+  week date NOT NULL,
+  space integer NOT NULL CHECK (space >= 0),
+  placed_by uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  placed_day date NOT NULL,
+  placed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (house, week, space),
+  UNIQUE (placed_by, placed_day)
+);
+-- Read and written only through the functions below.
+ALTER TABLE public.constellation_stars ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.constellation_stars FROM PUBLIC, anon, authenticated;
+
+CREATE OR REPLACE FUNCTION public.academy_day()
+RETURNS date LANGUAGE sql STABLE
+AS $$ SELECT ((now() AT TIME ZONE 'America/New_York') - interval '6 hours')::date $$;
+
+-- Which shape a week uses, counting from 0 in the order of constellationShapes
+-- in pages/games/SharedConstellation.jsx.
+CREATE OR REPLACE FUNCTION public.constellation_shape(p_week date)
+RETURNS integer LANGUAGE sql STABLE
+AS $$
+  SELECT (sum(ascii(c)) % 6)::integer
+  FROM regexp_split_to_table(to_char(p_week, 'FMYYYY-FMMM-FMDD'), '') AS c
+$$;
+
+CREATE OR REPLACE FUNCTION public.get_constellation()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public
+AS $$
+DECLARE
+  v_house text := public.common_room_house();
+  v_week date := date_trunc('week', public.academy_day())::date;
+BEGIN
+  IF auth.uid() IS NULL OR v_house IS NULL THEN
+    RAISE EXCEPTION 'Join a house to see its constellation.';
+  END IF;
+  RETURN jsonb_build_object(
+    'week', v_week,
+    'shape', public.constellation_shape(v_week),
+    'stars', (SELECT COALESCE(jsonb_agg(s.space ORDER BY s.placed_at), '[]'::jsonb)
+      FROM public.constellation_stars AS s WHERE s.house = v_house AND s.week = v_week),
+    'placed_today', EXISTS (SELECT 1 FROM public.constellation_stars AS s
+      WHERE s.placed_by = auth.uid() AND s.placed_day = public.academy_day()),
+    'completed', EXISTS (SELECT 1 FROM public.house_point_awards AS a
+      WHERE a.house = v_house AND a.game = 'shared_constellation'
+        AND a.created_at >= (v_week + time '06:00') AT TIME ZONE 'America/New_York')
+  );
+END
+$$;
+
+-- Saves one star. The star that completes the shape also awards the house its points.
+CREATE OR REPLACE FUNCTION public.place_constellation_star(p_match_id uuid, p_space integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+AS $$
+DECLARE
+  v_house text := public.common_room_house();
+  v_day date := public.academy_day();
+  v_week date := date_trunc('week', v_day)::date;
+  -- How many stars each shape needs, in the same order as constellationShapes.
+  v_needed integer := (ARRAY[4, 5, 7, 6, 7, 7])[public.constellation_shape(v_week) + 1];
+  v_awarded integer := 0;
+BEGIN
+  IF auth.uid() IS NULL OR v_house IS NULL THEN
+    RAISE EXCEPTION 'Join a house before adding to its constellation.';
+  END IF;
+  IF p_space IS NULL OR p_space < 0 OR p_space >= v_needed THEN
+    RAISE EXCEPTION 'Choose one of the glowing spaces.';
+  END IF;
+  PERFORM pg_advisory_xact_lock(hashtext(v_house), hashtext('constellation-stars'));
+  IF (public.get_constellation() ->> 'completed')::boolean THEN
+    RAISE EXCEPTION 'This week''s constellation is already complete.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.constellation_stars AS s WHERE s.placed_by = auth.uid() AND s.placed_day = v_day) THEN
+    RAISE EXCEPTION 'You have already placed your star today. Come back tomorrow.';
+  END IF;
+  INSERT INTO public.constellation_stars (house, week, space, placed_by, placed_day)
+  VALUES (v_house, v_week, p_space, auth.uid(), v_day)
+  ON CONFLICT (house, week, space) DO NOTHING;
+  IF NOT FOUND THEN RAISE EXCEPTION 'A housemate has already lit that space. Choose another.'; END IF;
+  IF (SELECT count(*) FROM public.constellation_stars AS s WHERE s.house = v_house AND s.week = v_week) >= v_needed THEN
+    v_awarded := public.award_constellation_points(p_match_id);
+  END IF;
+  RETURN public.get_constellation() || jsonb_build_object('awarded', v_awarded);
+END
+$$;
+
+REVOKE ALL ON FUNCTION public.academy_day(), public.constellation_shape(date), public.get_constellation(),
+  public.place_constellation_star(uuid, integer) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_constellation(), public.place_constellation_star(uuid, integer) TO authenticated;
 
 -- ---------- Live updates ----------
 DO $$

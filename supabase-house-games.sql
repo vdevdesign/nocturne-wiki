@@ -838,7 +838,7 @@ BEGIN
 
   -- A tournament win earns its house 1 point, and each house can earn at
   -- most 5 points per UTC day from any single game.
-  PERFORM pg_advisory_xact_lock(hashtext(v_match.winner_house), hashtext(v_match.game), 20261013);
+  PERFORM pg_advisory_xact_lock(hashtext(v_match.winner_house), hashtext(v_match.game || ':award'));
   SELECT COALESCE(sum(a.amount), 0)::integer INTO v_used
   FROM public.house_point_awards AS a
   WHERE a.house = v_match.winner_house
@@ -902,7 +902,7 @@ BEGIN
     RAISE EXCEPTION 'Join your house room before earning points.';
   END IF;
 
-  PERFORM pg_advisory_xact_lock(hashtext(v_house), hashtext(v_game), 20261013);
+  PERFORM pg_advisory_xact_lock(hashtext(v_house), hashtext(v_game || ':award'));
   v_now := clock_timestamp();
   SELECT COALESCE(sum(a.amount), 0)::integer INTO v_used
   FROM public.house_point_awards AS a
@@ -965,7 +965,7 @@ BEGIN
     date_trunc('week', (v_now AT TIME ZONE 'America/New_York') - interval '6 hours')
     + interval '6 hours'
   ) AT TIME ZONE 'America/New_York';
-  PERFORM pg_advisory_xact_lock(hashtext(v_house), hashtext(v_match.game), 20261020);
+  PERFORM pg_advisory_xact_lock(hashtext(v_house), hashtext(v_match.game || ':award'));
 
   IF EXISTS (
     SELECT 1 FROM public.house_point_awards AS a
