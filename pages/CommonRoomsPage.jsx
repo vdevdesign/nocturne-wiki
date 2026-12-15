@@ -1,6 +1,5 @@
 const commonRoomHouses = {
   Phoenix: {
-    emblem: '🔥',
     crest: 'assets/house-phoenix.png',
     motto: 'Perseverantia ex Cineribus',
     translation: 'Perseverance from Ashes',
@@ -10,7 +9,6 @@ const commonRoomHouses = {
     gameDescription: 'Watch the ember sequence, then repeat it. Each round adds another spark.'
   },
   Fox: {
-    emblem: '🦊',
     crest: 'assets/house-fox.png',
     motto: 'Sagacitas et Calliditas',
     translation: 'Keenness and Cleverness',
@@ -20,7 +18,6 @@ const commonRoomHouses = {
     gameDescription: 'Solve the riddles and earn the den’s hidden lantern.'
   },
   Selkie: {
-    emblem: '🌊',
     crest: 'assets/house-selkie.png',
     motto: 'Misericordia et Natura',
     translation: 'Empathy and Nature',
@@ -780,7 +777,7 @@ function CommonRoomsPage() {
       id="common-rooms"
       eyebrow="The Houses of Elthizar"
       title="Common Rooms"
-      subtitle="A little corner of the academy for every house—and a small trial to match."
+      subtitle="Your house’s corner of the academy. Click around the room to explore."
     >
       {assignment.loading && !assignment.house ? <p className="empty-note">Finding your place in the academy...</p> : null}
       {assignment.error ? <p className="house-room-error" role="alert">{assignment.error}</p> : null}
@@ -841,48 +838,34 @@ function CommonRoomsPage() {
           <span>Players see the room matching the house field on their character.</span>
         </div>
       ) : null}
-      {!assignment.loading && assignment.house && !assignment.dm && assignment.characterName ? (
-        <h3 className="house-room-welcome">Welcome, {assignment.characterName} of House {assignment.house}.</h3>
-      ) : null}
       {details ? (
-        <>
-          <article className={`house-room-card house-${house.toLowerCase()}`} data-house={house.toLowerCase()}>
-            <div className="house-room-art" aria-hidden="true">{details.emblem}</div>
-            <div className="house-room-copy">
-              <span className="house-room-label">{details.room}</span>
-              <h3>House {house}</h3>
-              <p className="house-motto">{details.motto}</p>
-              <p className="house-translation">{details.translation}</p>
-              <p>{details.virtue}</p>
-            </div>
-          </article>
-          <PhoenixGame key={`phoenix-${house}`} />
-          <FoxGame key={`fox-${house}`} />
-          <SelkieGame key={`selkie-${house}`} />
-          <div className={`games-section house-${house.toLowerCase()}`}>
-            <div className="games-section-heading">
-              <div>
-                <span className="games-kicker">House {house}, together</span>
-                <h3>Shared Constellation</h3>
-              </div>
-              {!assignment.dm ? <span className="games-house-badge">Cooperative game</span> : null}
-            </div>
-            <p className="games-rule">Add one dot to your house constellation each day. Complete the constellation once per week for 5 house points; it resets every Monday at 6:00 AM Eastern.</p>
-            {assignment.dm && !isDevPreview ? (
-              <p className="empty-note">DM preview shows the room only. Use the offline Dev Preview sign-in to test the constellation game.</p>
-            ) : null}
-            {sharedGameLoading ? <p className="empty-note">Connecting to your house game...</p> : null}
-            {sharedGameError ? <p className="games-error" role="alert">{sharedGameError}</p> : null}
-            {sharedMatchId ? (
-              <window.SharedConstellation
-                matchId={sharedMatchId}
-                house={house.toLowerCase()}
-                playerName={window.currentPlayerName || assignment.characterName || 'Player'}
-                offline={isDevPreview}
-              />
-            ) : null}
-          </div>
-        </>
+        <window.CommonRoomScene
+          key={`${house}-${window.currentUserId}`}
+          house={house}
+          details={details}
+          dm={assignment.dm}
+          offline={isDevPreview}
+          playerName={assignment.characterName}
+          gameNames={{ phoenix: commonRoomHouses.Phoenix.game, fox: commonRoomHouses.Fox.game, selkie: commonRoomHouses.Selkie.game }}
+          games={{ phoenix: <PhoenixGame />, fox: <FoxGame />, selkie: <SelkieGame /> }}
+          constellation={
+            <>
+              {assignment.dm && !isDevPreview ? (
+                <p className="cr-empty">The constellation belongs to the players of House {house}. Use the offline Dev Preview sign-in to test it.</p>
+              ) : null}
+              {sharedGameLoading ? <p className="cr-empty">Connecting to your house game...</p> : null}
+              {sharedGameError ? <p className="cr-error" role="alert">{sharedGameError}</p> : null}
+              {sharedMatchId ? (
+                <window.SharedConstellation
+                  matchId={sharedMatchId}
+                  house={house.toLowerCase()}
+                  playerName={window.currentPlayerName || assignment.characterName || 'Player'}
+                  offline={isDevPreview}
+                />
+              ) : null}
+            </>
+          }
+        />
       ) : null}
     </PageSection>
   );
