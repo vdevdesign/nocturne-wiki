@@ -120,11 +120,21 @@ function AuthScreen() {
   );
 }
 
-const navigation = [
-  ['home', 'Home', '⌂'], ['characters', 'Players', '♙'],
-  ['classes', 'Classes', '✧'], ['loot', 'Inventory', '◈'], ['npcs', 'NPCs & Friendship Points', '♧'],
-  ['common-rooms', 'Common Rooms', '✧'], ['games', 'House Games', '✦'], ['quest-board', 'Quest & Rumor Board', '⚑'], ['summaries', 'Session Summaries', '≡'],
-  ['worldbook', 'Worldbook', '◇'], ['library', 'Library', '▤'], ['primer', 'Player Primer', '✦']
+// Grouped by how the pages get used: things needed mid-session first, then
+// between-session academy life, then reference reading.
+const navigationGroups = [
+  [null, [['home', 'Home', '⌂']]],
+  ['At the Table', [
+    ['characters', 'Players', '♙'], ['loot', 'Inventory', '❖'],
+    ['quest-board', 'Quest & Rumor Board', '⚑'], ['summaries', 'Session Summaries', '≡']
+  ]],
+  ['Academy Life', [
+    ['common-rooms', 'Common Rooms', '☾'], ['games', 'House Games', '⚄'],
+    ['classes', 'Classes', '✎'], ['npcs', 'NPCs & Friendship Points', '♡']
+  ]],
+  ['The Realm', [
+    ['worldbook', 'Worldbook', '◇'], ['library', 'Library', '▤'], ['primer', 'Player Primer', '✦']
+  ]]
 ];
 
 let currentPage = window.history.state?.nocturnePage || null;
@@ -1875,7 +1885,10 @@ function Sidebar() {
         h('span', { className: 'nav-chat-label' }, h('span', { className: 'nav-icon', 'aria-hidden': true }, '◈'), h('span', null, 'Session Chats')),
         h('span', { id: 'navLiveBadge', className: 'nav-live-badge', style: { display: 'none' } }, 'LIVE')
       )),
-      navigation.map(([target, label, icon]) => h('li', { key: target }, h('button', { 'data-target': target, className: target === 'home' ? 'active' : '', onClick: () => navigateTo(target) }, h('span', { className: 'nav-icon', 'aria-hidden': true }, icon), h('span', { className: 'nav-label' }, label)))),
+      navigationGroups.map(([heading, pages]) => h(React.Fragment, { key: heading || 'top' },
+        heading && h('li', { className: 'nav-group-heading' }, h('span', null, heading)),
+        pages.map(([target, label, icon]) => h('li', { key: target }, h('button', { 'data-target': target, className: target === 'home' ? 'active' : '', onClick: () => navigateTo(target) }, h('span', { className: 'nav-icon', 'aria-hidden': true }, icon), h('span', { className: 'nav-label' }, label))))
+      )),
       h('li', null, h('button', { 'data-target': 'restricted', className: 'dm-nav-btn', id: 'dmNavBtn', style: { display: 'none' }, onClick: () => navigateTo('restricted') }, h('span', { className: 'nav-icon', 'aria-hidden': true }, '🔒'), h('span', { className: 'nav-label' }, 'Restricted Archives')))
     ),
     h('div', { className: 'suggestion-box' },
