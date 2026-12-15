@@ -151,6 +151,8 @@
   .dm-image-request-preview { display: block; width: 100%; max-width: 180px; max-height: 220px; object-fit: cover; margin: 8px 0; border: 1px solid var(--gold-dim); border-radius: 6px; background: var(--surface-2); }
   .inline-status { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; color: var(--text-dim); font-size: 12px; }
   .inline-status.error { color: var(--rose); border-color: var(--rose-dim); }
+  .inbox-error { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0 0 8px; overflow-wrap: anywhere; }
+  .inbox-error-close { flex: none; padding: 0 4px; background: none; border: 0; color: inherit; font-size: 14px; line-height: 1.2; cursor: pointer; }
   .brand h1 { font-family: var(--font-title); font-weight: 600; font-size: 26px; letter-spacing: 0.5px; margin: 0; color: var(--text); }
   .brand p { margin: 4px 0 0 0; font-size: 12px; color: var(--text-faint); letter-spacing: 0.6px; text-transform: uppercase; }
   .role-pill { display:inline-block; margin-top:8px; font-size:10.5px; letter-spacing:0.5px; text-transform:uppercase; padding:2px 8px; border-radius:10px; border:1px solid var(--gold-dim); color:var(--gold); }
@@ -2369,7 +2371,7 @@
 <script type="text/babel" src="pages/ThemeStudio.jsx?v=20261111-savelayout"></script>
 <script type="text/babel" src="pages/HomePage.jsx"></script>
 <script type="text/babel" src="pages/WorldbookPage.jsx?v=20261117-places-fix"></script>
-<script type="text/babel" src="pages/LibraryPage.jsx"></script>
+<script type="text/babel" src="pages/LibraryPage.jsx?v=20261215-books"></script>
 <script type="text/babel" src="pages/NpcsPage.jsx"></script>
 <script type="text/babel" src="pages/CharactersPage.jsx"></script>
 <script type="text/babel" src="pages/SessionZeroPage.jsx"></script>
@@ -2658,6 +2660,7 @@
       }
     }
   });
+  window.sb = sb;   // App.jsx theme sharing reads the client from window
 
   let currentUser = null;
   let isDM = false;
@@ -2706,7 +2709,7 @@
     if (e.target.closest('#react-root #diceRollBtn')) toggleDiceMenu();
     if (e.target.closest('#react-root #rollConfiguredDiceBtn')) rollConfiguredDice();
     const characterCard = e.target.closest('.character-card[data-character-id]');
-    if (characterCard && !e.target.closest('button, input, textarea, select, [contenteditable="true"], label, a')) {
+    if (characterCard && !e.target.closest('.character-edit-mode, button, input, textarea, select, [contenteditable="true"], label, a')) {
       openCharacterInfo(characterCard.dataset.characterId, e);
     }
   });
@@ -2714,7 +2717,7 @@
   document.addEventListener('keydown', function(e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     const characterCard = e.target.closest('.character-card[data-character-id]');
-    if (!characterCard || e.target.closest('button, input, textarea, select, [contenteditable="true"], label, a')) return;
+    if (!characterCard || e.target.closest('.character-edit-mode, button, input, textarea, select, [contenteditable="true"], label, a')) return;
     e.preventDefault();
     openCharacterInfo(characterCard.dataset.characterId, e);
   });
@@ -2728,6 +2731,27 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#039;');
+  }
+
+  /** Update one row. Returns an error object, including when no row was changed. */
+  async function updateRow(table, id, values) {
+    const { data, error } = await sb.from(table).update(values).eq('id', id).select('id');
+    if (error) return error;
+    if (!data?.length) return { message: 'nothing was changed. The entry may have been deleted, or this account may not have permission to edit it.' };
+    return null;
+  }
+
+  /** Switch a card between view and edit. Closing without saving restores the original fields. */
+  function toggleEditMode(view, edit, viewDisplay = 'block') {
+    if (!view || !edit) return;
+    const isEditing = edit.style.display !== 'none';
+    if (!isEditing) {
+      edit.originalFields = edit.innerHTML;
+    } else if (edit.originalFields !== undefined) {
+      edit.innerHTML = edit.originalFields;
+    }
+    view.style.display = isEditing ? viewDisplay : 'none';
+    edit.style.display = isEditing ? 'none' : 'block';
   }
 
   /* ===================== AUTH ===================== */
@@ -2941,22 +2965,36 @@
       .subscribe();
   }
 
+  function clearInboxError() {
+    document.getElementById('inboxError')?.remove();
+  }
+  window.clearInboxError = clearInboxError;
+
+  function showInboxError(message) {
+    clearInboxError();
+    document.getElementById('passwordInbox')?.insertAdjacentHTML('afterbegin', `<div class="inline-status error inbox-error" id="inboxError" role="alert"><span>${escapeHtml(message)}</span><button type="button" class="inbox-error-close" aria-label="Dismiss error" onclick="clearInboxError()">✕</button></div>`);
+  }
+
   async function dismissPasswordRequest(requestId) {
+    clearInboxError();
     const card = document.getElementById(`password-request-${requestId}`);
     const button = card?.querySelector('button[onclick*="dismissPasswordRequest"]');
     if (button) {
       button.disabled = true;
       button.textContent = 'Dismissing…';
     }
-    const { error } = await sb.from('password_reset_requests').update({
+    const { data: dismissed, error } = await sb.from('password_reset_requests').update({
       status: 'dismissed', handled_by: currentUser.id, handled_at: new Date().toISOString()
-    }).eq('id', requestId).eq('status', 'pending');
-    if (error) {
+    }).eq('id', requestId).eq('status', 'pending').select('id');
+    if (error || !dismissed?.length) {
       if (button) {
         button.disabled = false;
         button.textContent = 'Dismiss';
       }
-      document.getElementById('passwordInbox').insertAdjacentHTML('afterbegin', `<div class="inline-status error">Could not dismiss request: ${escapeHtml(error.message)}</div>`);
+      const needsMigration = error?.code === '23514';
+      showInboxError(needsMigration
+        ? 'Could not dismiss request: the database does not allow dismissed requests yet. Run supabase-password-reset-dismiss.sql in the Supabase SQL editor, then try again.'
+        : `Could not dismiss request: ${error?.message || 'no pending request was updated. It may already be handled, or this account may not have DM permission in the database.'}`);
       return;
     }
     loadPasswordRequests();
@@ -2964,11 +3002,12 @@
   window.dismissPasswordRequest = dismissPasswordRequest;
 
   async function handleSuggestion(id) {
+    clearInboxError();
     const { error } = await sb.from('player_suggestions').update({
       status: 'handled', handled_by: currentUser.id, handled_at: new Date().toISOString()
     }).eq('id', id);
     if (error) {
-      document.getElementById('passwordInbox').insertAdjacentHTML('afterbegin', `<div class="inline-status error">Could not update suggestion: ${escapeHtml(error.message)}</div>`);
+      showInboxError(`Could not update suggestion: ${error.message}`);
       return;
     }
     loadPasswordRequests();
@@ -2985,6 +3024,7 @@
       return;
     }
     input.setCustomValidity('');
+    clearInboxError();
     if (button) {
       button.disabled = true;
       button.textContent = 'Updating…';
@@ -2998,7 +3038,7 @@
         button.disabled = false;
         button.textContent = 'Set password';
       }
-      document.getElementById('passwordInbox').insertAdjacentHTML('afterbegin', `<div class="inline-status error">Could not change the password: ${escapeHtml(error.message)}</div>`);
+      showInboxError(`Could not change the password: ${error.message}`);
       return;
     }
     loadPasswordRequests();
@@ -3033,6 +3073,11 @@
     try {
       const { data: { session } } = await sb.auth.getSession();
       if (session) {
+        // A saved session can load before the in-browser JSX has rendered the
+        // elements onSignedIn() updates, so wait for them first.
+        for (let waited = 0; waited < 15000 && !(document.getElementById('inboxButton') && window.navigateTo); waited += 50) {
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
         await onSignedIn();
       }
     } catch (error) {
@@ -4134,10 +4179,7 @@
     if (!card) return;
     const view = card.querySelector('.place-view');
     const edit = card.querySelector('.place-edit');
-    if (!edit) return;
-    const editing = edit.style.display !== 'none';
-    if (view) view.style.display = editing ? 'block' : 'none';
-    edit.style.display = editing ? 'none' : 'block';
+    toggleEditMode(view, edit);
   }
   window.togglePlaceEdit = togglePlaceEdit;
 
@@ -4171,14 +4213,13 @@
       const rawImage = getEditableImageValue('place', id);
       // Compress before writing — see compressImageDataUrl above.
       const image_url = rawImage ? await new Promise(resolve => compressImageDataUrl(rawImage, 1200, 0.82, resolve)) : null;
-      const { error } = await sb.from('worldbook_places').update({ title, body, image_url }).eq('id', id);
+      const error = await updateRow('worldbook_places', id, { title, body, image_url });
       if (error) {
         setPlaceStatus(id, 'Save failed: ' + error.message, true);
         return;
       }
       setPlaceStatus(id, '');
-      await loadPlaces();
-      togglePlaceEdit(id);   // saved → close the editor like the other content tables
+      await loadPlaces();   // re-renders the card with its editor closed
     } catch (err) {
       setPlaceStatus(id, 'Save failed: ' + (err?.message || err), true);
     } finally {
@@ -4442,9 +4483,7 @@
     if (!card) return;
     const viewMode = card.querySelector('.quest-board-view-mode');
     const editMode = card.querySelector('.quest-board-edit-mode');
-    const isEditing = editMode.style.display !== 'none';
-    viewMode.style.display = isEditing ? 'block' : 'none';
-    editMode.style.display = isEditing ? 'none' : 'block';
+    toggleEditMode(viewMode, editMode);
   }
 
   function updateQuestBoardStatusOptions(entryId) {
@@ -4464,14 +4503,14 @@
       alert('Give this quest or rumor a title before saving.');
       return;
     }
-    const { error } = await sb.from('quest_board').update({
+    const error = await updateRow('quest_board', entryId, {
       entry_type: entryType,
       status: document.getElementById(`quest-status-${entryId}`).value,
       title,
       description: document.getElementById(`quest-description-${entryId}`).value.trim(),
       reward: document.getElementById(`quest-reward-${entryId}`).value.trim(),
       image_url: getEditableImageValue('quest', entryId) || null
-    }).eq('id', entryId);
+    });
 
     if (error) {
       alert(`Failed to save board entry: ${error.message}`);
@@ -4659,12 +4698,11 @@
     if (!isDM) return;
 
     const nextSessionNumber = await getNextSessionNumber();
-    const today = new Date();
     const { data, error } = await sb.from('session_summaries').insert({
       session_number: nextSessionNumber,
       title: 'New Session Summary',
       body: '',
-      session_date: today.toISOString().slice(0, 10),
+      session_date: normalizeSessionDateForStorage(new Date()),
       secret: '',
       visible_to_players: true
     }).select('*').single();
@@ -4776,9 +4814,7 @@
     const viewMode = card.querySelector('.summary-view-mode');
     const editMode = card.querySelector('.summary-edit-mode');
 
-    const isEditing = editMode.style.display !== 'none';
-    viewMode.style.display = isEditing ? 'block' : 'none';
-    editMode.style.display = isEditing ? 'none' : 'block';
+    toggleEditMode(viewMode, editMode);
   }
 
   async function saveInlineSummaryEdit(summaryId) {
@@ -4807,16 +4843,14 @@
     const body = bodyEl.value.trim();
     const secret = secretEl.value.trim();
 
-    const { error } = await sb.from('session_summaries')
-      .update({
-        session_number: parsedSessionNumber,
-        title,
-        session_date: session_date || null,
-        body,
-        secret,
-        image_url: getEditableImageValue('summary', summaryId) || null
-      })
-      .eq('id', summaryId);
+    const error = await updateRow('session_summaries', summaryId, {
+      session_number: parsedSessionNumber,
+      title,
+      session_date: session_date || null,
+      body,
+      secret,
+      image_url: getEditableImageValue('summary', summaryId) || null
+    });
 
     if (error) {
       alert("Failed to save summary updates: " + error.message);
@@ -4852,6 +4886,19 @@ function normalizePlayerProfiles(profiles) {
 function getTradeRecipients() {
   const selfId = String(currentUser?.id || '').toLowerCase();
   return playerInventoryProfiles.filter(profile => String(profile.id).toLowerCase() !== selfId);
+}
+
+/** Whose bag is shown: the DM picks a player, everyone else sees their own. */
+function getInventoryTargetUserId() {
+  if (!isDM) return currentUser?.id || '';
+  return document.getElementById('playerInventorySelector')?.value || '';
+}
+
+/** Read a quantity field. Returns null unless it holds a whole number of zero or more. */
+function readQuantity(fieldId) {
+  const raw = document.getElementById(fieldId)?.value.trim();
+  const quantity = Number(raw);
+  return raw && Number.isSafeInteger(quantity) && quantity >= 0 ? quantity : null;
 }
 
 /** Update the gold balance + overview cards from the loaded inventory and wallet. */
@@ -4942,6 +4989,8 @@ async function populatePlayerSelector() {
   if (!isDM) {
     if (subtitle) subtitle.textContent = 'All character items live together here. Add your own items, trade items with another player, or receive campaign loot granted by the DM.';
     selector.disabled = true;
+    const { data: profiles } = await sb.from('profiles').select('id, email, role').order('email');
+    playerInventoryProfiles = normalizePlayerProfiles(profiles);
     await loadPlayerPrivateInventory();
     return;
   }
@@ -5007,7 +5056,7 @@ async function loadPlayerPrivateInventory() {
   const container = document.getElementById('player-private-inventory-list');
   if (!selector || !container) return;
 
-  const targetUserId = selector.value;
+  const targetUserId = getInventoryTargetUserId();
   inventoryTargetUserId = targetUserId;
   if (isDM && targetUserId) window.localStorage.setItem('nocturne-dm-inventory-view', targetUserId);
   if (!targetUserId) {
@@ -5307,21 +5356,16 @@ function toggleCardEdit(prefix, itemId) {
   if (!card) return;
   const view = card.querySelector('.inventory-item-view');
   const edit = card.querySelector('.inventory-item-edit');
-  if (!view || !edit) return;
-  const isEditing = edit.style.display !== 'none';
-  view.style.display = isEditing ? 'flex' : 'none';
-  edit.style.display = isEditing ? 'none' : 'block';
+  toggleEditMode(view, edit, 'flex');
 }
 
 async function addInventoryItem() {
-  const selector = document.getElementById('playerInventorySelector');
   const name = document.getElementById('new-inventory-name')?.value.trim();
-  const quantityInput = document.getElementById('new-inventory-quantity');
+  const quantity = readQuantity('new-inventory-quantity');
   const value = document.getElementById('new-inventory-value')?.value.trim();
   const description = document.getElementById('new-inventory-description')?.value.trim();
   const errorEl = document.getElementById('new-inventory-error');
-  const userId = selector?.value;
-  const quantity = Number(quantityInput?.value);
+  const userId = getInventoryTargetUserId();
 
   if (!userId) {
     if (errorEl) {
@@ -5337,7 +5381,7 @@ async function addInventoryItem() {
     }
     return;
   }
-  if (!name || !Number.isInteger(quantity) || quantity < 0) {
+  if (!name || quantity === null) {
     if (errorEl) {
       errorEl.textContent = 'Enter an item name and a whole-number quantity of zero or more.';
       errorEl.style.display = 'block';
@@ -5368,23 +5412,21 @@ async function saveInventoryItem(invId) {
   const card = document.getElementById(`inventory-item-${invId}`);
   if (!card) return;
   const name = document.getElementById(`edit-inventory-name-${invId}`)?.value.trim();
-  const quantity = Number(document.getElementById(`edit-inventory-quantity-${invId}`)?.value);
+  const quantity = readQuantity(`edit-inventory-quantity-${invId}`);
   const value = document.getElementById(`edit-inventory-value-${invId}`)?.value.trim();
   const description = document.getElementById(`edit-inventory-description-${invId}`)?.value.trim();
-  if (!name || !Number.isInteger(quantity) || quantity < 0) {
+  if (!name || quantity === null) {
     alert('Enter an item name and a whole-number quantity of zero or more.');
     return;
   }
 
-  const { error } = await sb.from('player_inventories')
-    .update({
-      item_name: name,
-      item_description: description,
-      item_value: value,
-      quantity,
-      image_url: getEditableImageValue('inventory', invId) || null
-    })
-    .eq('id', invId);
+  const error = await updateRow('player_inventories', invId, {
+    item_name: name,
+    item_description: description,
+    item_value: value,
+    quantity,
+    image_url: getEditableImageValue('inventory', invId) || null
+  });
   if (error) {
     alert(`Failed to save inventory item: ${error.message}`);
     return;
@@ -5433,11 +5475,6 @@ async function giveItemToSelectedPlayer(lootId) {
 window.giveItemToSelectedPlayer = giveItemToSelectedPlayer;
 
 async function removeInventoryItem(invId) {
-  const selector = document.getElementById('playerInventorySelector');
-  if (!isDM && selector?.value !== currentUser?.id) {
-    alert('You can only remove items from your own inventory.');
-    return;
-  }
   const { error } = await sb.from('player_inventories').delete().eq('id', invId);
   if (error) {
     alert("Failed to remove item: " + error.message);
@@ -5611,7 +5648,7 @@ async function addLootItem() {
   } else {
     await loadLoot();
     if (data && data.length > 0) {
-      setTimeout(() => toggleInlineEdit('loot', data[0].id), 50);
+      setTimeout(() => toggleLootItemEdit(data[0].id), 50);
     }
   }
 }
@@ -5619,17 +5656,16 @@ async function addLootItem() {
 async function saveInlineLootEdit(itemId) {
   if (!isDM) return;
   const name = document.getElementById(`edit-loot-name-${itemId}`)?.value.trim();
-  const quantityInput = document.getElementById(`edit-loot-qty-${itemId}`)?.value.trim();
-  const quantity = Number(quantityInput);
+  const quantity = readQuantity(`edit-loot-quantity-${itemId}`);
   const value = document.getElementById(`edit-loot-value-${itemId}`)?.value.trim();
-  const description = document.getElementById(`edit-loot-desc-${itemId}`)?.value.trim();
+  const description = document.getElementById(`edit-loot-description-${itemId}`)?.value.trim();
 
-  if (!name || !Number.isInteger(quantity) || quantity < 0) {
+  if (!name || quantity === null) {
     alert('Enter an item name and a whole-number quantity of zero or more.');
     return;
   }
 
-  const { error } = await sb.from('loot').update({ name, quantity, value, description, image_url: getEditableImageValue('loot', itemId) || null }).eq('id', itemId);
+  const error = await updateRow('loot', itemId, { name, quantity, value, description, image_url: getEditableImageValue('loot', itemId) || null });
   if (error) alert("Failed to save: " + error.message);
   else loadLoot();
 }
@@ -5640,10 +5676,8 @@ function toggleInlineEdit(type, id) {
   const viewMode = card.querySelector(`.${type}-view-mode`);
   const editMode = card.querySelector(`.${type}-edit-mode`);
 
-  const isEditing = editMode.style.display !== 'none';
-  viewMode.style.display = isEditing ? 'block' : 'none';
-  editMode.style.display = isEditing ? 'none' : 'block';
-  if (type === 'character' && !isEditing) {
+  toggleEditMode(viewMode, editMode);
+  if (type === 'character' && editMode.style.display !== 'none') {
     editMode.querySelectorAll('.character-edit-section').forEach(section => {
       const heading = section.querySelector('h5')?.textContent.trim() || '';
       if (heading === 'Public Character Details') section.classList.add('character-edit-public-details');
@@ -5850,6 +5884,23 @@ function toggleInlineEdit(type, id) {
     await loadTableSection(tableName, `sub-${tableName}-container`, label);
   }
 
+  const tableSectionLabels = {
+    worldbook: 'Worldbook Entry',
+    encounters: 'Encounter',
+    lore: 'Lore Entry',
+    session_skeletons: 'Session Skeleton',
+    character_template_secrets: 'Template Character'
+  };
+
+  // Summaries, loot, and characters have their own card layouts; rendering them
+  // with the generic table cards would replace their forms with the wrong fields.
+  async function reloadTableView(tableName, containerId) {
+    if (tableName === 'session_summaries') await loadSummaries();
+    else if (tableName === 'loot') await loadLoot();
+    else if (tableName === 'characters') await loadCharacters();
+    else await loadTableSection(tableName, containerId, tableSectionLabels[tableName] || 'Entry');
+  }
+
   async function loadTableSection(tableName, containerId, addLabel) {
     let query = sb.from(tableName).select('*');
     if (tableName === 'session_summaries') {
@@ -5967,9 +6018,7 @@ function toggleInlineEdit(type, id) {
     if (!card) return;
     const viewMode = card.querySelector('.block-view-mode');
     const editMode = card.querySelector('.block-edit-mode');
-    const isEditing = editMode.style.display !== 'none';
-    viewMode.style.display = isEditing ? 'block' : 'none';
-    editMode.style.display = isEditing ? 'none' : 'block';
+    toggleEditMode(viewMode, editMode);
   }
 
   async function saveGenericInlineEdit(id, tableName, containerId) {
@@ -5978,9 +6027,9 @@ function toggleInlineEdit(type, id) {
     if (!titleEl || !bodyEl) return;
     const title = titleEl.value.trim();
     const body = bodyEl.value;
-    const { error } = await sb.from(tableName).update({ title, body, image_url: getEditableImageValue(`block-${tableName}`, id) || null }).eq('id', id);
+    const error = await updateRow(tableName, id, { title, body, image_url: getEditableImageValue(`block-${tableName}`, id) || null });
     if (error) alert("Error updating entry: " + error.message);
-    else loadTableSection(tableName, containerId, tableName);
+    else await reloadTableView(tableName, containerId);
   }
 
   function adjustHP(id, amount) {
@@ -6034,8 +6083,7 @@ function toggleInlineEdit(type, id) {
       .eq('id', id);
     if (updateError) {
       alert(`Failed to update visibility: ${updateError.message}`);
-      if (tableName === 'session_summaries') await loadSummaries();
-      else await loadTableSection(tableName, containerId, tableName);
+      await reloadTableView(tableName, containerId);
       return;
     }
 
@@ -6049,8 +6097,7 @@ function toggleInlineEdit(type, id) {
       alert('Visibility was not changed. Confirm the DM update policy and visibility migration are applied in Supabase.');
     }
 
-    if (tableName === 'session_summaries') await loadSummaries();
-    else await loadTableSection(tableName, containerId, tableName);
+    await reloadTableView(tableName, containerId);
   }
 
   async function addTableBlock(tableName, containerId, addLabel) {
@@ -6079,11 +6126,7 @@ function toggleInlineEdit(type, id) {
     if (error) {
       alert("Error deleting entry: " + error.message);
     } else {
-      // Session summaries have a dedicated renderer (including images,
-      // secrets, dates, and markdown). Do not replace it with the generic
-      // restricted-table renderer after a delete.
-      if (tableName === 'session_summaries') await loadSummaries();
-      else await loadTableSection(tableName, containerId, tableName);
+      await reloadTableView(tableName, containerId);
     }
   }
 
@@ -6169,18 +6212,33 @@ function restoreMdSelection(id, editor) {
 }
 
 function markdownFromHtml(root) {
+  const blockTags = new Set(['P', 'DIV', 'UL', 'OL', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'BLOCKQUOTE', 'PRE', 'HR', 'TABLE', 'SECTION', 'ARTICLE']);
+  const isElement = node => node.nodeType === Node.ELEMENT_NODE;
+  const isList = node => isElement(node) && (node.tagName === 'UL' || node.tagName === 'OL');
+  const isBlock = node => isElement(node) && blockTags.has(node.tagName);
+  const inlineAll = nodes => Array.from(nodes).map(inline).join('');
+
+  // Markdown ignores "**word **", so keep surrounding spaces outside the markers.
+  function wrap(marker, content) {
+    const [, before, text, after] = content.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    return text ? `${before}${marker}${text}${marker}${after}` : content;
+  }
+
   function inline(node) {
     if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || '';
-    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+    if (!isElement(node)) return '';
     const tag = node.tagName.toLowerCase();
-    const content = Array.from(node.childNodes).map(inline).join('');
+    if (tag === 'style' || tag === 'script') return '';
+    const content = inlineAll(node.childNodes);
     if (tag === 'br') return '\n';
-    if (tag === 'strong' || tag === 'b') return `**${content}**`;
-    if (tag === 'em' || tag === 'i') return `*${content}*`;
-    if (tag === 'del' || tag === 's' || tag === 'strike') return `~~${content}~~`;
-    if (tag === 'code') return `\`${content}\``;
+    if (tag === 'strong' || tag === 'b') return wrap('**', content);
+    if (tag === 'em' || tag === 'i') return wrap('*', content);
+    if (tag === 'del' || tag === 's' || tag === 'strike') return wrap('~~', content);
+    if (tag === 'code') return content ? `\`${content}\`` : '';
     if (tag === 'a') return `[${content}](${node.getAttribute('href') || ''})`;
     if (tag === 'img') return `![${node.getAttribute('alt') || ''}](${node.getAttribute('src') || ''})`;
+    if (tag === 'input' && node.type === 'checkbox') return node.hasAttribute('checked') ? '[x] ' : '[ ] ';
+    if (['u', 'sup', 'sub', 'mark', 'small', 'kbd'].includes(tag)) return content ? `<${tag}>${content}</${tag}>` : '';
     // Preserve coloured text as inline HTML so it round-trips through save/load.
     if (tag === 'font') {
       const color = node.getAttribute('color');
@@ -6188,6 +6246,9 @@ function markdownFromHtml(root) {
       return content;
     }
     if (tag === 'span') {
+      // Hand-written spoilers must stay hidden after an edit.
+      const spoilerClass = ['spoiler', 'spoiler-mask'].find(name => node.classList.contains(name));
+      if (spoilerClass) return `<span class="${spoilerClass}">${content}</span>`;
       const style = node.getAttribute('style') || '';
       const colorMatch = style.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
       if (colorMatch) return `<span style="color:${escapeHtml(colorMatch[1].trim())}">${content}</span>`;
@@ -6196,38 +6257,70 @@ function markdownFromHtml(root) {
     return content;
   }
 
-  function listMarkdown(list, depth) {
-    return Array.from(list.children).filter(item => item.tagName === 'LI').map((item, index) => {
-      const nestedLists = Array.from(item.children).filter(child => child.tagName === 'UL' || child.tagName === 'OL');
-      const itemText = Array.from(item.childNodes)
-        .filter(child => !(child.nodeType === Node.ELEMENT_NODE && ['UL', 'OL'].includes(child.tagName)))
-        .map(inline).join('').trim();
-      const marker = list.tagName === 'OL' ? `${index + 1}.` : '-';
-      const nested = nestedLists.map(child => listMarkdown(child, depth + 1)).join('');
-      return `${'  '.repeat(depth)}${marker} ${itemText}\n${nested}`;
+  function listMarkdown(list, indent = '') {
+    let number = list.tagName === 'OL' ? (list.start || 1) : 0;
+    return Array.from(list.children).map(item => {
+      // Browsers can nest an indented list directly inside its parent list.
+      if (isList(item)) return listMarkdown(item, `${indent}  `);
+      if (item.tagName !== 'LI') return '';
+      const marker = list.tagName === 'OL' ? `${number++}.` : '-';
+      const childIndent = indent + ' '.repeat(marker.length + 1);
+      const children = Array.from(item.childNodes);
+      const itemText = inlineAll(children.filter(child => !isList(child))).trim().replace(/\n+/g, `\n${childIndent}`);
+      const nested = children.filter(isList).map(child => listMarkdown(child, childIndent)).join('');
+      return `${indent}${marker} ${itemText}\n${nested}`;
     }).join('');
   }
 
-  function block(node) {
-    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || '';
-    if (node.nodeType !== Node.ELEMENT_NODE) return '';
-    const tag = node.tagName.toLowerCase();
-    if (node.classList.contains('empty-note')) return '';
-    if (tag === 'ul' || tag === 'ol') return `${listMarkdown(node, 0)}\n`;
-    if (/^h[1-6]$/.test(tag)) return `${'#'.repeat(Number(tag[1]))} ${Array.from(node.childNodes).map(inline).join('').trim()}\n\n`;
-    if (tag === 'blockquote') return `${Array.from(node.childNodes).map(block).join('').trim().split('\n').map(line => `> ${line}`).join('\n')}\n\n`;
-    if (tag === 'pre') return `\`\`\`\n${node.textContent || ''}\n\`\`\`\n\n`;
-    if (tag === 'p' || tag === 'div') {
-      const content = Array.from(node.childNodes).map(child =>
-        child.nodeType === Node.ELEMENT_NODE && ['UL', 'OL'].includes(child.tagName) ? `\n${block(child)}` : inline(child)
-      ).join('');
-      return content.trim() ? `${content}\n\n` : '';
-    }
-    return inline(node);
+  function tableMarkdown(table) {
+    const rows = Array.from(table.rows).map(row => Array.from(row.cells).map(cell =>
+      inlineAll(cell.childNodes).trim().replace(/\|/g, '\\|').replace(/\n+/g, '<br>')));
+    if (!rows.length) return '';
+    const line = cells => `| ${cells.join(' | ')} |`;
+    return `${[line(rows[0]), line(rows[0].map(() => '---')), ...rows.slice(1).map(line)].join('\n')}\n\n`;
   }
 
-  return Array.from(root.childNodes).map(block).join('')
-    .replace(/\u00a0/g, ' ')
+  function block(node) {
+    const tag = node.tagName.toLowerCase();
+    if (node.classList.contains('empty-note')) return '';
+    if (isList(node)) return `${listMarkdown(node)}\n`;
+    if (/^h[1-6]$/.test(tag)) {
+      const heading = inlineAll(node.childNodes).trim().replace(/\n+/g, ' ');
+      return heading ? `${'#'.repeat(Number(tag[1]))} ${heading}\n\n` : '';
+    }
+    if (tag === 'blockquote') return `${blocks(node.childNodes).trim().split('\n').map(line => `> ${line}`).join('\n')}\n\n`;
+    if (tag === 'pre') {
+      const language = node.querySelector('code')?.className.match(/language-(\S+)/)?.[1] || '';
+      return `\`\`\`${language}\n${(node.textContent || '').replace(/\n$/, '')}\n\`\`\`\n\n`;
+    }
+    if (tag === 'hr') return '---\n\n';
+    if (tag === 'table') return tableMarkdown(node);
+    return blocks(node.childNodes);
+  }
+
+  // Loose text sitting next to a block is its own paragraph; browsers create
+  // that shape when a field is cleared and typed into again.
+  function blocks(nodes) {
+    let output = '';
+    let run = '';
+    const flush = () => {
+      if (run.trim()) output += `${run.trim()}\n\n`;
+      run = '';
+    };
+    Array.from(nodes).forEach(node => {
+      if (isBlock(node)) {
+        flush();
+        output += block(node);
+      } else {
+        run += inline(node);
+      }
+    });
+    flush();
+    return output;
+  }
+
+  return blocks(root.childNodes)
+    .replace(/ /g, ' ')
     .replace(/\n{3,}/g, '\n\n')
     .replace(/^\n+/, '')
     .replace(/\n+$/, '');
@@ -6667,6 +6760,11 @@ async function saveInlineCharacterEdit(charId) {
 
   if (!bioEl || !publicBioEl || (isDM && !nameEl)) return;
 
+  if (isDM && !nameEl.value.trim()) {
+    alert('Enter a character name before saving.');
+    return;
+  }
+
   const updateData = {
     bio: bioEl.value,
     public_bio: publicBioEl.value,
@@ -6707,9 +6805,7 @@ async function saveInlineCharacterEdit(charId) {
     }
   }
 
-  const { error } = await sb.from('characters')
-    .update(updateData)
-    .eq('id', charId);
+  const error = await updateRow('characters', charId, updateData);
 
   if (error) {
     alert("Failed to save character: " + error.message);
@@ -7645,9 +7741,7 @@ function getEditableImageValue(scope, id) {
     if (!card) return;
     const view = card.querySelector('.npc-view-mode');
     const edit = card.querySelector('.npc-edit-mode');
-    const isEditing = edit.style.display !== 'none';
-    view.style.display = isEditing ? 'block' : 'none';
-    edit.style.display = isEditing ? 'none' : 'block';
+    toggleEditMode(view, edit);
   }
 
   async function saveNpcEdit(encodedId) {
@@ -7706,7 +7800,7 @@ function getEditableImageValue(scope, id) {
       updatedNpc.death_save_successes = 0;
       updatedNpc.death_save_failures = 0;
     }
-    const { error } = await sb.from('npcs').update(updatedNpc).eq('id', original.id);
+    const error = await updateRow('npcs', original.id, updatedNpc);
     if (error) {
       errorEl.textContent = `Failed to save NPC: ${error.message}`;
       errorEl.style.display = 'block';

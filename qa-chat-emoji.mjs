@@ -151,7 +151,7 @@ export default async function run(page) {
       return {
         update: (payload) => {
           updated = payload;
-          return { eq: () => ({ eq: async () => ({ error: null }) }) };
+          return { eq: () => ({ eq: () => ({ select: async () => ({ data: [{ id: 999 }], error: null }) }) }) };
         }
       };
     };

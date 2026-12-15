@@ -1,566 +1,508 @@
-const LIBRARY_STARTER_BOOKS = [
-  { id: 'starter-arcane', title: 'Principles of the Arcane', author: 'Elthizar Adventurer Academy', collection: 'library', color: '#5a4290', body: 'An introduction to magical theory for first years.\n\nMagic is not a gift; it is a grammar. Every spell is a sentence spoken in the language beneath the world. This text covers the Weave, the schools of magic, spell levels, wild magic, ritual magic, and scribing spell scrolls.\n\nThe oldest sources leave gaps around the ninth school and the six who stood in the circle. A student note in the library copy reads: “Everything that’s missing is missing from the same hundred years.”' },
-  { id: 'starter-beasts', title: 'Vanished Beasts', author: 'Orsolya Fenwright', collection: 'library', color: '#2b4a52', body: 'A catalogue of vanished creatures of Nocturne, with sketches by the author.\n\nThe Lanternwing Moth · The Tidecaller Whale · The Starhorn Elk · The Ashback Tortoise · The Glasswing Drake · The Riverglass Otter · The Hushwolf · The Mirrorscale Serpent · The Cloudstrider · The Hearthbird.\n\nThe creatures vanished in the same rough age. Their remains look far younger than they should, and every one appears in sailors’ tales of lands beyond the sea, lands that do not exist.' },
-  { id: 'starter-primer', title: "A Child's Primer of Lullabies", author: 'Gathered by Wenna Hollis', collection: 'library', color: '#7c5f8f', body: 'Songs for small ones at the edge of sleep, gathered from the cradles of Nocturne.\n\nMoss for a pillow and moonlight for sheet,\ndew on the clover and dew on your feet.\nWings folded in, little one, wings folded tight,\nthe willows will watch you the whole of the night.\n\nThese songs come from fey cradles in Kirael, warm sand in Vardok, stilt houses on the Ember Isles, and the misty dormitories of Elthizar.' },
-  { id: 'starter-ledger', title: 'The Wild Court Ledger', author: 'Volume the Ninth', collection: 'world', color: '#2f5a45', body: 'A true account of gifts given and received by the Court of Kirael, with notes on visits and courtesies.\n\nThe fey court records every gift, because among the fey a gift that goes unrecorded becomes a debt that goes unpaid. A promise is a gift. Write it down. What His Majesty asks to be left out is left out. The Office obeys.\n\nThe entries record gifts between King Oberon and Lord Azareth, a mortal noble of the western plains, and the promise to stand as guardian to Azareth’s daughter.' },
-  { id: 'starter-tide', title: "The Captain's Log of the Gray Tide", author: 'Captain Odran Pell, master', collection: 'world', color: '#55656f', body: 'Out of Umbra, bound west, past the Last Buoy.\n\nThe log was found aboard a hull drifting off the Ember Isles. There was no crew. The book was dry. The shipwrights judged its timber over a hundred years old; the paint was fresh.\n\nThe captain sailed west for thirteen days and returned to the Ember Isles from the east. Each crossing brought him to a different year. His final entry reads: “There is no west. There is no east either, not really. There is only here.”' },
-  { id: 'starter-remedies', title: 'Recipes and Remedies', author: 'The Herb Wives of Zenith', collection: 'world', color: '#7a5a33', body: 'For kitchen and stillroom. Third edition, revised and enlarged.\n\nIncludes honeyed moss bread, Sylph Woods tea for sleeplessness, frost-bite salve, fever-willow draught, calendula wash, and honey-ember chicken wings. The handwritten margins warn: “The cold comes up from BELOW. It doesn’t stop at the door.”\n\nA later note is signed C.W.: “I wrote all of this down last time too. I hope you read it sooner this time.”' },
-  { id: 'starter-diary', title: 'A Worn Leather Journal', author: 'O.', collection: 'world', color: '#5a3b2a', body: 'If found, return to no one.\n\nThe journal tells of a house at the edge of nothing, a lost silver locket, time stopping for three breaths, and a voice that is “good company, which is the worst thing I can say about it.”\n\nIts last plea: “My love, if this finds you, I am sorry for all of it. Bring the moon home.”' },
-  { id: 'starter-heroes', title: 'Heroes of the First Sealing', author: 'Aldous Wrenfield, chronicler', collection: 'library', color: '#4a357a', body: 'What is known, and what is not, of the six who stood in the circle.\n\nBefore the kingdoms, there was a thing that had no name. Under it, people woke, worked, ate and slept exactly as they were told. The six drew a circle and stood in it. When it was over, the thing was sealed, held, waiting.\n\nThe price of the sealing was the memory of it. The oldest rolls leave space for the six names. In every copy found, the space is empty.' },
-  { id: 'starter-wild', title: 'On Wild Magic and Its Perils', author: 'Magistra Ilse Varrow', collection: 'library', color: '#3a2463', body: 'A practical guide for the gifted and those who live near them.\n\nMost magic is learned. Wild magic is had. It answers the caster’s heart before it answers their will. That is its gift, and its problem.\n\nLearn your triggers. Steady the body first: breath, then shoulders, then hands. Practise small spells often, and great spells rarely. Keep a friend nearby who knows what to do.' }
-];
+// The shelf and the page-turning reader live in library/library.js. This file
+// decides which books are on the shelf and gives the DM the tools to manage them.
+//
+// Until the DM runs the one-time setup, everyone sees the books bundled in
+// library/. After setup, Supabase is the only source, so "Private" is enforced
+// by the library_books read policy rather than by this page.
+const LIBRARY_VERSION = '20261215-books';
+const LIBRARY_BUCKET = 'library-covers';
+// An image because the bucket only accepts images. Its presence means "setup is done".
+const LIBRARY_MARKER = 'setup/library-ready.svg';
+const LIBRARY_LOCAL_KEY = 'nocturne-library-books';
 const LIBRARY_COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp', 'image/tiff', 'image/heic', 'image/heif', 'image/svg+xml'];
-function paginateLibraryText(body, limit = 950) {
-  const pages = [];
-  String(body || '').split(/\n\s*\n/).filter(Boolean).forEach(block => {
-    if (block.length <= limit) {
-      pages.push(block);
-      return;
-    }
-    let remaining = block;
-    while (remaining.length > limit) {
-      let cut = remaining.lastIndexOf(' ', limit);
-      if (cut < limit * 0.6) cut = limit;
-      pages.push(remaining.slice(0, cut));
-      remaining = remaining.slice(cut).trimStart();
-    }
-    if (remaining) pages.push(remaining);
-  });
-  return pages.length ? pages : ['This book has no written pages yet.'];
-}
-const LIBRARY_COVER_ART = {
-  'starter-arcane': '<circle cx="50" cy="50" r="39"/><circle cx="50" cy="50" r="28"/><path d="M50 12L61 43L88 50L61 57L50 88L39 57L12 50L39 43Z"/><circle cx="50" cy="50" r="5" fill="currentColor"/>',
-  'starter-beasts': '<path d="M50 76V51M50 54Q40 30 18 23M37 39L25 40M29 31L26 17M50 54Q60 30 82 23M63 39L75 40M71 31L74 17"/><path d="M40 77Q50 65 60 77L66 91H34Z"/>',
-  'starter-primer': '<path d="M54 15A31 31 0 1 0 82 67A25 25 0 1 1 54 15Z"/><path d="M24 79Q50 91 76 79M28 79V86M72 79V86"/><path d="M77 21L80 28L87 31L80 34L77 41L74 34L67 31L74 28Z" fill="currentColor"/>',
-  'starter-ledger': '<circle cx="50" cy="52" r="32"/><path d="M50 19C42 37 42 67 50 85M50 19C58 37 58 67 50 85M19 52H81M28 31Q50 43 72 31M28 73Q50 61 72 73"/><path d="M50 37L56 47L68 49L59 57L61 69L50 63L39 69L41 57L32 49L44 47Z"/>',
-  'starter-tide': '<circle cx="50" cy="50" r="36"/><path d="M50 18V82M18 50H82M27 27L73 73M73 27L27 73"/><path d="M50 20L57 47L50 43L43 47Z" fill="currentColor"/><path d="M19 68Q30 60 41 68T63 68T85 68M19 78Q30 70 41 78T63 78T85 78"/>',
-  'starter-remedies': '<path d="M30 55H70L66 78Q50 89 34 78Z"/><path d="M40 55Q37 43 50 39Q63 43 60 55M50 39V19M50 34Q37 32 34 22Q46 21 50 30M51 31Q58 20 70 22Q67 33 51 36"/><path d="M42 67H58"/>',
-  'starter-diary': '<path d="M59 16A31 31 0 1 0 83 68A24 24 0 1 1 59 16Z"/><path d="M25 79Q47 64 69 44M29 77L24 69L37 70M48 59L52 69M57 51L66 55"/><circle cx="76" cy="25" r="2" fill="currentColor"/>',
-  'starter-heroes': '<circle cx="50" cy="50" r="39"/><path d="M50 14L60 40L86 50L60 60L50 86L40 60L14 50L40 40Z M50 23L67 68L23 43H77L33 68Z"/><circle cx="50" cy="50" r="5" fill="currentColor"/>',
-  'starter-wild': '<circle cx="50" cy="50" r="39"/><path d="M50 50C51 42 63 42 64 52C66 65 49 72 38 63C24 51 33 31 49 27C68 22 82 39 76 58C70 79 42 85 25 70"/><path d="M50 12L54 24L66 28L54 32L50 44L46 32L34 28L46 24Z"/>'
+const LIBRARY_MAX_IMAGE = 10 * 1024 * 1024;
+
+const libraryTitleKey = title => String(title || '').trim().toLowerCase();
+// index.html declares `const sb`, which is not a property of window.
+const libraryClient = () => {
+  const client = window.sb || (typeof sb !== 'undefined' ? sb : null);
+  return client && window.currentUserId && window.currentUserId !== 'dev-user' ? client : null;
 };
-const libraryCoverArt = book => LIBRARY_COVER_ART[book.id] || '';
 
-function NativeAlexiosLibrary() {
-  const mountRef = React.useRef(null);
-  const [loadError, setLoadError] = React.useState('');
+async function libraryFetch(path, kind) {
+  // Relative on purpose: the live site is served from /nocturne-wiki/, not the domain root.
+  const response = await fetch(`${path}?v=${LIBRARY_VERSION}`);
+  if (!response.ok) throw new Error(`Could not load ${path} (${response.status}).`);
+  return kind === 'json' ? response.json() : response.text();
+}
 
+async function librarySetupDone(client) {
+  const url = client.storage.from(LIBRARY_BUCKET).getPublicUrl(LIBRARY_MARKER).data.publicUrl;
+  const response = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store' });
+  if (response.ok) return true;
+  if (response.status === 400 || response.status === 404) return false;
+  throw new Error('Could not check the library setup.');
+}
+
+async function uploadLibraryImage(client, folder, file) {
+  const extension = ((file.type.split('/')[1] || 'jpg').replace('svg+xml', 'svg').replace('jpeg', 'jpg')).replace(/[^a-z0-9]/gi, '');
+  const path = `${folder}/${crypto.randomUUID()}.${extension}`;
+  const { error } = await client.storage.from(LIBRARY_BUCKET).upload(path, file, { cacheControl: '3600', upsert: false, contentType: file.type });
+  if (error) throw new Error(`Picture upload failed: ${error.message}`);
+  return { path, url: client.storage.from(LIBRARY_BUCKET).getPublicUrl(path).data.publicUrl };
+}
+
+function readLibraryFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read that file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function checkLibraryImage(file) {
+  if (!LIBRARY_COVER_TYPES.includes(file.type)) throw new Error('Unsupported picture type. Use JPEG, PNG, WebP, GIF, AVIF, BMP, or SVG.');
+  if (file.size > LIBRARY_MAX_IMAGE) throw new Error('Pictures must be smaller than 10 MB.');
+  const url = await readLibraryFile(file);
+  await new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = resolve;
+    image.onerror = () => reject(new Error('This browser cannot display that picture. Save it as a JPEG or PNG and try again.'));
+    image.src = url;
+  });
+  return url;
+}
+
+// Pulls title, author, cover and embedded pictures out of an imported book file.
+async function parseLibraryFile(file) {
+  let text = await file.text();
+  const meta = {};
+  const front = /^---\s*\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n|$)/.exec(text);
+  if (front) {
+    front[1].split(/\r?\n/).forEach(line => {
+      const match = /^([a-zA-Z_]+)\s*:\s*(.*)$/.exec(line);
+      if (match) meta[match[1].toLowerCase()] = match[2].replace(/^["']|["']$/g, '').trim();
+    });
+    text = text.slice(front[0].length);
+  }
+  const found = [];
+  text = text.replace(/!\[([^\]]*)\]\((data:image\/[a-z0-9.+-]+;base64,[^)\s]+)\)/gi, (match, alt, data) => {
+    found.push({ alt, data });
+    return `![${alt}](picture-${found.length})`;
+  });
+  const pictures = {};
+  let cover = null;
+  for (let index = 0; index < found.length; index += 1) {
+    const { alt, data } = found[index];
+    const name = `picture-${index + 1}`;
+    const blob = await (await fetch(data)).blob();
+    if (!cover && /^cover\b/i.test(alt)) {
+      cover = { file: blob, preview: data };
+      text = text.replace(`![${alt}](${name})`, () => '');
+    } else {
+      pictures[name] = { file: blob, preview: data };
+    }
+  }
+  const heading = /^#\s+(.+)$/m.exec(text);
+  const fileName = file.name.replace(/\.(md|markdown|txt)$/i, '').replace(/_/g, ' ').trim();
+  return { title: meta.title || (heading && heading[1].trim()) || fileName || 'Imported Book', author: meta.author || '', body: text.trim(), cover, pictures };
+}
+
+const fillLibraryPictures = (body, pictures, key) => body.replace(/\]\((picture-\d+)\)/g, (match, name) => pictures[name] ? `](${pictures[name][key]})` : match);
+
+function scopeLibraryRules(rules, rootSelector) {
+  Array.from(rules || []).forEach(rule => {
+    if (rule.type === CSSRule.STYLE_RULE) {
+      rule.selectorText = rule.selectorText.split(',').map(selector => {
+        const trimmed = selector.trim();
+        const root = trimmed.replace(/(^|[\s>+~])(?:html|body|:root)(?=$|[,\s.#:[>+~])/g, `$1${rootSelector}`);
+        return root === trimmed ? `${rootSelector} ${trimmed}` : root;
+      }).join(', ');
+    } else if (rule.cssRules && rule.type !== CSSRule.KEYFRAMES_RULE) {
+      scopeLibraryRules(rule.cssRules, rootSelector);
+    }
+  });
+}
+
+let libraryAssets = null;
+function loadLibraryAssets() {
+  if (!libraryAssets) {
+    libraryAssets = (async () => {
+      const [css, manifest] = await Promise.all([
+        libraryFetch('library/library.css'),
+        libraryFetch('library/books.json', 'json'),
+        new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = `library/library.js?v=${LIBRARY_VERSION}`;
+          script.onload = resolve;
+          script.onerror = () => reject(new Error('Could not load the library reader.'));
+          document.head.appendChild(script);
+        })
+      ]);
+      const fonts = document.createElement('link');
+      fonts.rel = 'stylesheet';
+      fonts.href = 'https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500;1,600&family=Gelasio:ital,wght@0,400;0,600;1,400&family=IM+Fell+English:ital@0;1&family=Kalam:wght@400&display=swap';
+      document.head.appendChild(fonts);
+      const style = document.createElement('style');
+      style.textContent = css;
+      document.head.appendChild(style);
+      scopeLibraryRules(style.sheet.cssRules, '#alexios-native-root');
+      return manifest;
+    })();
+    libraryAssets.catch(() => { libraryAssets = null; });
+  }
+  return libraryAssets;
+}
+
+// The reader owns everything inside this element, so React must never re-render it.
+const AlexiosShelf = React.memo(function AlexiosShelf({ rootRef }) {
+  return h('div', { id: 'alexios-native-root', ref: rootRef });
+}, () => true);
+
+function LibraryEditor({ book, onClose, onSaved }) {
+  const [title, setTitle] = React.useState(book.title || '');
+  const [author, setAuthor] = React.useState(book.author || '');
+  const [body, setBody] = React.useState(book.body || '');
+  const [collection, setCollection] = React.useState(book.collection === 'world' ? 'world' : 'library');
+  const [isPublic, setIsPublic] = React.useState(book.id ? book.visible_to_players !== false : false);
+  // null = keep the current cover, { remove: true } = no cover, otherwise a new file
+  const [cover, setCover] = React.useState(null);
+  const [pictures, setPictures] = React.useState({});
+  const [showPreview, setShowPreview] = React.useState(false);
+  const [error, setError] = React.useState('');
+  const [note, setNote] = React.useState('');
+  const [saving, setSaving] = React.useState(false);
+  const [dirty, setDirty] = React.useState(false);
+  const textRef = React.useRef(null);
+  const edit = setter => value => { setDirty(true); setter(value); };
+
+  const requestClose = () => {
+    if (saving) return;
+    if (dirty && !window.confirm('Close without saving your changes?')) return;
+    onClose();
+  };
   React.useEffect(() => {
-    let active = true;
-    const styles = [];
-    const links = [];
-    const rootSelector = '#alexios-native-root';
+    const onKey = event => { if (event.key === 'Escape') requestClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
-    function scopeRules(rules) {
-      Array.from(rules || []).forEach(rule => {
-        if (rule.type === CSSRule.STYLE_RULE) {
-          rule.selectorText = rule.selectorText.split(',').map(selector => {
-            const trimmed = selector.trim();
-            const root = trimmed.replace(/(^|[\s>+~])(?:html|body|:root)(?=$|[,\s.#:[>+~])/g, `$1${rootSelector}`);
-            return root === trimmed ? `${rootSelector} ${trimmed}` : root;
-          }).join(', ');
-        } else if (rule.cssRules && rule.type !== CSSRule.KEYFRAMES_RULE) {
-          scopeRules(rule.cssRules);
-        }
-      });
+  async function withFile(event, action) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setError('');
+    setNote('');
+    try {
+      await action(file);
+      setDirty(true);
+    } catch (problem) {
+      setError(problem.message || 'Could not read that file.');
     }
+  }
 
-    async function mountOriginalLibrary() {
-      try {
-        const response = await fetch('/Alexios%20Library.html');
-        if (!response.ok) throw new Error('Could not load the original library.');
-        const source = await response.text();
-        if (!active || !mountRef.current) return;
-        const parsed = new DOMParser().parseFromString(source, 'text/html');
-        const root = mountRef.current;
-        const script = parsed.querySelector('script');
-        parsed.body.querySelectorAll('script').forEach(node => node.remove());
-        root.replaceChildren(...Array.from(parsed.body.childNodes));
+  const importFile = event => withFile(event, async file => {
+    if (file.size > 20 * 1024 * 1024) throw new Error('Book files must be smaller than 20 MB.');
+    if (body.trim() && !window.confirm('Replace the contents of this book with the imported file?')) return;
+    const parsed = await parseLibraryFile(file);
+    setTitle(current => current.trim() || parsed.title);
+    setAuthor(current => current.trim() || parsed.author);
+    setBody(parsed.body);
+    setPictures(parsed.pictures);
+    if (parsed.cover) setCover(parsed.cover);
+    setNote(`Imported ${file.name}. Review it, then save.`);
+  });
 
-        parsed.head.querySelectorAll('link[rel="stylesheet"]').forEach(link => {
-          const copy = document.createElement('link');
-          copy.rel = 'stylesheet';
-          copy.href = link.href;
-          document.head.appendChild(copy);
-          links.push(copy);
-        });
-        parsed.querySelectorAll('style').forEach(style => {
-          const copy = document.createElement('style');
-          copy.textContent = style.textContent;
-          document.head.appendChild(copy);
-          styles.push(copy);
-          try {
-            scopeRules(copy.sheet.cssRules);
-          } catch (error) {
-            console.warn('Could not scope an Alexios Library style rule:', error);
-          }
-        });
+  const pickCover = event => withFile(event, async file => setCover({ file, preview: await checkLibraryImage(file) }));
 
-        const layout = document.createElement('style');
-        layout.textContent = `
-          #alexios-native-root{display:block;width:100%;min-height:100%;background:var(--theme-main-bg,#140e24);color:var(--theme-text,#efe9f8)}
-          #alexios-native-root #shelfView{width:100%;max-width:none;min-height:100%;margin:0;padding:clamp(22px,4vw,44px) max(3vw,16px) 48px}
-          #alexios-native-root #readerView{width:100%;min-height:100dvh}
-        `;
-        document.head.appendChild(layout);
-        styles.push(layout);
+  const addPicture = event => withFile(event, async file => {
+    const preview = await checkLibraryImage(file);
+    const used = [...Object.keys(pictures), ...(body.match(/picture-\d+/g) || [])].map(name => Number(name.slice(8)));
+    const name = `picture-${Math.max(0, ...used) + 1}`;
+    const at = textRef.current ? textRef.current.selectionStart : body.length;
+    setPictures(current => ({ ...current, [name]: { file, preview } }));
+    setBody(current => `${current.slice(0, at)}\n\n![Sketch](${name})\n\n${current.slice(at)}`);
+  });
 
-        if (!script) throw new Error('The original library script was not found.');
-        new Function(script.textContent)();
-      } catch (error) {
-        console.error('Could not mount the original library:', error);
-        if (active) setLoadError(error.message || 'Could not load the library.');
+  async function save(event) {
+    event.preventDefault();
+    const client = libraryClient();
+    if (!client || !window.currentUserIsDM) { setError('Sign in as the DM to save books.'); return; }
+    if (!title.trim()) { setError('Give the book a title.'); return; }
+    setSaving(true);
+    setError('');
+    const uploaded = [];
+    try {
+      const row = { title: title.trim(), author: author.trim(), collection, visible_to_players: isPublic };
+      if (cover?.file) {
+        const saved = await uploadLibraryImage(client, 'covers', cover.file);
+        uploaded.push(saved.path);
+        row.cover_url = saved.url;
+        row.cover_path = saved.path;
+      } else if (cover?.remove) {
+        row.cover_url = null;
+        row.cover_path = null;
       }
+      const links = {};
+      for (const [name, picture] of Object.entries(pictures)) {
+        if (!body.includes(`](${name})`)) continue;
+        const saved = await uploadLibraryImage(client, 'pictures', picture.file);
+        uploaded.push(saved.path);
+        links[name] = { url: saved.url };
+      }
+      row.body = fillLibraryPictures(body, links, 'url').trim();
+      const table = client.from('library_books');
+      const { data, error: saveError } = book.id
+        ? await table.update(row).eq('id', book.id).select().maybeSingle()
+        : await table.insert({ ...row, sort_order: book.sort_order || 0, created_by: window.currentUserId }).select().maybeSingle();
+      if (saveError) throw new Error(saveError.message);
+      if (!data) throw new Error('Nothing was saved. Check that this account has the dm role in Supabase.');
+      if (cover && book.cover_path) await client.storage.from(LIBRARY_BUCKET).remove([book.cover_path]);
+      onSaved(`Saved “${row.title}” as ${isPublic ? 'public' : 'private'}.`);
+    } catch (problem) {
+      if (uploaded.length) client.storage.from(LIBRARY_BUCKET).remove(uploaded).catch(() => {});
+      setError(problem.message || 'Could not save the book.');
+      setSaving(false);
     }
+  }
 
-    mountOriginalLibrary();
-    return () => {
-      active = false;
-      styles.forEach(style => style.remove());
-      links.forEach(link => link.remove());
-      if (mountRef.current) mountRef.current.replaceChildren();
-    };
-  }, []);
-
-  return h('div', null,
-    loadError && h('p', { className: 'empty-note', role: 'alert' }, loadError),
-    h('div', { id: 'alexios-native-root', ref: mountRef })
+  const coverImage = cover ? cover.preview : book.cover_url;
+  return h('div', { className: 'library-modal-backdrop' },
+    h('div', { className: 'library-modal', role: 'dialog', 'aria-modal': true, 'aria-label': book.id ? 'Edit book' : 'New book' },
+      h('h3', null, book.id ? `Edit “${book.title}”` : 'New book'),
+      h('form', { className: 'library-form', onSubmit: save },
+        h('div', { className: 'library-form-top' },
+          h('div', { className: 'library-cover-box' },
+            coverImage ? h('img', { src: coverImage, alt: 'Cover preview' }) : h('div', { className: 'library-no-cover' }, 'No cover. A plain one with the title will be drawn.'),
+            h('label', { className: 'btn btn-sm library-file' }, coverImage ? 'Change cover' : 'Upload cover', h('input', { type: 'file', name: 'cover', accept: 'image/*', onChange: pickCover })),
+            coverImage && h('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => edit(setCover)({ remove: true }) }, 'Remove cover')
+          ),
+          h('div', { className: 'library-fields' },
+            h('label', null, 'Title', h('input', { name: 'title', className: 'input-field', value: title, required: true, maxLength: 120, onChange: event => edit(setTitle)(event.target.value) })),
+            h('label', null, 'Author or source', h('input', { name: 'author', className: 'input-field', value: author, maxLength: 120, onChange: event => edit(setAuthor)(event.target.value) })),
+            h('label', null, 'Where it was found', h('select', { name: 'collection', className: 'input-field', value: collection, onChange: event => edit(setCollection)(event.target.value) },
+              h('option', { value: 'library' }, 'Alexios Library'), h('option', { value: 'world' }, 'Found in the world'))),
+            h('fieldset', { className: 'library-visibility' }, h('legend', null, 'Who can read it'),
+              h('label', null, h('input', { type: 'radio', name: 'visibility', checked: isPublic, onChange: () => edit(setIsPublic)(true) }), 'Public: every player'),
+              h('label', null, h('input', { type: 'radio', name: 'visibility', checked: !isPublic, onChange: () => edit(setIsPublic)(false) }), 'Private: only the DM'))
+          )
+        ),
+        h('div', { className: 'library-body-bar' },
+          h('strong', null, 'Contents'),
+          h('button', { type: 'button', className: 'btn btn-secondary btn-sm', 'aria-pressed': showPreview, onClick: () => setShowPreview(!showPreview) }, showPreview ? 'Back to writing' : 'Preview'),
+          !showPreview && h('label', { className: 'btn btn-secondary btn-sm library-file' }, 'Insert picture', h('input', { type: 'file', name: 'picture', accept: 'image/*', onChange: addPicture })),
+          h('label', { className: 'btn btn-secondary btn-sm library-file' }, 'Import .md file', h('input', { type: 'file', name: 'book_file', accept: '.md,.markdown,.txt,text/markdown,text/plain', onChange: importFile }))
+        ),
+        showPreview
+          ? h('div', { className: 'library-preview', dangerouslySetInnerHTML: { __html: window.renderLibraryMarkdown(fillLibraryPictures(body, pictures, 'preview')) } })
+          : h('textarea', { ref: textRef, name: 'body', className: 'input-field', 'aria-label': 'Book contents', value: body, onChange: event => edit(setBody)(event.target.value), placeholder: '# Title\n\n*A subtitle for the title page*\n\n---\n\n## Chapter One\n\nEach ## heading starts a new page.' }),
+        h('p', { className: 'library-hint' }, 'Markdown. Text above the first --- becomes the title page, and each ## heading starts a new page.'),
+        note && h('p', { className: 'library-note', role: 'status' }, note),
+        error && h('p', { className: 'library-error', role: 'alert' }, error),
+        h('div', { className: 'library-form-row' },
+          h('button', { type: 'button', className: 'btn btn-secondary', disabled: saving, onClick: requestClose }, 'Cancel'),
+          h('button', { type: 'submit', className: 'btn', disabled: saving }, saving ? 'Saving…' : 'Save book'))
+      )
+    )
   );
 }
 
 window.LibraryPage = function LibraryPage() {
-  const [books, setBooks] = React.useState([]);
-  const [loading, setLoading] = React.useState(true);
+  const rootRef = React.useRef(null);
+  const shelfRef = React.useRef(null);
+  const actionRef = React.useRef(null);
+  const loadRef = React.useRef(0);
+  const manifestRef = React.useRef([]);
+  const rowsRef = React.useRef([]);
+  const [isDM, setIsDM] = React.useState(false);
+  const [ready, setReady] = React.useState(null); // null until we know whether setup has been run
   const [status, setStatus] = React.useState('');
-  const [reader, setReader] = React.useState(null);
-  const [readerPage, setReaderPage] = React.useState(0);
-  const [libraryFilter, setLibraryFilter] = React.useState('all');
+  const [busy, setBusy] = React.useState(false);
   const [editor, setEditor] = React.useState(null);
-  const [importName, setImportName] = React.useState('');
-  const [importRevision, setImportRevision] = React.useState(0);
-  const [saving, setSaving] = React.useState(false);
-  const [coverPreview, setCoverPreview] = React.useState('');
-  const [authorFromFile, setAuthorFromFile] = React.useState('');
-  const isDM = !!window.currentUserIsDM;
-
-  React.useEffect(() => {
-    if (!editor) setCoverPreview('');
-  }, [editor]);
+  const [localBooks, setLocalBooks] = React.useState([]);
 
   const loadBooks = React.useCallback(async () => {
-    setLoading(true);
-    const sb = window.sb;
-    if (sb && window.currentUserId) {
-      try {
-        let query = sb.from('library_books')
-          .select('*')
-          .order('sort_order', { ascending: true })
-          .order('created_at', { ascending: false });
-        if (!window.currentUserIsDM) query = query.eq('visible_to_players', true);
-        const { data, error } = await query;
-        if (!error && Array.isArray(data)) {
-          const titles = new Set(data.map(book => String(book.title || '').trim().toLowerCase()));
-          setBooks([...data, ...LIBRARY_STARTER_BOOKS.filter(book => !titles.has(book.title.toLowerCase()))]);
-          setLoading(false);
-          return;
-        }
-        setStatus(error?.message || 'Could not load the library.');
-      } catch (_) {
-        setStatus('Could not load the library.');
-      }
-    }
-
+    const turn = ++loadRef.current;
+    const current = () => turn === loadRef.current;
     try {
-      const local = JSON.parse(window.localStorage.getItem('nocturne-library-books') || '[]');
-      const visibleLocal = isDM ? local : local.filter(book => book.visible_to_players !== false);
-      const titles = new Set(visibleLocal.map(book => String(book.title || '').trim().toLowerCase()));
-      setBooks([...visibleLocal, ...LIBRARY_STARTER_BOOKS.filter(book => !titles.has(book.title.toLowerCase()))]);
-    } catch (_) {
-      setBooks(LIBRARY_STARTER_BOOKS);
+      const manifest = await loadLibraryAssets();
+      if (!rootRef.current) return;
+      manifestRef.current = manifest;
+      if (!shelfRef.current) shelfRef.current = window.mountAlexiosLibrary(rootRef.current, (action, row) => actionRef.current(action, row));
+      const client = libraryClient();
+      const dm = !!client && !!window.currentUserIsDM;
+      setIsDM(dm);
+      if (!window.currentUserId) { // signed out: leave nothing from the last account behind
+        rowsRef.current = [];
+        setReady(null);
+        setStatus('');
+        setEditor(null);
+        shelfRef.current.setBooks([]);
+        return;
+      }
+      let rows = [];
+      let done = false;
+      if (client) {
+        const [result, setup] = await Promise.all([
+          client.from('library_books').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
+          librarySetupDone(client)
+        ]);
+        if (result.error) throw new Error(result.error.message);
+        rows = result.data || [];
+        done = setup;
+      }
+      if (!current()) return;
+      rowsRef.current = rows;
+      setReady(done);
+
+      const used = new Set();
+      const styles = new Map(manifest.map(item => [libraryTitleKey(item.title), item]));
+      const books = rows.map(row => {
+        const style = styles.get(libraryTitleKey(row.title));
+        const id = style && !used.has(style.id) ? style.id : `db-${row.id}`;
+        used.add(id);
+        return {
+          ...(style || { c1: row.color || '#4a357a' }), id, title: row.title, author: row.author || '', body: row.body || '',
+          coverUrl: row.cover_url || '', tags: [row.collection === 'world' ? 'world' : 'lib'], isPublic: row.visible_to_players !== false, row
+        };
+      });
+      if (!done) {
+        const titles = new Set(rows.map(row => libraryTitleKey(row.title)));
+        manifest.filter(item => !titles.has(libraryTitleKey(item.title))).forEach(item => books.push({
+          ...item, coverUrl: item.cover, tags: [item.collection === 'world' ? 'world' : 'lib'], loadBody: () => libraryFetch(item.file)
+        }));
+      }
+      shelfRef.current.setBooks(books, { canManage: dm && done, emptyText: dm ? 'The shelves are empty. Choose “New book” to add one.' : 'The shelves are empty for now. Check back after the next session.' });
+
+      let local = [];
+      try { local = JSON.parse(window.localStorage.getItem(LIBRARY_LOCAL_KEY) || '[]'); } catch (_) { /* unreadable */ }
+      setLocalBooks(dm && done && Array.isArray(local) ? local.filter(book => book && book.title) : []);
+    } catch (error) {
+      console.error('Library:', error);
+      if (current()) setStatus(`The library could not be loaded: ${error.message || error}`);
     }
-    setLoading(false);
-  }, [isDM]);
+  }, []);
 
   React.useEffect(() => {
     loadBooks();
+    window.addEventListener('nocturne-auth-changed', loadBooks);
+    return () => window.removeEventListener('nocturne-auth-changed', loadBooks);
   }, [loadBooks]);
 
-  React.useEffect(() => {
-    if (typeof window.syncNocturneLibraryBooks === 'function') window.syncNocturneLibraryBooks();
-  }, [books]);
-
-  async function importBookFile(event) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setStatus('Book files must be smaller than 2 MB.');
-      event.target.value = '';
-      return;
-    }
-
+  async function run(task) {
+    if (busy) return;
+    setBusy(true);
+    setStatus('');
     try {
-      const text = await file.text();
-      const fallbackTitle = file.name.replace(/\.(md|markdown|txt)$/i, '').replace(/[_-]+/g, ' ').trim();
-      // Read YAML-style front matter (--- \n title: ... \n author: ... \n ---) when present.
-      const front = /^---\s*\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n|$)/.exec(text);
-      let meta = {};
-      let bodyText = text;
-      if (front) {
-        front[1].split(/\r?\n/).forEach(line => {
-          const match = /^([a-zA-Z_]+)\s*:\s*(.*)$/.exec(line);
-          if (match) meta[match[1].toLowerCase()] = match[2].replace(/^["']|["']$/g, '').trim();
-        });
-        bodyText = text.slice(front[0].length);
-      } else {
-        // Fall back to the first “# Title” heading as the title.
-        const heading = /^#\s+(.+)$/m.exec(text);
-        if (heading) meta.title = heading[1].trim();
-      }
-      const nextAuthor = meta.author || '';
-      setAuthorFromFile(nextAuthor);
-      setEditor(current => ({
-        ...current,
-        title: String(current?.title || '').trim() || meta.title || fallbackTitle || 'Imported Book',
-        author: String(current?.author || '').trim() || nextAuthor,
-        body: bodyText.trim()
-      }));
-      setImportName(file.name);
-      setImportRevision(revision => revision + 1);
-      setStatus(`Imported ${file.name}. Review the text, then save the book.`);
-    } catch (_) {
-      setStatus('Could not read that book file.');
-    } finally {
-      event.target.value = '';
+      setStatus(await task(libraryClient()) || '');
+    } catch (error) {
+      setStatus(error.message || 'That did not work. Please try again.');
     }
+    setBusy(false);
+    await loadBooks();
   }
 
-  function previewLibraryCover(event) {
-    const file = event.target.files?.[0];
-    if (!file) {
-      setCoverPreview('');
-      return;
-    }
-    if (!LIBRARY_COVER_TYPES.includes(file.type)) {
-      setStatus('Unsupported cover type. Use JPEG, PNG, WebP, GIF, AVIF, BMP, TIFF, HEIC/HEIF, or SVG.');
-      return;
-    }
-    setStatus('');
-    const reader = new FileReader();
-    reader.onload = () => setCoverPreview(String(reader.result || ''));
-    reader.readAsDataURL(file);
-  }
-
-  React.useEffect(() => {
-    if (!reader && !editor) return undefined;
-    const closeOnEscape = event => {
-      if (event.key === 'Escape') {
-        setReader(null);
-        setEditor(null);
+  // One-time: copy the bundled books into Supabase. Safe to repeat if it is interrupted.
+  const setUpLibrary = () => run(async client => {
+    const existing = new Map(rowsRef.current.map(row => [libraryTitleKey(row.title), row]));
+    const inserts = [];
+    for (const item of manifestRef.current) {
+      const body = (await libraryFetch(item.file)).trim();
+      const row = existing.get(libraryTitleKey(item.title));
+      if (!row) {
+        inserts.push({ title: item.title, author: item.author, body, cover_url: item.cover, collection: item.collection, color: item.c1, sort_order: item.sort_order, visible_to_players: true, created_by: window.currentUserId });
+      } else if (String(row.body || '').length < body.length / 2) {
+        // A short summary left by supabase-library-seed.sql: replace it with the full text.
+        const { data, error } = await client.from('library_books').update({ body, cover_url: row.cover_url || item.cover }).eq('id', row.id).select('id');
+        if (error) throw new Error(error.message);
+        if (!data.length) throw new Error('Could not update a book. Check that this account has the dm role in Supabase.');
       }
-    };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [reader, editor]);
-
-  async function saveBook(event) {
-    event.preventDefault();
-    if (!isDM) return;
-    const form = new FormData(event.currentTarget);
-    const title = String(form.get('title') || '').trim();
-    const author = String(form.get('author') || '').trim();
-    const body = String(form.get('body') || '').trim();
-    const externalCoverUrl = String(form.get('cover_url') || '').trim();
-    const visible = form.get('visible') === 'on';
-    if (!title) {
-      setStatus('Give the book a title.');
-      return;
     }
-
-    setSaving(true);
-    setStatus('');
-    const sb = window.sb;
-    let coverUrl = editor?.cover_url || '';
-    let coverPath = editor?.cover_path || null;
-    const coverFile = form.get('cover_file');
-
-    if (coverFile instanceof File && coverFile.size > 0 && !LIBRARY_COVER_TYPES.includes(coverFile.type)) {
-      setStatus('Unsupported cover type. Use JPEG, PNG, WebP, GIF, AVIF, BMP, TIFF, HEIC/HEIF, or SVG.');
-      setSaving(false);
-      return;
+    if (inserts.length) {
+      const { error } = await client.from('library_books').insert(inserts);
+      if (error) throw new Error(`Could not add the books: ${error.message}`);
     }
-    if (coverFile instanceof File && coverFile.size > 10 * 1024 * 1024) {
-      setStatus('Cover images must be smaller than 10 MB.');
-      setSaving(false);
-      return;
-    }
+    const marker = new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'], { type: 'image/svg+xml' });
+    const { error } = await client.storage.from(LIBRARY_BUCKET).upload(LIBRARY_MARKER, marker, { contentType: 'image/svg+xml', cacheControl: '0', upsert: false });
+    if (error && !/exist|duplicate/i.test(error.message)) throw new Error(`The books were added, but setup could not finish: ${error.message}. Try again.`);
+    return 'The library is set up. You can now edit every book and choose who can read it.';
+  });
 
-    if (sb && coverFile instanceof File && coverFile.size > 0) {
-      const extension = (coverFile.name.split('.').pop() || 'jpg').replace(/[^a-z0-9]/gi, '').toLowerCase();
-      const path = `covers/${crypto.randomUUID ? crypto.randomUUID() : Date.now()}.${extension}`;
-      const { error: uploadError } = await sb.storage.from('library-covers').upload(path, coverFile, {
-        cacheControl: '3600', upsert: false, contentType: coverFile.type
+  // Earlier versions of this page could only save new books inside the DM's own browser.
+  const moveLocalBooks = () => run(async client => {
+    const rows = localBooks.map(book => ({ title: book.title, author: book.author || '', body: book.body || '', cover_url: book.cover_url || null, visible_to_players: false, created_by: window.currentUserId }));
+    const { error } = await client.from('library_books').insert(rows);
+    if (error) throw new Error(error.message);
+    window.localStorage.removeItem(LIBRARY_LOCAL_KEY);
+    return `Moved ${rows.length} ${rows.length === 1 ? 'book' : 'books'} into the library as private.`;
+  });
+
+  actionRef.current = (action, row) => {
+    if (!isDM || busy) return;
+    if (action === 'edit') { setStatus(''); setEditor(row); return; }
+    if (action === 'visibility') {
+      const makePublic = row.visible_to_players === false;
+      run(async client => {
+        const { data, error } = await client.from('library_books').update({ visible_to_players: makePublic }).eq('id', row.id).select('id');
+        if (error) throw new Error(error.message);
+        if (!data.length) throw new Error('Nothing changed. Check that this account has the dm role in Supabase.');
+        return `“${row.title}” is now ${makePublic ? 'public' : 'private'}.`;
       });
-      if (uploadError) {
-        setStatus(`Cover upload failed: ${uploadError.message}`);
-        setSaving(false);
-        return;
-      }
-      coverUrl = sb.storage.from('library-covers').getPublicUrl(path).data.publicUrl;
-      coverPath = path;
-    } else if (externalCoverUrl) {
-      coverUrl = externalCoverUrl;
-      coverPath = editor?.cover_path || null;
-    } else if (!externalCoverUrl && coverFile?.size === 0) {
-      coverUrl = editor?.cover_url || '';
     }
-
-    const row = {
-      title,
-      author,
-      body,
-      cover_url: coverUrl,
-      cover_path: coverPath,
-      visible_to_players: visible,
-      sort_order: editor?.sort_order ?? 0,
-      created_by: window.currentUserId || null
-    };
-
-    if (sb && window.currentUserId) {
-      let result;
-      if (editor?.id) result = await sb.from('library_books').update(row).eq('id', editor.id).select().maybeSingle();
-      else result = await sb.from('library_books').insert(row).select().maybeSingle();
-      if (result.error) {
-        setStatus(result.error.message);
-        setSaving(false);
-        return;
-      }
-    } else {
-      const local = JSON.parse(window.localStorage.getItem('nocturne-library-books') || '[]');
-      if (editor?.id) {
-        const index = local.findIndex(book => book.id === editor.id);
-        if (index >= 0) local[index] = { ...local[index], ...row, id: editor.id, created_at: local[index].created_at };
-      } else {
-        local.unshift({ ...row, id: `local-${Date.now()}`, created_at: new Date().toISOString() });
-      }
-      window.localStorage.setItem('nocturne-library-books', JSON.stringify(local));
+    if (action === 'delete' && window.confirm(`Delete “${row.title}”? This cannot be undone.`)) {
+      run(async client => {
+        const { data, error } = await client.from('library_books').delete().eq('id', row.id).select('id');
+        if (error) throw new Error(error.message);
+        if (!data.length) throw new Error('Nothing was deleted. Check that this account has the dm role in Supabase.');
+        if (row.cover_path) await client.storage.from(LIBRARY_BUCKET).remove([row.cover_path]);
+        return `Deleted “${row.title}”.`;
+      });
     }
-
-    setEditor(null);
-    setCoverPreview('');
-    setSaving(false);
-    setStatus(`Saved “${title}”.`);
-    await loadBooks();
-  }
-
-  async function deleteBook(book) {
-    if (!isDM || !book) return;
-    if (!window.confirm(`Delete “${book.title}”?`)) return;
-    const sb = window.sb;
-    if (sb && window.currentUserId && !String(book.id).startsWith('local-')) {
-      const { error } = await sb.from('library_books').delete().eq('id', book.id);
-      if (error) {
-        setStatus(error.message);
-        return;
-      }
-      if (book.cover_path) await sb.storage.from('library-covers').remove([book.cover_path]);
-    } else {
-      const local = JSON.parse(window.localStorage.getItem('nocturne-library-books') || '[]');
-      window.localStorage.setItem('nocturne-library-books', JSON.stringify(local.filter(item => item.id !== book.id)));
-    }
-    if (reader?.id === book.id) setReader(null);
-    await loadBooks();
-  }
-
-  function renderBookBody(book) {
-    if (window.marked && typeof window.marked.parse === 'function') {
-      return h('div', { className: 'library-reader-markdown', dangerouslySetInnerHTML: { __html: window.marked.parse(book.body || '') } });
-    }
-    return h('div', { className: 'library-reader-text' }, book.body || 'This book has no written pages yet.');
-  }
+  };
 
   return h(PageSection, { id: 'library', eyebrow: 'Campaign Resources', title: 'Library', subtitle: 'Lore, references, and books from across the realm.' },
     h('style', null, `
       #library>.eyebrow,#library>.title,#library>.subtitle{display:none}
       #library{width:100%;max-width:none;min-height:100%;margin:0;padding:0}
-      #library .library-supabase-details{margin-top:22px;border-top:1px solid var(--border);padding-top:14px}
-      #library .library-supabase-details>summary{cursor:pointer;color:var(--text);font-weight:600;padding:8px 0}
-      @media(max-width:600px){#library .library-supabase-details{margin-top:16px}
+      #alexios-native-root{display:block;width:100%;min-height:100%;background:var(--theme-main-bg,#140e24);color:var(--theme-text,#efe9f8)}
+      #alexios-native-root #shelfView{width:100%;max-width:none;min-height:100%;margin:0;padding:clamp(16px,2vw,24px) max(3vw,16px) 48px}
+      #alexios-native-root .hall{padding-top:0;align-items:center}
+      #alexios-native-root #readerView{width:100%;min-height:100dvh}
+      #alexios-native-root [hidden]{display:none!important}
+      #library .library-dm{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px max(3vw,16px);border-bottom:1px solid var(--line);background:var(--surface)}
+      #library .library-dm p{margin:0;flex:1 1 260px;color:var(--text)}
+      #library .library-status{margin:0;padding:12px max(3vw,16px);color:var(--text);background:var(--surface-2)}
+      #library .library-modal-backdrop{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:16px;background:rgba(5,5,8,.8)}
+      #library .library-modal{width:min(860px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
+      #library .library-modal h3{margin:0 0 16px}
+      #library .library-form,#library .library-fields{display:grid;gap:14px;min-width:0}
+      #library .library-form-top{display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px}
+      #library .library-fields>label{display:grid;gap:6px;font-size:.88rem}
+      #library .library-form .input-field{width:100%;box-sizing:border-box}
+      #library .library-form textarea{min-height:340px;resize:vertical;font-family:var(--font-mono,monospace);font-size:14px;line-height:1.55}
+      #library .library-cover-box{display:grid;gap:8px;align-content:start}
+      #library .library-cover-box img,#library .library-no-cover{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:3px 6px 6px 3px;background:var(--surface-2)}
+      #library .library-no-cover{display:grid;place-items:center;padding:12px;box-sizing:border-box;text-align:center;font-size:.82rem;color:var(--text-dim);border:1px dashed var(--line)}
+      #library .library-file{position:relative;overflow:hidden;text-align:center;cursor:pointer}
+      #library .library-file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+      #library .library-file:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+      #library .library-visibility{display:grid;gap:8px;margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:6px;font-size:.9rem}
+      #library .library-visibility label{display:flex;align-items:center;gap:8px}
+      #library .library-visibility input{width:auto;margin:0}
+      #library .library-body-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+      #library .library-body-bar strong{flex:1 1 100px}
+      #library .library-preview{min-height:340px;max-height:60vh;overflow:auto;padding:20px 24px;border-radius:6px;background:#f3ead3;color:#2a2118;font:17px/1.6 Gelasio,Georgia,serif}
+      #library .library-preview :is(h1,h2,h3){color:#3b2a66;font-family:'Cormorant Garamond',Georgia,serif}
+      #library .library-preview :is(p,li,td,th,em,strong){color:inherit}
+      #library .library-preview img{display:block;max-width:min(100%,360px);height:auto;margin:12px auto}
+      #library .library-hint{margin:0;color:var(--text-dim);font-size:.84rem}
+      #library .library-note{margin:0;color:var(--gold)}
+      #library .library-error{margin:0;padding:10px 12px;border:1px solid var(--rose);border-radius:6px}
+      #library .library-form-row{display:flex;justify-content:flex-end;gap:8px}
+      @media(max-width:560px){#library .library-form-top{grid-template-columns:1fr}#library .library-cover-box{max-width:150px}#library .library-modal{padding:16px}}
     `),
-    h(NativeAlexiosLibrary),
-    h('details', { className: 'library-supabase-details' },
-      h('summary', null, 'Manage Supabase books and cover uploads'),
-    h('style', null, `
-      #library .library-toolbar { display:flex; justify-content:flex-end; margin-bottom:18px; }
-      #library .library-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:18px; }
-      #library .library-card { position:relative; min-height:300px; padding:0; overflow:hidden; border:1px solid var(--border); border-radius:8px; background:var(--surface); color:var(--text); text-align:left; cursor:pointer; }
-      #library .library-card-cover { position:absolute; inset:0; background-size:cover; background-position:center; transition:transform .35s ease; }
-      #library .library-card-cover::before { content:''; position:absolute; z-index:1; inset:6%; border:1px solid rgba(232,207,145,.72); box-shadow:inset 0 0 0 3px rgba(232,207,145,.12); pointer-events:none; }
-      #library .library-card-cover::after { content:''; position:absolute; inset:0; background:linear-gradient(180deg,rgba(8,8,12,.08) 20%,rgba(8,8,12,.82) 72%,rgba(8,8,12,.96)); }
-      #library .library-card:hover .library-card-cover { transform:scale(1.025); }
-      #library .library-card-content { position:absolute; z-index:1; left:18px; right:18px; bottom:16px; }
-      #library .library-card-title { margin:0 0 6px; color:#fff; font-size:1.22rem; line-height:1.18; text-shadow:0 2px 10px #000; }
-      #library .library-card-author { margin:0; color:rgba(255,255,255,.78); font-size:.86rem; }
-      #library .library-card-hidden { position:absolute; z-index:2; top:10px; left:10px; padding:4px 8px; border-radius:4px; background:#18151c; color:var(--text); font-size:.72rem; }
-      #library .library-card-actions { position:absolute; z-index:3; top:8px; right:8px; display:flex; gap:6px; }
-      #library .library-card-actions button { width:32px; height:32px; border:1px solid rgba(255,255,255,.25); border-radius:50%; background:rgba(10,10,14,.82); color:#fff; cursor:pointer; }
-      #library .library-modal-backdrop { position:fixed; z-index:1000; inset:0; display:grid; place-items:center; padding:24px; background:rgba(5,5,8,.78); }
-      #library .library-modal { width:min(760px,100%); max-height:calc(100vh - 48px); overflow:auto; border:1px solid var(--border); border-radius:8px; background:var(--surface); box-shadow:0 24px 70px rgba(0,0,0,.45); }
-      #library .library-editor { width:min(620px,100%); padding:22px; }
-      #library .library-reader { min-height:420px; }
-      #library .library-reader-header { display:grid; grid-template-columns:180px 1fr; gap:22px; align-items:end; min-height:220px; padding:22px; background-size:cover; background-position:center; position:relative; }
-      #library .library-reader-header::before { content:''; position:absolute; inset:0; background:linear-gradient(90deg,rgba(8,8,12,.92),rgba(8,8,12,.35)),linear-gradient(0deg,rgba(8,8,12,.94),transparent 70%); }
-      #library .library-reader-header > * { position:relative; z-index:1; }
-      #library .library-reader-header h3 { margin:0; color:#fff; font-size:2rem; }
-      #library .library-reader-author { color:rgba(255,255,255,.8); }
-      #library .library-reader-body { padding:28px; line-height:1.75; }
-      #library .library-reader-markdown { max-width:68ch; margin:auto; }
-      #library .library-reader-text { max-width:68ch; margin:auto; white-space:pre-wrap; }
-      #library .library-form { display:grid; gap:14px; }
-      #library .library-form label { display:grid; gap:6px; font-size:.86rem; }
-      #library .library-form input, #library .library-form textarea { width:100%; box-sizing:border-box; }
-      #library .library-form textarea { min-height:220px; resize:vertical; }
-      #library .library-form-row { display:flex; justify-content:flex-end; gap:8px; }
-      #library .library-cover-preview { display:flex; align-items:flex-end; gap:12px; }
-      #library .library-cover-preview img { width:96px; aspect-ratio:2/3; object-fit:cover; border-radius:4px 7px 7px 4px; border:1px solid var(--gold-dim, #8a713a); background:var(--surface-2); }
-      #library .library-visible-row { display:flex; align-items:center; gap:8px; }
-      #library .library-visible-row input { width:auto; }
-      @media (max-width:560px) { #library .library-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; } #library .library-card { min-height:235px; } #library .library-card-content { left:12px; right:12px; bottom:12px; } #library .library-reader-header { grid-template-columns:1fr; } }
-    `),
-    h('style', null, `
-      #library .library-toolbar{justify-content:space-between;align-items:center;gap:12px}
-      #library .alexios-hall{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin:-6px 0 8px}
-      #library .alexios-hall-copy{max-width:720px}
-      #library .alexios-hall-copy p{margin:6px 0 0;color:var(--text-muted,#b7abc9)}
-      #library .library-filters{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 20px}
-      #library .library-filter{border:1px solid #5b4b7e;border-radius:999px;background:#211838;color:#efe9f8;padding:8px 13px;min-height:38px}
-      #library .library-filter.active{background:#d8b45c;border-color:#d8b45c;color:#241808}
-      #library .library-grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:34px 24px;padding:18px 4px 30px;border-bottom:14px solid #2b1f17;background:linear-gradient(to top,rgba(0,0,0,.22),transparent 50px);box-shadow:0 18px 22px -16px #000}
-      #library .library-card{min-height:0;aspect-ratio:2/3;border:0;border-radius:4px 7px 7px 4px;background:radial-gradient(120% 90% at 60% 30%,#5a447d,#2b1c43);box-shadow:0 14px 26px rgba(0,0,0,.48),inset 0 0 0 1px rgba(255,255,255,.06);transition:transform .25s ease,box-shadow .25s ease}
-      #library .library-card:hover{transform:translateY(-6px) rotate(-1deg);box-shadow:0 22px 30px rgba(0,0,0,.55)}
-      #library .library-card-cover{background-size:cover;background-position:center}
-      #library .library-card-cover::before{inset:5.5% 6%;border:3px double rgba(238,211,149,.8);border-radius:3px;box-shadow:inset 0 0 0 1px rgba(238,211,149,.2)}
-      #library .library-cover-art{position:absolute;z-index:1;top:17%;left:25%;width:50%;height:34%;display:grid;place-items:center;color:#e5ca86;filter:drop-shadow(0 2px 3px rgba(0,0,0,.4));pointer-events:none}
-      #library .library-cover-art svg{width:100%;height:100%;overflow:visible}
-      #library .library-cover-art svg *{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-      #library .library-cover-art svg [fill="currentColor"]{fill:currentColor}
-      #library .library-card-cover::after{background:linear-gradient(180deg,rgba(8,8,12,.02),rgba(8,8,12,.12) 48%,rgba(8,8,12,.9))}
-      #library .library-card-content{left:14px;right:14px;bottom:14px;text-align:center}
-      #library .library-card-title{font-family:Georgia,'Times New Roman',serif;color:#f6efdc;font-size:1.1rem;letter-spacing:0}
-      #library .library-card-author{font-family:Georgia,'Times New Roman',serif;color:#d8cba8}
-      #library .alexios-reader-backdrop{position:fixed;z-index:1000;inset:0;display:flex;flex-direction:column;align-items:center;padding:14px 18px 20px;background:radial-gradient(120% 80% at 50% -10%,#3a2a63 0%,#1d1534 45%,#140e24 100%)}
-      #library .alexios-reader-bar{width:min(1120px,100%);display:flex;align-items:center;gap:12px;margin-bottom:8px}
-      #library .alexios-reader-bar h3{flex:1;margin:0;color:#f6efdc;font-family:Georgia,'Times New Roman',serif}
-      #library .alexios-count{color:#b9adc9;font-size:.82rem}
-      #library .alexios-stage{width:min(1120px,100%);flex:1;min-height:360px;display:grid;grid-template-columns:1fr 1fr;align-items:center}
-      #library .alexios-page{height:min(66vh,720px);max-height:calc(100vh - 150px);overflow:hidden;background:radial-gradient(130% 90% at 30% 40%,#f3ead3 60%,#e9dcbc 100%);color:#2a2118;box-shadow:0 12px 34px rgba(0,0,0,.48);container-type:inline-size}
-      #library .alexios-page.left{border-radius:4px 0 0 4px;border-right:1px solid #cbbd9b}
-      #library .alexios-page.right{border-radius:0 4px 4px 0;border-left:1px solid #cbbd9b}
-      #library .alexios-page-inner{height:100%;overflow:auto;padding:9cqw 8cqw 10cqw;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:clamp(15px,2.4cqw,22px);line-height:1.55;scrollbar-color:#b9a47a transparent;scrollbar-width:thin}
-      #library .alexios-page-inner h2{font-family:Georgia,'Times New Roman',serif;color:#3b2a66;font-size:1.35em;margin:0 0 .7em}
-      #library .alexios-page-inner h3{color:#3b2a66}
-      #library .alexios-page-inner p{margin:0 0 1.15em}
-      #library .alexios-cover-title{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:100%;gap:1em}
-      #library .alexios-cover-title h2{font-size:2em;line-height:1.08}
-      #library .alexios-cover-emblem{display:block;width:34%;height:28%;color:#9a762f}
-      #library .alexios-cover-emblem svg{width:100%;height:100%}
-      #library .alexios-cover-emblem svg *{fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-      #library .alexios-cover-emblem svg [fill="currentColor"]{fill:currentColor}
-      #library .alexios-mobile-page{display:none}
-      #library .alexios-reader-nav{display:flex;align-items:center;justify-content:center;gap:12px;padding-top:10px}
-      #library .alexios-reader-nav button:disabled{opacity:.35}
-      @media(max-width:760px){#library .alexios-stage{grid-template-columns:1fr}#library .alexios-page.left{display:none}#library .alexios-page.right{border:0;border-radius:4px;max-width:520px;width:100%;justify-self:center}#library .alexios-mobile-page{display:block}#library .alexios-desktop-page{display:none}#library .alexios-hall{align-items:center}}
-    `),
-    h('div', { className: 'library-toolbar' },
-      h('div', { className: 'alexios-hall-copy' }, h('p', null, 'Choose a cover to open it, then turn the pages.')),
-      isDM && h('button', { type: 'button', className: 'btn btn-sm', onClick: () => { setImportName(''); setImportRevision(0); setEditor({ title: '', author: '', body: '', cover_url: '', visible_to_players: true }); } }, '+ Add book')
-    ),
-    status && h('p', { className: 'empty-note', role: 'status' }, status),
-    h('div', { className: 'library-filters', role: 'toolbar', 'aria-label': 'Filter library books' },
-      h('button', { type: 'button', className: `library-filter${libraryFilter === 'all' ? ' active' : ''}`, 'aria-pressed': libraryFilter === 'all', onClick: () => setLibraryFilter('all') }, 'All books'),
-      h('button', { type: 'button', className: `library-filter${libraryFilter === 'library' ? ' active' : ''}`, 'aria-pressed': libraryFilter === 'library', onClick: () => setLibraryFilter('library') }, 'Alexios Library'),
-      h('button', { type: 'button', className: `library-filter${libraryFilter === 'world' ? ' active' : ''}`, 'aria-pressed': libraryFilter === 'world', onClick: () => setLibraryFilter('world') }, 'Found in the world')
-    ),
-    loading
-      ? h('p', { className: 'empty-note' }, 'Loading library...')
-      : books.length === 0
-        ? h('p', { className: 'empty-note' }, 'No books have been added yet.')
-        : h('div', { className: 'library-grid' }, books
-          .filter(book => libraryFilter === 'all' || (book.collection || (String(book.author || '').toLowerCase().includes('world') ? 'world' : 'library')) === libraryFilter)
-          .map(book => h('div', {
-            key: book.id, className: 'library-card', role: 'button', tabIndex: 0,
-            onClick: () => { setReader(book); setReaderPage(0); }, onKeyDown: event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setReader(book); setReaderPage(0); } },
-            'aria-label': `Read ${book.title}`
-          },
-            h('span', { className: 'library-card-cover', style: book.cover_url
-              ? { backgroundImage: `url(${JSON.stringify(book.cover_url).slice(1, -1)})` }
-              : book.color ? { backgroundImage: `linear-gradient(145deg, ${book.color}, #171222)` } : undefined }),
-            !book.cover_url && libraryCoverArt(book) && h('span', { className: 'library-cover-art', 'aria-hidden': true, dangerouslySetInnerHTML: { __html: `<svg viewBox="0 0 100 100">${libraryCoverArt(book)}</svg>` } }),
-            !book.visible_to_players && h('span', { className: 'library-card-hidden' }, 'Hidden'),
-            isDM && !book.id?.startsWith('starter-') && h('span', { className: 'library-card-actions' },
-              h('button', { type: 'button', title: 'Edit book', 'aria-label': `Edit ${book.title}`, onClick: event => { event.stopPropagation(); setImportName(''); setImportRevision(0); setEditor(book); } }, '✎'),
-              h('button', { type: 'button', title: 'Delete book', 'aria-label': `Delete ${book.title}`, onClick: event => { event.stopPropagation(); deleteBook(book); } }, '×')
-            ),
-            h('span', { className: 'library-card-content' },
-              h('h3', { className: 'library-card-title' }, book.title),
-              h('p', { className: 'library-card-author' }, book.author || 'Nocturne Archive')
-            )
-          ))),
-
-    reader && (() => {
-      const chunks = paginateLibraryText(reader.body);
-      const maxPage = Math.ceil(chunks.length / 2);
-      const spreadIndex = Math.max(0, readerPage - 1);
-      const left = readerPage > 0 ? chunks[spreadIndex * 2] || '' : '';
-      const right = readerPage > 0 ? chunks[spreadIndex * 2 + 1] || '' : '';
-      const renderSpreadPage = text => window.marked && typeof window.marked.parse === 'function'
-        ? h('div', { dangerouslySetInnerHTML: { __html: window.marked.parse(text) } })
-        : h('div', null, text);
-      return h('div', { className: 'alexios-reader-backdrop', role: 'presentation' },
-        h('header', { className: 'alexios-reader-bar' },
-          h('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => setReader(null) }, 'Back to the shelf'),
-          h('h3', null, reader.title),
-          h('span', { className: 'alexios-count' }, `Page ${readerPage + 1} of ${Math.max(1, maxPage + 1)}`)
-        ),
-        h('div', { className: 'alexios-stage' },
-          h('article', { className: 'alexios-page left' }, h('div', { className: 'alexios-page-inner' }, readerPage === 0 ? h('h2', null, reader.author || 'Nocturne Archive') : renderSpreadPage(left))),
-          h('article', { className: 'alexios-page right', onClick: event => { if (event.target === event.currentTarget) setReaderPage(page => Math.min(maxPage, page + 1)); } },
-            h('div', { className: 'alexios-page-inner' },
-              readerPage === 0 ? h('div', { className: 'alexios-cover-title' },
-                !reader.cover_url && libraryCoverArt(reader) && h('span', { className: 'alexios-cover-emblem', 'aria-hidden': true, dangerouslySetInnerHTML: { __html: `<svg viewBox="0 0 100 100">${libraryCoverArt(reader)}</svg>` } }),
-                h('h2', null, reader.title), h('p', null, reader.author || 'Nocturne Archive')
-              ) : h(React.Fragment, null,
-                h('div', { className: 'alexios-desktop-page' }, renderSpreadPage(right)),
-                h('div', { className: 'alexios-mobile-page' }, renderSpreadPage(left), renderSpreadPage(right))
-              )
-            )
-          )
-        ),
-        h('nav', { className: 'alexios-reader-nav', 'aria-label': 'Turn book pages' },
-          h('button', { type: 'button', className: 'btn', disabled: readerPage === 0, onClick: () => setReaderPage(page => Math.max(0, page - 1)) }, 'Previous page'),
-          h('button', { type: 'button', className: 'btn solid', disabled: readerPage >= maxPage, onClick: () => setReaderPage(page => Math.min(maxPage, page + 1)) }, 'Turn the page')
-        )
-      );
-    })(),
-
-    editor && h('div', { className: 'library-modal-backdrop', role: 'presentation', onMouseDown: event => { if (event.target === event.currentTarget) setEditor(null); } },
-      h('div', { className: 'library-modal library-editor', role: 'dialog', 'aria-modal': true, 'aria-label': editor.id ? 'Edit book' : 'Add book' },
-        h('h3', null, editor.id ? 'Edit book' : 'Add book'),
-        h('form', { key: `library-editor-${importRevision}`, className: 'library-form', onSubmit: saveBook },
-          h('label', null, 'Import .md book file', h('input', { name: 'book_file', type: 'file', accept: '.md,.markdown,.txt,text/markdown,text/plain', onChange: importBookFile }), h('span', { className: 'empty-note' }, 'Reads Markdown (and optional --- front matter for title/author). Maximum 2 MB.'), importName && h('span', { className: 'empty-note' }, `Imported: ${importName}`)),
-          h('label', null, 'Title', h('input', { name: 'title', className: 'input-field', defaultValue: editor.title || '', required: true, maxLength: 120 })),
-          h('label', null, 'Author or source', h('input', { name: 'author', className: 'input-field', defaultValue: editor.author || '', maxLength: 120 })),
-          h('label', null, 'Cover photo', h('input', { name: 'cover_file', type: 'file', accept: 'image/*,' + LIBRARY_COVER_TYPES.join(','), onChange: previewLibraryCover }), h('span', { className: 'empty-note' }, 'JPEG, PNG, WebP, GIF, AVIF, BMP, TIFF, HEIC/HEIF, or SVG. Maximum 10 MB.')),
-          (coverPreview || editor.cover_url) && h('div', { className: 'library-cover-preview' }, h('img', { src: coverPreview || editor.cover_url, alt: 'Cover preview' }), h('span', { className: 'empty-note' }, coverPreview ? 'New cover preview — save to apply.' : 'Current cover')),
-          h('label', null, 'Or cover image URL', h('input', { name: 'cover_url', className: 'input-field', type: 'url', defaultValue: editor.cover_url || '', placeholder: 'https://...' })),
-          h('label', null, 'Book text (Markdown)', h('textarea', { name: 'body', className: 'input-field', defaultValue: editor.body || '', placeholder: 'Use Markdown for headings, bold text, lists, and links.' })),
-          h('label', { className: 'library-visible-row' }, h('input', { name: 'visible', type: 'checkbox', defaultChecked: editor.visible_to_players !== false }), h('span', null, 'Visible to players')),
-          h('div', { className: 'library-form-row' },
-            h('button', { type: 'button', className: 'btn btn-secondary', onClick: () => setEditor(null) }, 'Cancel'),
-            h('button', { type: 'submit', className: 'btn', disabled: saving }, saving ? 'Saving...' : 'Save book')
-          )
-        )
-      )
-    )
-    )
+    isDM && ready === false && h('div', { className: 'library-dm' },
+      h('p', null, h('strong', null, 'Set up the library. '), 'Copy these books into Supabase so you can edit them and choose who reads each one. They all start public.'),
+      h('button', { type: 'button', className: 'btn', disabled: busy, onClick: setUpLibrary }, busy ? 'Setting up…' : 'Set up library')),
+    isDM && ready && h('div', { className: 'library-dm' },
+      h('p', null, 'Only you can see private books and these controls.'),
+      h('button', { type: 'button', className: 'btn', disabled: busy, onClick: () => { setStatus(''); setEditor({}); } }, 'New book')),
+    isDM && ready && localBooks.length > 0 && h('div', { className: 'library-dm' },
+      h('p', null, `${localBooks.length} ${localBooks.length === 1 ? 'book was' : 'books were'} saved only in this browser: ${localBooks.map(book => book.title).join(', ')}.`),
+      h('button', { type: 'button', className: 'btn btn-secondary', disabled: busy, onClick: moveLocalBooks }, 'Move into the library')),
+    status && h('p', { className: 'library-status', role: 'status' }, status),
+    h(AlexiosShelf, { rootRef }),
+    editor && h(LibraryEditor, { key: editor.id || 'new', book: editor, onClose: () => setEditor(null), onSaved: message => { setEditor(null); setStatus(message); loadBooks(); } })
   );
 };
