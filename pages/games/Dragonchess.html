@@ -1,4 +1,45 @@
 <!DOCTYPE html>
+<!--
+  DRAGONCHESS, a Nocturne minigame. One self-contained file: no libraries, no server.
+
+  MODES: Solo vs bot (easy / normal / hard), two players on one device, and Online.
+  Online is a plug-in slot. The game never opens a connection itself; it hands
+  small JSON messages to whatever multiplayer system you already have and accepts
+  messages back. Two ways to wire it:
+
+  A) Game embedded in an iframe (simplest for the wiki). The parent page relays:
+       // game -> parent, forward to the other player:
+       window.addEventListener('message', e => {
+         if (e.data && e.data.dragonchess === 1 && e.data.kind === 'net') mySocket.send(JSON.stringify(e.data.msg));
+       });
+       // other player -> game:
+       mySocket.onmessage = ev => frame.contentWindow.postMessage({dragonchess: 1, kind: 'net', msg: JSON.parse(ev.data)}, '*');
+     Optional commands to the iframe:
+       frame.contentWindow.postMessage({dragonchess:1, kind:'cmd', cmd:'new', mode:'online', side:'Gold'}, '*');
+       frame.contentWindow.postMessage({dragonchess:1, kind:'cmd', cmd:'peer', ready:true}, '*');   // opponent joined
+     The game also posts {dragonchess:1, kind:'event', event:'start'|'move'|'gameover', data} for scoreboards.
+
+  B) Same page (script loaded beside your own code):
+       Dragonchess.connect({ send: msg => mySocket.send(JSON.stringify(msg)),
+                             onMessage: handler => mySocket.onmessage = ev => handler(JSON.parse(ev.data)),
+                             peerReady: true });
+       Dragonchess.newGame({mode:'online', side:'Gold'});   // the other player is given Shadow
+       Dragonchess.on('move', m => ...); Dragonchess.getState(); Dragonchess.loadState(state);
+
+  MESSAGES (all carry v:1). Every move is re-checked for legality on arrival:
+    {type:'hello'}                              announce yourself; the other side replies with a sync
+    {type:'new', hostSide:0|1}                  start a game; receiver plays the other side (0 Gold, 1 Shadow)
+    {type:'move', from:'2e2', to:'2e3', ply:n}  squares are level+file+rank (1 Underworld, 2 Ground, 3 Sky)
+    {type:'sync', hostSide, plies:[{from,to}]}  full game as a move list, rebuilt by replay
+    {type:'sync-request'}                       sent when a move does not fit; the peer answers with sync
+    {type:'resign', side:'Gold'|'Shadow'}
+    {type:'peer-left'}                          your relay can send this when the opponent disconnects
+
+  IN THE WIKI: pages/games/DragonchessScene.jsx is the parent page. It opens and joins house
+  matches, saves every move in Supabase (supabase-dragonchess.sql) and relays them here.
+  Extras it relies on: sync may carry spectate:true (watch only), the 'ready' and 'lobby'
+  events, the 'menu' command, and {type:'dragonchess:resize', height} to size the iframe.
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -22,20 +63,37 @@ button:active{box-shadow:inset 2px 2px 0 #160c22,inset -2px -2px 0 #4e3470,0 0 0
 button:disabled{opacity:.4;cursor:default}
 button.gold{background:#6b4a14;color:#fff1b8;box-shadow:inset -2px -2px 0 #3d2808,inset 2px 2px 0 #c9973f,0 0 0 2px #0b0612,0 0 0 4px #c9973f}
 button.gold:hover{background:#8a5f1a}
-#app{display:flex;gap:16px;padding:12px;min-height:100%;align-items:flex-start;justify-content:center}
-#app.lay-h{flex-direction:column;align-items:center}
-#app.lay-v{flex-direction:row}
-#app.lay-m{flex-direction:column;align-items:center;padding:8px}
+#app{display:flex;gap:20px;padding:12px;min-height:100%;align-items:flex-start;justify-content:center}
+#app.lay-n{flex-direction:column;align-items:center;padding:8px;gap:14px}
+#stage{display:flex;flex-direction:column;gap:12px;width:calc(var(--bw) + 12px);max-width:100%}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.viewsel{display:flex;align-items:center;gap:8px;color:var(--dim)}
+select{font-family:inherit;font-size:16px;line-height:16px;color:var(--gold2);background:#2a1a3e;border:0;padding:8px 32px 8px 10px;cursor:pointer;-webkit-appearance:none;appearance:none;border-radius:0;
+  background-image:linear-gradient(45deg,transparent 50%,#ffd76a 50%),linear-gradient(135deg,#ffd76a 50%,transparent 50%);background-position:calc(100% - 16px) 15px,calc(100% - 11px) 15px;background-size:5px 5px;background-repeat:no-repeat;
+  box-shadow:inset -2px -2px 0 #160c22,inset 2px 2px 0 #4e3470,0 0 0 2px #0b0612,0 0 0 4px #c9973f;margin:4px}
+select:focus-visible,button:focus-visible,.mini:focus-visible{outline:2px solid #ffd76a;outline-offset:3px}
+.minirow{display:flex;justify-content:space-between;gap:12px}
+#introArt{width:100%;max-width:480px;display:block;margin:0 auto 8px;image-rendering:pixelated}
+a{color:var(--gold2)}
+.tutor p{margin:6px 0}
+.tuhead{display:flex;justify-content:space-between;align-items:center}
+.tutitle{color:var(--gold);font-size:24px;line-height:28px;margin-top:2px}
+.tutask{background:#2a1a3e;padding:8px 10px;color:#fff1b8}
+.tutask.ok{background:#1f3a26;color:#d8ffd8}
+.tumsg{color:#ff9a9a;min-height:0}
+.tumsg:empty{display:none}
+.hint{background:#2a1a3e;color:#fff1b8;padding:8px 12px;box-shadow:0 0 0 2px #0b0612,0 0 0 4px #c9973f}
+.hint.pulse{animation:hp .9s ease-out 2}
+@keyframes hp{0%{background:#8a5f1a}100%{background:#2a1a3e}}
+@media (prefers-reduced-motion:reduce){.hint.pulse{animation:none}}
+canvas.mini{image-rendering:pixelated;cursor:pointer;display:block;background:#120a1c;box-shadow:0 0 0 2px #0b0612,0 0 0 4px var(--edge)}
+canvas.mini:hover{box-shadow:0 0 0 2px #0b0612,0 0 0 4px #c9973f}
 canvas#board{image-rendering:pixelated;image-rendering:crisp-edges;display:block;touch-action:manipulation;cursor:pointer}
 .boardwrap{padding:6px;background:#120a1c;box-shadow:0 0 0 2px #0b0612,0 0 0 4px #c9973f,0 0 0 6px #0b0612,0 8px 30px rgba(0,0,0,.6)}
-#panel{width:300px;display:flex;flex-direction:column;gap:12px}
-.lay-h #panel{width:var(--bw);max-width:100%;display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:auto auto 1fr;gap:12px}
-.lay-h #p-title{grid-column:1;grid-row:1} .lay-h #p-status{grid-column:1;grid-row:2/4}
-.lay-h #p-btns{grid-column:2;grid-row:1} .lay-h #p-caps{grid-column:2;grid-row:2/4}
-.lay-h #p-hist{grid-column:3;grid-row:1/4} .lay-h #hist{height:150px}
-.lay-m #panel{width:100%;max-width:var(--bw)}
+#panel{width:320px;display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.lay-n #panel{width:100%;max-width:calc(var(--bw) + 12px)}
 .box{background:var(--panel);padding:10px 12px;box-shadow:0 0 0 2px #0b0612,0 0 0 4px var(--edge)}
-h1{font-size:32px;line-height:32px;margin:0;color:var(--gold);text-shadow:2px 2px 0 #5a2a00,4px 4px 0 #0b0612;font-weight:normal;letter-spacing:2px}
+h1{font-size:32px;line-height:32px;margin:4px 0!important;margin:0;color:var(--gold);text-shadow:2px 2px 0 #5a2a00,4px 4px 0 #0b0612;font-weight:normal;letter-spacing:2px}
 .sub{color:var(--dim);margin-top:6px}
 .chip{display:inline-block;width:16px;height:16px;vertical-align:-2px;margin-right:8px;box-shadow:0 0 0 2px #0b0612}
 .chip.c0{background:var(--gold)} .chip.c1{background:var(--vio)} .chip.cd{background:#888}
@@ -44,11 +102,10 @@ h1{font-size:32px;line-height:32px;margin:0;color:var(--gold);text-shadow:2px 2p
 .dim{color:var(--dim)} .ice{color:#bfe9ff}
 b{font-weight:normal;color:var(--gold2)}
 #hist{height:160px;overflow:auto;font-size:16px;line-height:20px}
-.lay-v #hist{height:220px}
+.lay-w #hist{height:240px}
 #hist div{display:grid;grid-template-columns:40px 1fr 1fr;gap:4px;white-space:nowrap}
 #hist .n{color:var(--dim)}
 #hist div.dim{display:block;white-space:normal}
-.lay-m #p-status{order:-2} .lay-m #p-btns{order:-1} .lay-m #p-title{order:5}
 .caps{min-height:32px;display:flex;flex-wrap:wrap;gap:0}
 .caps canvas{width:24px;height:24px;image-rendering:pixelated}
 .btns{display:flex;flex-wrap:wrap;margin:-4px}
@@ -77,17 +134,33 @@ canvas.diag{width:100%;max-width:440px;image-rendering:pixelated;display:block;m
 .sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
 .big{font-size:32px;line-height:36px;margin:8px 0 12px}
 ol,ul{padding-left:22px} li{margin:4px 0}
+html.embed{overflow-y:hidden} .embed #app{min-height:0}
+.embed .modal{top:var(--mtop,50%);max-height:calc(var(--mvh,100vh)*.92)} .embed #help{height:min(calc(var(--mvh,100vh)*.88),900px)}
 @media (max-width:719px){ #pieces{grid-template-columns:1fr} .modal{padding:14px} }
 </style>
 </head>
 <body>
 <div id="app">
-  <div class="boardwrap"><canvas id="board" aria-label="Dragonchess boards"></canvas></div>
-  <div id="panel">
-    <div class="box" id="p-title">
+  <div id="stage">
+    <div class="bar">
       <h1>DRAGONCHESS</h1>
-      <div class="sub">A Nocturne minigame</div>
+      <div class="viewsel"><label for="lvl">Viewing</label>
+        <select id="lvl" aria-label="Board level to view"><option value="2">3  Sky</option><option value="1" selected>2  Ground</option><option value="0">1  Underworld</option></select>
+      </div>
     </div>
+    <div id="hint" class="hint" role="status"></div>
+    <div id="tutor" class="box tutor" hidden>
+      <div class="tuhead"><span id="tuStep" class="dim">Lesson 1</span><button id="tuExit">Exit tutorial</button></div>
+      <div id="tuTitle" class="tutitle"></div>
+      <p id="tuText"></p>
+      <p id="tuTask" class="tutask"></p>
+      <p id="tuMsg" class="tumsg" role="status"></p>
+      <div class="btns"><button id="tuBack">Back</button><button id="tuReset">Reset board</button><button id="tuNext">Skip lesson</button></div>
+    </div>
+    <div class="minirow"><canvas class="mini" tabindex="0" role="button"></canvas><canvas class="mini" tabindex="0" role="button"></canvas></div>
+    <div class="boardwrap"><canvas id="board" aria-label="Dragonchess board"></canvas></div>
+  </div>
+  <div id="panel">
     <div class="box" id="p-status">
       <div><span id="chip" class="chip c0"></span><span id="status">Gold to move</span></div>
       <div id="mode" class="dim" style="margin-top:6px"></div>
@@ -96,7 +169,7 @@ ol,ul{padding-left:22px} li{margin:4px 0}
     <div class="box" id="p-btns">
       <div class="btns">
         <button id="newg" class="gold">New game</button><button id="undo">Undo</button><button id="rules">Rules</button>
-        <button id="mute">Sound: on</button><button id="flip">Flip</button>
+        <button id="mute">Sound: on</button><button id="flip">Flip</button><button id="resign" hidden>Resign</button>
       </div>
     </div>
     <div class="box" id="p-caps">
@@ -107,23 +180,41 @@ ol,ul{padding-left:22px} li{margin:4px 0}
       <div class="lbl">Move history</div>
       <div id="hist"></div>
     </div>
+    <div class="sub">Dragonchess, a Nocturne minigame</div>
   </div>
 </div>
 
 <div id="veil" hidden></div>
 
+<div id="intro" class="modal" hidden>
+  <h2>THREE BOARDS, ONE WAR</h2>
+  <canvas id="introArt" aria-label="Three boards stacked like floors of a tower, with a piece flying from the Ground up to the Sky"></canvas>
+  <p>Dragonchess is <b>one game</b> played on three boards stacked like floors of a tower: the <b>Sky</b> on top, the <b>Ground</b> in the middle, the <b>Underworld</b> below.</p>
+  <p><b>Pieces can switch boards.</b> Kings climb to safety, Griffins dive from the Sky, Dwarves burst up from below, and Heroes hop between floors. Attacks can come from above or below.</p>
+  <p class="dim">You see one board at a time. Tap a piece: if it can move to another board, that small board glows. Tap it, then pick the square.</p>
+  <div class="btns" style="margin-top:4px"><button data-tutorial class="gold">Take the tutorial</button><button id="introGo">Skip, let me play</button></div>
+</div>
+
 <div id="menu" class="modal" hidden>
   <h2>NEW GAME</h2>
-  <p class="dim" style="margin-top:0">Three boards. Fifteen kinds of pieces. One King to topple. Gold moves first.</p>
-  <div class="lbl">Opponent</div>
-  <div class="seg" data-seg="mode"><button data-v="ai" class="on">Computer</button><button data-v="2p">Two players</button></div>
-  <div id="aiopts">
-    <div class="lbl">Difficulty</div>
+  <p class="dim" style="margin-top:0">One war fought across three stacked boards. Pieces can switch boards. Gold moves first. <a href="#" id="showIntro">How the boards work</a></p>
+  <div class="lbl">How do you want to play?</div>
+  <div class="seg" data-seg="mode"><button data-v="ai" class="on">Solo vs bot</button><button data-v="local">Two players, this device</button><button data-v="online">Online vs a player</button></div>
+  <div id="lvlopts">
+    <div class="lbl">Bot difficulty</div>
     <div class="seg" data-seg="level"><button data-v="easy">Easy</button><button data-v="normal" class="on">Normal</button><button data-v="hard">Hard</button></div>
+  </div>
+  <div id="sideopts">
     <div class="lbl">You command</div>
     <div class="seg" data-seg="side"><button data-v="0" class="on">Gold (first)</button><button data-v="1">Shadow</button></div>
   </div>
-  <div class="btns" style="margin-top:4px"><button id="start" class="gold">Begin the battle</button><button onclick="document.getElementById('rules').click()">How to play</button></div>
+  <p id="netnote" class="dim" hidden></p>
+  <div class="btns" style="margin-top:4px"><button id="start" class="gold">Begin the battle</button><button data-tutorial>Tutorial</button><button onclick="document.getElementById('rules').click()">Rules</button></div>
+</div>
+
+<div id="confirm" class="modal" hidden style="text-align:center">
+  <h2>RESIGN?</h2><p>Your opponent will win this game.</p>
+  <div class="btns" style="justify-content:center"><button id="resignYes" class="gold">Resign</button><button data-close>Keep playing</button></div>
 </div>
 
 <div id="over" class="modal" hidden style="text-align:center">
@@ -138,6 +229,9 @@ ol,ul{padding-left:22px} li{margin:4px 0}
   <div id="helpbody">
     <div id="t1" class="tab">
       <p>Dragonchess is chess fought across three stacked worlds. Each board is 12 squares wide and 8 deep. The <b>Sky</b> floats above, the <b>Ground</b> sits in the middle, and the <b>Underworld</b> lies beneath. A square on one board sits directly above or below the matching square on the next.</p>
+      <p><a href="#" data-tutorial>Start the interactive tutorial</a> for 11 short hands-on lessons.</p>
+      <h3>Ways to play</h3>
+      <p><b>Solo vs bot</b> on Easy, Normal or Hard. <b>Two players</b> passing one device. <b>Online</b> against another player when the site's multiplayer connection is linked.</p>
       <h3>Goal</h3>
       <p>Checkmate the enemy King: attack him so that no move can save him. If the side to move has no legal move and is not in check, the game is a draw (stalemate).</p>
       <h3>Playing</h3>
@@ -145,8 +239,10 @@ ol,ul{padding-left:22px} li{margin:4px 0}
         <li>Gold moves first, then the sides alternate. Every turn you move exactly one piece.</li>
         <li>Tap or click one of your pieces. Gold dots show where it can move. Red corners show captures. Purple corners show the Dragon's breath, a capture from afar.</li>
         <li>Tap a highlighted square to move there. Tap anything else to cancel.</li>
+        <li>The big board shows one level at a time. Switch with the <b>Viewing</b> menu, by tapping one of the two small boards, or with the keys 1, 2 and 3. When a selected piece can move to another level, that small board glows and shows the targets. Tap it, then pick the square.</li>
+        <li>The small boards also flash when your opponent moves on a level you are not viewing.</li>
         <li>You may never make a move that leaves your own King in check.</li>
-        <li><b>Undo</b> takes back your last move (and the computer's reply). <b>Flip</b> turns the boards around. <b>Sound</b> toggles the effects.</li>
+        <li><b>Undo</b> takes back your last move (and the bot's reply). Undo is off in online games, where you can <b>Resign</b> instead. <b>Flip</b> turns the boards around. <b>Sound</b> toggles the effects.</li>
       </ul>
       <h3>Reading squares</h3>
       <p>Squares are written as level, file, rank. <b>2g1</b> is the Ground, file g, rank 1 (Gold's King). Level 1 is the Underworld, 2 the Ground, 3 the Sky. Moves read like <b>W2e2-2e3</b>; an x marks a capture, + means check, # means checkmate, and =H marks a promotion to Hero.</p>
@@ -647,8 +743,12 @@ const PAL=[
 /* ===== Game UI ===== */
 (function(){
 const $=id=>document.getElementById(id);
-const CELL=16, LBL=9, TOP=12, FOOT=9, BW=LBL+12*CELL+3, BH=TOP+8*CELL+FOOT, GAP=8;
-const LVNAME=['UNDERWORLD','GROUND','SKY'];
+const EMBED = window.parent!==window;
+if(EMBED) document.documentElement.classList.add('embed');
+const CELL=16, LBL=9, TOP=3, FOOT=9, BW=LBL+12*CELL+3, BH=TOP+8*CELL+FOOT;
+const MC=12, MW=12*MC+2, MH=11+8*MC+2; // mini preview
+const LVNAME=['Underworld','Ground','Sky'];
+const LVCOL=['#ff9a6a','#c8b0e8','#9fb4ff'];
 const SIDE=['Gold','Shadow'];
 const BOARDCOL=[
   {l:'#5a2633',d:'#3d1822',sp1:'#7a3a2c',sp2:'#2a0f17',acc:'#ff8a4a'},
@@ -656,34 +756,39 @@ const BOARDCOL=[
   {l:'#3b4088',d:'#272a62',sp1:'#5157aa',sp2:'#1c1e4a',acc:'#dcdcff'}];
 
 /* ---------- state ---------- */
-let G=null; // game
+// mode: 'ai' (solo vs bot), 'local' (two players, one device), 'online' (two players, connected through the network hook)
+let G=null;
 let settings={mode:'ai',level:'normal',human:0};
-let flip=false, sel=-1, selMoves=[], hover=-1, anim=null, thinking=false, muted=false;
+let view=1, flip=false, sel=-1, selMoves=[], hover=-1, anim=null, thinking=false, muted=false, flash=[0,0,0];
 try{ muted=localStorage.getItem('dc_muted')==='1'; }catch(e){}
 
-function newGame(opts){
+function localSide(){ return settings.mode==='local' ? G.turn : settings.human; }
+function canMoveNow(){ if(settings.mode==='tutor') return G && !Tut.done && !anim && G.turn===0; return G && !G.over && !thinking && !anim && (settings.mode==='local' || G.turn===settings.human) && !(settings.mode==='online' && !Net.ready()); }
+
+function newGame(opts, fromNet){
   Object.assign(settings,opts||{});
-  G={board:initialBoard(), turn:0, hist:[], moves:[], last:null, quiet:0, keys:{}, over:null, caps:[[],[]]};
-  flip = settings.mode==='ai' && settings.human===1;
-  sel=-1; selMoves=[]; recordKey();
+  thinking=false; anim=null;
+  G={board:initialBoard(), turn:0, hist:[], moves:[], plies:[], last:null, quiet:0, keys:{}, over:null, caps:[[],[]]};
+  flip = settings.mode!=='local' && settings.human===1;
+  view=1; sel=-1; selMoves=[]; recordKey();
+  if(settings.mode==='online' && !fromNet) Net.send({type:'new', hostSide:settings.human});
+  emit('start',{mode:settings.mode, side:settings.human});
   refresh(); maybeAI();
 }
 function posKey(){ return G.turn+':'+G.board.join(','); }
 function recordKey(){ const k=posKey(); G.keys[k]=(G.keys[k]||0)+1; return G.keys[k]; }
 
-/* ---------- sprites ---------- */
+/* ---------- sprites and tiles ---------- */
 const sprCache={};
 function spriteCanvas(t,c,scale){
   const key=t+'_'+c+'_'+scale; if(sprCache[key]) return sprCache[key];
   const cv=document.createElement('canvas'); cv.width=cv.height=16*scale; const x=cv.getContext('2d');
   const rows=SPR[t], pal=PAL[c];
-  // drop shadow
   x.fillStyle='rgba(0,0,0,0.45)';
   for(let r=0;r<14;r++)for(let q=0;q<14;q++){ if(rows[r][q]!=='.') x.fillRect((q+2)*scale,(r+2)*scale,scale,scale); }
   for(let r=0;r<14;r++)for(let q=0;q<14;q++){ const ch=rows[r][q]; if(ch==='.') continue; x.fillStyle=pal[ch]; x.fillRect((q+1)*scale,(r+1)*scale,scale,scale); }
   sprCache[key]=cv; return cv;
 }
-/* square textures */
 function rng(seed){ return ()=>{ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; }; }
 const tiles=[];
 function buildTiles(){
@@ -699,80 +804,95 @@ function buildTiles(){
 }
 
 /* ---------- layout ---------- */
-let layout='h', LW=0, LH=0, K=1, cssScale=1;
+let K=1, MK=1;
 const cv=$('board'), ctx=cv.getContext('2d');
-function blockOrigin(l){ // logical px of a level block
-  const order=[2,1,0]; const i=order.indexOf(l);
-  return layout==='h' ? [i*(BW+GAP),0] : [0,i*(BH+GAP)];
+const minis=[...document.querySelectorAll('.mini')];
+function gxy(s){ const x=sqX(s), y=sqY(s); return flip?[11-x,y]:[x,7-y]; }
+function sqPos(s){ const [gx,gy]=gxy(s); return [LBL+gx*CELL, TOP+gy*CELL]; }
+function posToSq(px,py){ const gx=Math.floor((px-LBL)/CELL), gy=Math.floor((py-TOP)/CELL);
+  if(gx<0||gx>11||gy<0||gy>7) return -1; return sqi(view, flip?11-gx:gx, flip?gy:7-gy); }
+function hostHeight(){ if(EMBED) try{ return window.parent.innerHeight; }catch(e){} return window.innerHeight; }
+// Inside the iframe, centre dialogs on the part of the page the player can actually see.
+function placeModals(){
+  if(!EMBED) return;
+  let top=0, h=window.innerHeight;
+  try{ const f=window.frameElement.getBoundingClientRect(), a=Math.max(0,-f.top), b=Math.min(f.height,window.parent.innerHeight-f.top); if(b-a>=320){ top=a; h=b-a; } else h=Math.min(h,window.parent.innerHeight); }catch(e){}
+  const st=document.documentElement.style; st.setProperty('--mtop',(top+h/2)+'px'); st.setProperty('--mvh',h+'px');
 }
-function notifyHostHeight(){
-  if(window.parent===window) return;
-  requestAnimationFrame(()=>window.parent.postMessage({type:'dragonchess:resize',height:document.documentElement.scrollHeight},window.location.origin));
-}
-function sqPos(s){ const l=sqL(s); let x=sqX(s), y=sqY(s); if(flip){x=11-x;} else {y=7-y;} if(flip) y=y; const o=blockOrigin(l);
-  return [o[0]+LBL+x*CELL, o[1]+TOP+(flip?y:y)*CELL]; }
-function posToSq(px,py){
-  for(let l=0;l<3;l++){ const o=blockOrigin(l); const gx=Math.floor((px-o[0]-LBL)/CELL), gy=Math.floor((py-o[1]-TOP)/CELL);
-    if(gx>=0&&gx<12&&gy>=0&&gy<8){ const x=flip?11-gx:gx, y=flip?gy:7-gy; return sqi(l,x,y); } }
-  return -1;
-}
+function reportHeight(){ if(EMBED) window.parent.postMessage({type:'dragonchess:resize', height:Math.ceil($('app').getBoundingClientRect().height)}, window.location.origin); }
 function doLayout(){
-  const app=$('app'), vw=window.innerWidth, vh=window.innerHeight, dpr=window.devicePixelRatio||1;
-  const hW=3*BW+2*GAP, hH=BH, vW=BW, vH=3*BH+2*GAP;
-  let mode, s;
-  if(vw<720){ mode='m'; s=Math.min((vw-16)/vW, 4); }
-  else { const sh=Math.min((vw-24)/hW,(vh-230)/hH), sv=Math.min((vw-330)/vW,(vh-24)/vH); if(sh>=sv){mode='h';s=sh;} else {mode='v';s=sv;} }
-  layout = mode==='h'?'h':'v';
-  app.className='lay-'+mode;
-  LW = layout==='h'?hW:vW; LH = layout==='h'?hH:vH;
-  K=Math.max(1,Math.floor(s*dpr)); cssScale = (s*dpr>=1.5)? K/dpr : s;
-  cv.width=LW*K; cv.height=LH*K; cv.style.width=Math.round(LW*cssScale)+'px'; cv.style.height=Math.round(LH*cssScale)+'px';
-  document.documentElement.style.setProperty('--bw', Math.round(LW*cssScale)+'px');
+  const vw=window.innerWidth, vh=hostHeight(), dpr=window.devicePixelRatio||1;
+  const wide = vw>=900;
+  $('app').className = wide?'lay-w':'lay-n';
+  const tu=$('tutor'); if(wide){ if(tu.parentNode!==$('panel')) $('panel').prepend(tu); } else if(tu.parentNode!==$('stage')) $('stage').insertBefore(tu, document.querySelector('.minirow'));
+  // board css width: leave room for the side panel when wide, and for the mini row above
+  let w = wide ? Math.min(vw-370, (vh-130)/(BH/BW + (MH/MW)/2)) : Math.min(vw-28, 640);
+  w=Math.max(260,w);
+  const s=w/BW; K=Math.max(1,Math.round(s*dpr));
+  cv.width=BW*K; cv.height=BH*K; cv.style.width=Math.round(w)+'px'; cv.style.height=Math.round(BH*w/BW)+'px';
+  document.documentElement.style.setProperty('--bw', Math.round(w)+'px');
+  const mw=(w-12)/2; MK=Math.max(1,Math.round(mw/MW*dpr));
+  minis.forEach(m=>{ m.width=MW*MK; m.height=MH*MK; m.style.width=Math.round(mw)+'px'; m.style.height=Math.round(MH*mw/MW)+'px'; });
   draw();
-  notifyHostHeight();
 }
 
 /* ---------- drawing ---------- */
-function txt(str,x,y,col,align){ ctx.font=(8*K)+'px NocturnePixel'; ctx.textBaseline='alphabetic'; ctx.fillStyle=col; ctx.textAlign=align||'left'; ctx.fillText(str,x*K,(y)*K); }
+function txt(c,k,str,x,y,col,align){ c.font=(8*k)+'px NocturnePixel'; c.textBaseline='alphabetic'; c.fillStyle=col; c.textAlign=align||'left'; c.fillText(str,x*k,y*k); }
 function rect(x,y,w,h,col){ ctx.fillStyle=col; ctx.fillRect(x*K,y*K,w*K,h*K); }
 function frame(x,y,w,h,col){ rect(x,y,w,1,col); rect(x,y+h-1,w,1,col); rect(x,y,1,h,col); rect(x+w-1,y,1,h,col); }
 let tick=0;
+function checkSq(){ return (G && !G.over && inCheckCached()) ? findKing(G.board,G.turn) : -1; }
 function draw(){
   if(!G) return; ctx.imageSmoothingEnabled=false;
   ctx.clearRect(0,0,cv.width,cv.height);
-  const kingC = G.over?-1:G.turn, chk = !G.over && inCheck(G.board,G.turn), ks = chk?findKing(G.board,G.turn):-1;
-  for(let l=2;l>=0;l--){
-    const [ox,oy]=blockOrigin(l);
-    // frame + title
-    rect(ox,oy+TOP-2,BW,8*CELL+4,'#120a1c');
-    frame(ox+LBL-2,oy+TOP-2,12*CELL+4,8*CELL+4,'#c9973f');
-    frame(ox+LBL-1,oy+TOP-1,12*CELL+2,8*CELL+2,'#3a2350');
-    txt((l+1)+'  '+LVNAME[l], ox+LBL, oy+8, ['#ff9a6a','#c8b0e8','#9fb4ff'][l]);
-    for(let gy=0;gy<8;gy++) for(let gx=0;gx<12;gx++){ const x=flip?11-gx:gx, y=flip?gy:7-gy; ctx.drawImage(tiles[l][(x+y)&1?0:1],(ox+LBL+gx*CELL)*K,(oy+TOP+gy*CELL)*K,CELL*K,CELL*K); }
-    for(let g=0;g<12;g++){ const x=flip?11-g:g; txt(FILES[x], ox+LBL+g*CELL+5, oy+TOP+8*CELL+9, '#8a76a8'); }
-    for(let g=0;g<8;g++){ const y=flip?g:7-g; txt(String(y+1), ox+1, oy+TOP+g*CELL+11, '#8a76a8'); }
-  }
-  // last move
-  if(G.last){ for(const s of [G.last.from,G.last.to]){ const [x,y]=sqPos(s); rect(x,y,CELL,CELL,'rgba(255,214,110,0.18)'); frame(x,y,CELL,CELL,'rgba(255,214,110,0.45)'); } }
-  // hover
-  if(hover>=0 && !thinking){ const [x,y]=sqPos(hover); frame(x,y,CELL,CELL,'rgba(255,255,255,0.35)'); }
-  // selected
-  if(sel>=0){ const [x,y]=sqPos(sel); rect(x,y,CELL,CELL,'rgba(255,200,80,0.30)'); frame(x,y,CELL,CELL,'#ffd76a'); frame(x+1,y+1,CELL-2,CELL-2,'#8a5a14'); }
-  if(ks>=0){ const [x,y]=sqPos(ks); const a=0.35+0.25*Math.sin(tick/6); rect(x,y,CELL,CELL,'rgba(255,40,60,'+a+')'); frame(x,y,CELL,CELL,'#ff4d5e'); }
-  // pieces
-  for(let s=0;s<288;s++){ const p=G.board[s]; if(!p) continue; if(anim && (s===anim.to) && anim.hideTo) continue;
+  const l=view, ks=checkSq();
+  rect(LBL-2,TOP-2,12*CELL+4,8*CELL+4,'#c9973f'); rect(LBL-1,TOP-1,12*CELL+2,8*CELL+2,'#3a2350');
+  for(let gy=0;gy<8;gy++) for(let gx=0;gx<12;gx++){ const x=flip?11-gx:gx, y=flip?gy:7-gy; ctx.drawImage(tiles[l][(x+y)&1?0:1],(LBL+gx*CELL)*K,(TOP+gy*CELL)*K,CELL*K,CELL*K); }
+  for(let g=0;g<12;g++){ const x=flip?11-g:g; txt(ctx,K,FILES[x], LBL+g*CELL+6, TOP+8*CELL+9, '#8a76a8'); }
+  for(let g=0;g<8;g++){ const y=flip?g:7-g; txt(ctx,K,String(y+1), 1, TOP+g*CELL+11, '#8a76a8'); }
+  const on=s=>sqL(s)===l;
+  if(G.last){ for(const s of [G.last.from,G.last.to]) if(on(s)){ const [x,y]=sqPos(s); rect(x,y,CELL,CELL,'rgba(255,214,110,0.18)'); frame(x,y,CELL,CELL,'rgba(255,214,110,0.45)'); } }
+  // pieces of other levels that move from here show a hint: square under/over the selection
+  if(sel>=0 && !on(sel)){ const [x,y]=sqPos(sqi(l,sqX(sel),sqY(sel))); frame(x,y,CELL,CELL,'rgba(255,215,106,0.5)'); }
+  if(hover>=0 && on(hover) && !thinking){ const [x,y]=sqPos(hover); frame(x,y,CELL,CELL,'rgba(255,255,255,0.35)'); }
+  if(sel>=0 && on(sel)){ const [x,y]=sqPos(sel); rect(x,y,CELL,CELL,'rgba(255,200,80,0.30)'); frame(x,y,CELL,CELL,'#ffd76a'); frame(x+1,y+1,CELL-2,CELL-2,'#8a5a14'); }
+  if(ks>=0 && on(ks)){ const [x,y]=sqPos(ks); const a=0.35+0.25*Math.sin(tick/6); rect(x,y,CELL,CELL,'rgba(255,40,60,'+a+')'); frame(x,y,CELL,CELL,'#ff4d5e'); }
+  for(let s=l*96;s<l*96+96;s++){ const p=G.board[s]; if(!p) continue; if(anim && s===anim.to && anim.hideTo) continue;
     const [x,y]=sqPos(s); ctx.drawImage(spriteCanvas(p&15,p>>4,1),x*K,y*K,16*K,16*K);
     if(isFrozen(G.board,s)){ rect(x,y,CELL,CELL,'rgba(120,200,255,0.22)'); drawFlake(x+10,y+1); } }
-  // moves
-  for(const m of selMoves){ const t=mTo(m), [x,y]=sqPos(t), fl=mFlags(m);
+  for(const m of selMoves){ const t=mTo(m); if(!on(t)) continue; const [x,y]=sqPos(t), fl=mFlags(m);
     if(G.board[t]){ const col=(fl&F_REMOTE)?'#d07bff':'#ff5a5a';
       for(const [cx,cy] of [[0,0],[CELL-3,0],[0,CELL-3],[CELL-3,CELL-3]]){ rect(x+cx,y+cy,3,1,col); rect(x+cx+((cx>0)?2:0),y+cy,1,3,col); rect(x+cx,y+cy+((cy>0)?2:0),3,1,col);} }
     else { rect(x+6,y+5,4,6,'#1a0d24'); rect(x+5,y+6,6,4,'#1a0d24'); rect(x+6,y+6,4,4,'#ffd76a'); rect(x+7,y+7,1,1,'#fff6c8'); } }
-  // animation sprite
-  if(anim){ const p=anim.piece; ctx.drawImage(spriteCanvas(p&15,p>>4,1),anim.x*K,anim.y*K,16*K,16*K); }
-  if(anim && anim.zap){ const [x,y]=sqPos(anim.zap); const a=anim.zapA; rect(x,y,CELL,CELL,'rgba(255,120,40,'+a+')'); }
+  if(anim && anim.piece){ const p=anim.piece; ctx.drawImage(spriteCanvas(p&15,p>>4,1),anim.x*K,anim.y*K,16*K,16*K); }
+  if(anim && anim.zap!=null && on(anim.zap)){ const [x,y]=sqPos(anim.zap); rect(x,y,CELL,CELL,'rgba(255,120,40,'+anim.zapA+')'); }
+  drawMinis();
 }
 function drawFlake(x,y){ const c='#bfe9ff'; rect(x+2,y,1,5,c); rect(x,y+2,5,1,c); rect(x+1,y+1,1,1,c); rect(x+3,y+1,1,1,c); rect(x+1,y+3,1,1,c); rect(x+3,y+3,1,1,c); }
+function otherLevels(){ return [2,1,0].filter(l=>l!==view); }
+function drawMinis(){
+  const ks=checkSq(), lv=otherLevels();
+  minis.forEach((m,i)=>{
+    const l=lv[i]; m.dataset.level=l; const c=m.getContext('2d'), k=MK; c.imageSmoothingEnabled=false; c.clearRect(0,0,m.width,m.height);
+    const R=(x,y,w,h,col)=>{ c.fillStyle=col; c.fillRect(x*k,y*k,w*k,h*k); };
+    const fl=flash[l]>0; flash[l]=Math.max(0,flash[l]-1);
+    const nT=selMoves.filter(mm=>sqL(mTo(mm))===l).length;
+    txt(c,k,(l+1)+' '+LVNAME[l]+(nT?'  '+nT+(nT>1?' moves':' move'):''),1,8,nT?'#ffd76a':LVCOL[l]);
+    R(0,11,MW,8*MC+2,fl?'#ffd76a':(nT?'#c9973f':'#3a2350'));
+    for(let gy=0;gy<8;gy++)for(let gx=0;gx<12;gx++){ const x=flip?11-gx:gx, y=flip?gy:7-gy, s=sqi(l,x,y), p=G.board[s], bc=BOARDCOL[l];
+      const X=1+gx*MC, Y=12+gy*MC;
+      R(X,Y,MC,MC,((x+y)&1)?bc.l:bc.d);
+      if(G.last && (s===G.last.to||s===G.last.from)) R(X,Y,MC,MC,'rgba(255,214,110,0.35)');
+      if(s===ks) R(X,Y,MC,MC,'#ff4d5e');
+      if(p){ const pc=PAL[p>>4]; R(X+2,Y+2,8,8,pc.o); R(X+3,Y+3,6,6,pc.b); R(X+3,Y+3,6,1,pc.h); R(X+3,Y+8,6,1,pc.s); if((p&15)===T_K){ R(X+5,Y+5,2,2,pc.a); }
+        if(isFrozen(G.board,s)) R(X+8,Y+1,3,3,'#bfe9ff'); }
+      if(s===sel) { R(X,Y,MC,1,'#ffd76a'); R(X,Y+MC-1,MC,1,'#ffd76a'); R(X,Y,1,MC,'#ffd76a'); R(X+MC-1,Y,1,MC,'#ffd76a'); }
+    }
+    for(const mm of selMoves){ const t=mTo(mm); if(sqL(t)!==l) continue; const [gx,gy]=gxy(t); const X=1+gx*MC, Y=12+gy*MC;
+      if(G.board[t]){ R(X,Y,3,3,'#ff5a5a'); R(X+MC-3,Y,3,3,'#ff5a5a'); R(X,Y+MC-3,3,3,'#ff5a5a'); R(X+MC-3,Y+MC-3,3,3,'#ff5a5a'); } else { R(X+3,Y+3,6,6,'#1a0d24'); R(X+4,Y+4,4,4,'#ffd76a'); } }
+    m.setAttribute('aria-label','Show the '+LVNAME[l]+' board'+(nT?', '+nT+' moves for the selected piece':''));
+  });
+}
 
 /* ---------- sound ---------- */
 let AC=null;
@@ -792,7 +912,8 @@ const sfx={
   check:()=>{tone(880,0.12,'square',0.05); tone(660,0.18,'square',0.05,null,0.12);},
   win:()=>{[523,659,784,1046].forEach((f,i)=>tone(f,0.25,'square',0.05,null,i*0.14));},
   lose:()=>{[392,330,262,196].forEach((f,i)=>tone(f,0.3,'triangle',0.08,null,i*0.16));},
-  freeze:()=>tone(1400,0.2,'sine',0.05,700)
+  freeze:()=>tone(1400,0.2,'sine',0.05,700),
+  level:()=>tone(440,0.05,'square',0.03,520)
 };
 
 /* ---------- notation ---------- */
@@ -803,127 +924,346 @@ function moveText(b,m){
   if(fl&F_PROMO) s+='=H';
   return s;
 }
+function parseSq(str){ const m=/^([123])([a-l])([1-8])$/.exec(String(str||'').trim()); return m? sqi(+m[1]-1, FILES.indexOf(m[2]), +m[3]-1) : -1; }
 
 /* ---------- moves ---------- */
-function doMove(m, fromAI){
-  const b=G.board, f=mFrom(m), t=mTo(m), fl=mFlags(m), piece=b[f], cap=b[t];
+function snapshot(){ return {board:Int8Array.from(G.board), turn:G.turn, last:G.last, quiet:G.quiet, moves:G.moves.length, caps:[G.caps[0].slice(),G.caps[1].slice()], keys:Object.assign({},G.keys)}; }
+function restore(h){ G.board=h.board; G.turn=h.turn; G.last=h.last; G.quiet=h.quiet; G.moves.length=h.moves; G.plies.length=h.moves; G.caps=h.caps; G.keys=h.keys; }
+function doMove(m, source){ // source: 'local' | 'ai' | 'net'
+  const b=G.board, f=mFrom(m), t=mTo(m), fl=mFlags(m), piece=b[f], cap=b[t], mover=G.turn;
   let txt_=moveText(b,m);
-  G.hist.push({board:Int8Array.from(b), turn:G.turn, last:G.last, quiet:G.quiet, moves:G.moves.length, caps:[G.caps[0].slice(),G.caps[1].slice()], keys:Object.assign({},G.keys)});
-  // animation
+  G.hist.push(snapshot());
+  const quiet = source==='sync'; // replaying a saved match
+  const animOK = !quiet && sqL(f)===view && sqL(t)===view;
   const [sx,sy]=sqPos(f), [tx,ty]=sqPos(t);
   makeMove(b,m);
-  if(cap) G.caps[G.turn].push(cap);
+  if(cap) G.caps[mover].push(cap);
   G.quiet = (cap||(fl&F_PROMO))?0:G.quiet+1;
   G.last={from:f,to:t};
-  const opp=1-G.turn; G.turn=opp;
+  const opp=1-mover; G.turn=opp;
   const legal=legalMoves(b,opp), chk=inCheck(b,opp);
   if(chk) txt_+= legal.length?'+':'#';
-  G.moves.push(txt_);
-  // freeze happened?
+  G.moves.push(txt_); G.plies.push({from:sqName(f),to:sqName(t)});
   let froze=false; if((piece&15)===T_B && t<96){ const above=b[t+96]; if(above && (above>>4)!==(piece>>4)) froze=true; }
   if(t>=96&&t<192&&isFrozen(b,t)) froze=true;
   const rep=recordKey();
-  if(!legal.length) G.over= chk?{winner:1-opp,why:'checkmate'}:{winner:-1,why:'stalemate'};
+  if(settings.mode==='tutor'){}
+  else if(!legal.length) G.over= chk?{winner:mover,why:'checkmate'}:{winner:-1,why:'stalemate'};
   else if(rep>=3) G.over={winner:-1,why:'threefold repetition'};
   else if(G.quiet>=150) G.over={winner:-1,why:'75 moves without a capture'};
   else if(onlyKings(b)) G.over={winner:-1,why:'only the Kings remain'};
   sel=-1; selMoves=[];
-  if(fl&F_REMOTE){ startAnim({piece:0,zap:t}); }
-  else startAnim({piece:b[t], from:[sx,sy], to:[tx,ty], tsq:t});
-  if(cap) sfx.capture(); else sfx.move();
-  if(froze) setTimeout(sfx.freeze,120);
-  if(G.over){ setTimeout(()=>{ (G.over.winner>=0 && settings.mode==='ai' && G.over.winner!==settings.human)?sfx.lose():sfx.win(); showOver(); },350); }
-  else if(chk) setTimeout(sfx.check,150);
+  // levels touched by this move flash in the previews when they are not in view
+  if(!quiet) for(const s of [f,t]) if(sqL(s)!==view) flash[sqL(s)]=14;
+  if(quiet){} else if(fl&F_REMOTE) startAnim({zap:t});
+  else if(animOK) startAnim({piece:b[t], from:[sx,sy], to:[tx,ty], tsq:t});
+  if(quiet){} else if(cap) sfx.capture(); else sfx.move();
+  if(froze && !quiet) setTimeout(sfx.freeze,120);
+  const ply={from:sqName(f), to:sqName(t), san:txt_, ply:G.moves.length, by:SIDE[mover]};
+  if(source==='local' && settings.mode==='online') Net.send({type:'move', from:ply.from, to:ply.to, ply:ply.ply});
+  if(!quiet) emit('move', Object.assign({source}, ply));
+  if(G.over){ emit('gameover', {winner:G.over.winner<0?null:SIDE[G.over.winner], reason:G.over.why});
+    const over=G.over; setTimeout(()=>{ if(G.over!==over) return; const lost = over.winner>=0 && settings.mode!=='local' && settings.human>=0 && over.winner!==settings.human; if(!quiet) lost?sfx.lose():sfx.win(); showOver(); },350); }
+  else if(chk && !quiet) setTimeout(sfx.check,150);
+  if(quiet) return;
   refresh();
   maybeAI();
 }
 function onlyKings(b){ for(let s=0;s<288;s++){ const p=b[s]; if(p && (p&15)!==T_K) return false; } return true; }
 function startAnim(a){
-  const t0=performance.now(), D=a.zap?320:170;
-  anim={piece:a.piece, x:a.from?a.from[0]:0, y:a.from?a.from[1]:0, to:a.tsq, hideTo:!!a.from, zap:a.zap||null, zapA:0.8};
-  if(!a.from && !a.zap){anim=null;return;}
-  function step(now){ const k=Math.min(1,(now-t0)/D), e=1-Math.pow(1-k,3);
+  const t0=performance.now(), D=a.zap!=null?320:170;
+  anim={piece:a.piece||0, x:a.from?a.from[0]:0, y:a.from?a.from[1]:0, to:a.tsq, hideTo:!!a.from, zap:a.zap!=null?a.zap:null, zapA:0.8};
+  const mine=anim;
+  function step(now){ if(anim!==mine) return; const k=Math.min(1,(now-t0)/D), e=1-Math.pow(1-k,3);
     if(a.from){ anim.x=a.from[0]+(a.to[0]-a.from[0])*e; anim.y=a.from[1]+(a.to[1]-a.from[1])*e - Math.sin(k*Math.PI)*4; }
-    else { anim.zapA=0.8*(1-k); }
-    if(!a.from) anim.piece=0;
+    else anim.zapA=0.8*(1-k);
     draw(); if(k<1) requestAnimationFrame(step); else { anim=null; draw(); } }
-  if(!a.from){ anim.piece=null; }
   requestAnimationFrame(step);
 }
 function maybeAI(){
   if(!G||G.over||settings.mode!=='ai'||G.turn===settings.human) return;
-  thinking=true; refresh();
-  setTimeout(()=>{ const m=chooseMove(G.board,G.turn,settings.level); thinking=false; if(m) doMove(m,true); else refresh(); }, 380);
+  thinking=true; refresh(); const g=G;
+  setTimeout(()=>{ if(G!==g) return; const m=chooseMove(G.board,G.turn,settings.level); thinking=false; if(m) doMove(m,'ai'); else refresh(); }, 380);
 }
+function setView(l, quiet){ if(l===view) return; view=l; $('lvl').value=String(l); if(!quiet) sfx.level(); hover=-1;
+  if(settings.mode==='tutor' && !Tut.done && LESSONS[Tut.i].goal.view===l){ tutorSucceed(); return; }
+  refresh(); }
 
 /* ---------- input ---------- */
-function evToSq(e){ const r=cv.getBoundingClientRect(); const px=(e.clientX-r.left)/r.width*LW, py=(e.clientY-r.top)/r.height*LH; return posToSq(px,py); }
-cv.addEventListener('click',e=>{
-  if(!G||G.over||thinking||anim) return; if(settings.mode==='ai'&&G.turn!==settings.human) return;
-  const s=evToSq(e); if(s<0){ sel=-1; selMoves=[]; refresh(); return; }
-  const mv=selMoves.find(m=>mTo(m)===s); if(mv){ doMove(mv); return; }
+function evToSq(e){ const r=cv.getBoundingClientRect(); const px=(e.clientX-r.left)/r.width*BW, py=(e.clientY-r.top)/r.height*BH; return posToSq(px,py); }
+function selectSquare(s){
+  if(!canMoveNow()) return;
+  if(s<0){ sel=-1; selMoves=[]; refresh(); return; }
+  const mv=selMoves.find(m=>mTo(m)===s);
+  if(mv && settings.mode==='tutor' && !tutorCheck(mv)){ renderLesson('That is a legal move, but not the one this lesson asks for. Try again!'); sfx.check(); return; }
+  if(mv){ doMove(mv,'local'); if(settings.mode==='tutor') tutorSucceed(); return; }
   const p=G.board[s];
   if(p && (p>>4)===G.turn){ sel=s; selMoves=legalMoves(G.board,G.turn).filter(m=>mFrom(m)===s); sfx.select(); }
   else { sel=-1; selMoves=[]; }
   refresh();
-});
+}
+cv.addEventListener('click',e=>selectSquare(evToSq(e)));
 cv.addEventListener('mousemove',e=>{ const s=evToSq(e); if(s!==hover){ hover=s; draw(); showInfo(); } });
 cv.addEventListener('mouseleave',()=>{ hover=-1; draw(); showInfo(); });
+minis.forEach(m=>{ m.addEventListener('click',()=>setView(+m.dataset.level)); m.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); setView(+m.dataset.level);} }); });
+$('lvl').addEventListener('change',e=>setView(+e.target.value));
 
 /* ---------- panel ---------- */
 function refresh(){
   if(!G) return;
-  const st=$('status'); let msg;
+  let msg;
   if(G.over){ msg = G.over.winner<0 ? 'Draw: '+G.over.why : SIDE[G.over.winner]+' wins by '+G.over.why+'!'; }
-  else { msg = thinking ? SIDE[G.turn]+' is thinking...' : SIDE[G.turn]+' to move'; if(inCheck(G.board,G.turn)) msg+='  CHECK!'; }
-  st.textContent=msg; $('chip').className='chip c'+(G.over? (G.over.winner<0?'d':G.over.winner) : G.turn);
-  $('mode').textContent = settings.mode==='ai' ? 'Vs computer ('+settings.level+'), you play '+SIDE[settings.human] : 'Two players, one device';
+  else if(thinking) msg=SIDE[G.turn]+' is thinking...';
+  else if(settings.mode==='online' && !Net.ready()) msg='Waiting for your opponent to connect';
+  else if(settings.mode==='online' && settings.human<0) msg=SIDE[G.turn]+' to move';
+  else if(settings.mode==='online') msg = G.turn===settings.human ? 'Your move ('+SIDE[G.turn]+')' : SIDE[G.turn]+' (opponent) to move';
+  else if(settings.mode==='ai') msg = G.turn===settings.human ? 'Your move ('+SIDE[G.turn]+')' : SIDE[G.turn]+' to move';
+  else if(settings.mode==='tutor') msg = Tut.done ? 'Lesson complete' : 'Your move (Gold)';
+  else msg=SIDE[G.turn]+' to move';
+  if(!G.over && inCheckCached()) msg+='  CHECK!';
+  $('status').textContent=msg; $('chip').className='chip c'+(G.over? (G.over.winner<0?'d':G.over.winner) : G.turn);
+  $('mode').textContent = settings.mode==='tutor' ? 'Tutorial: practice board' : settings.mode==='ai' ? 'Solo vs bot ('+settings.level+'), you are '+SIDE[settings.human]
+    : settings.mode==='online' ? settings.human<0 ? 'Watching a house match' : 'Online match, you are '+SIDE[settings.human]+'. '+Net.label() : 'Two players on this device';
+  const opts=$('lvl').options; for(const o of opts){ const l=+o.value, n=selMoves.filter(m=>sqL(mTo(m))===l).length; o.textContent=(l+1)+'  '+LVNAME[l]+(n?'  ('+n+')':''); }
+  $('lvl').value=String(view);
   const h=$('hist'); let html='';
   for(let i=0;i<G.moves.length;i+=2){ html+='<div><span class="n">'+(i/2+1)+'.</span><span>'+G.moves[i]+'</span><span>'+(G.moves[i+1]||'')+'</span></div>'; }
   h.innerHTML=html||'<div class="dim">No moves yet. Gold moves first.</div>'; h.scrollTop=h.scrollHeight;
   for(let c=0;c<2;c++){ const el=$('cap'+c); el.innerHTML=''; G.caps[c].slice().sort((a,b)=>VAL[b&15]-VAL[a&15]).forEach(p=>{ const k=spriteCanvas(p&15,p>>4,2); const im=document.createElement('canvas'); im.width=32; im.height=32; im.getContext('2d').drawImage(k,0,0); im.title=PNAME[p&15]; el.appendChild(im); }); }
-  $('undo').disabled = !G.hist.length || thinking;
+  $('undo').disabled = !G.hist.length || thinking || settings.mode==='online' || settings.mode==='tutor';
+  $('resign').hidden = settings.mode!=='online' || settings.human<0 || !!G.over;
   $('mute').textContent = muted?'Sound: off':'Sound: on';
-  showInfo(); draw(); notifyHostHeight();
+  updateHint(); showInfo(); draw();
+}
+let lastHint='';
+function updateHint(){
+  const el=$('hint'); let h, pulse=false;
+  if(sel>=0 && G && G.board[sel]){ const other=[...new Set(selMoves.map(m=>sqL(mTo(m))).filter(l=>l!==view))];
+    if(other.length){ h='This '+PNAME[G.board[sel]&15]+' can move to '+other.map(l=>'the '+LVNAME[l]).join(' and ')+'! Tap the glowing small board, then pick a square.'; pulse=true; }
+    else if(selMoves.length) h='Gold dots show where this '+PNAME[G.board[sel]&15]+' can go. Red corners are captures.';
+    else h='This '+PNAME[G.board[sel]&15]+' has no legal moves right now.'; }
+  else if(G && G.last && sqL(G.last.to)!==view && !G.over) h='The last move landed on the '+LVNAME[sqL(G.last.to)]+' board. Tap its small board to look.';
+  else h='Pieces can switch between the Sky, Ground and Underworld boards. Tap a piece to see where it can go.';
+  el.textContent=h; if(pulse && h!==lastHint){ el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); } lastHint=h;
 }
 const SHORT={1:'Sky flier. Steps diagonally forward, captures straight ahead or straight down.',2:'Leaps 3+2 in the Sky; dives diagonally to the Ground and back.',3:'Sky only. Bishop slides, one step straight, breathes fire on the Ground below.',4:'Ground footsoldier. Forward one, captures diagonally. Becomes a Hero.',5:'Ground rook: slides straight.',6:'Ground knight jump.',7:'Leaps 1 or 2 diagonally; hops diagonally between levels.',8:'Ground bishop: slides diagonally.',9:'One step any way, or straight up or down a level.',10:'Queen on the Ground; climbs or sinks one or two levels.',11:'Protect him. One step on the Ground, or up and down.',12:'King steps, knight jumps, and 3D knight jumps between levels.',13:'Underground digger. Captures diagonally forward or straight up.',14:'Freezes the enemy piece directly above it on the Ground.',15:'Underworld force. Rises and sinks between Underworld and Ground.'};
 function showInfo(){
-  const el=$('info'); const s = sel>=0?sel:hover; if(!G||s<0||!G.board[s]){ el.innerHTML='<span class="dim">Tap a piece to see its moves. Open <b>Rules</b> for every piece.</span>'; return; }
+  const el=$('info'); const s = sel>=0?sel:hover; if(!G||s<0||!G.board[s]){ el.innerHTML='<span class="dim">Tap a piece to see its moves. Moves to another level light up in the small boards; tap one to switch.</span>'; return; }
   const p=G.board[s]; el.innerHTML='<b class="c'+(p>>4)+'t">'+SIDE[p>>4]+' '+PNAME[p&15]+'</b> on '+sqName(s)+(isFrozen(G.board,s)?' <span class="ice">FROZEN</span>':'')+'<br>'+SHORT[p&15];
 }
 function undo(){
-  if(!G.hist.length||thinking) return;
+  if(!G.hist.length||thinking||settings.mode==='online') return;
   let n = settings.mode==='ai' ? (G.turn===settings.human?2:1) : 1;
   if(settings.mode==='ai' && G.over && G.turn!==settings.human) n=1;
-  while(n-- && G.hist.length){ const h=G.hist.pop(); G.board=h.board; G.turn=h.turn; G.last=h.last; G.quiet=h.quiet; G.moves.length=h.moves; G.caps=h.caps; G.keys=h.keys; }
-  if(settings.mode==='ai' && G.turn!==settings.human && G.hist.length){ const h=G.hist.pop(); G.board=h.board; G.turn=h.turn; G.last=h.last; G.quiet=h.quiet; G.moves.length=h.moves; G.caps=h.caps; G.keys=h.keys; }
+  while(n-- && G.hist.length) restore(G.hist.pop());
+  if(settings.mode==='ai' && G.turn!==settings.human && G.hist.length) restore(G.hist.pop());
   G.over=null; sel=-1; selMoves=[]; refresh(); maybeAI();
 }
 $('undo').onclick=undo;
 $('newg').onclick=()=>openModal('menu');
-$('rules').onclick=()=>{ openModal('help'); };
+$('rules').onclick=()=>openModal('help');
 $('mute').onclick=()=>{ muted=!muted; try{localStorage.setItem('dc_muted',muted?'1':'0');}catch(e){} refresh(); if(!muted) sfx.select(); };
 $('flip').onclick=()=>{ flip=!flip; draw(); };
+$('resign').onclick=()=>{ if(!G||G.over) return; openModal('confirm'); };
+$('resignYes').onclick=()=>{ closeModal(); resign(settings.human, true); };
+function resign(side, local){
+  if(!G||G.over) return; G.over={winner:1-side, why:'resignation'};
+  if(local) Net.send({type:'resign', side:SIDE[side]});
+  emit('gameover',{winner:SIDE[1-side], reason:'resignation'}); refresh(); showOver();
+}
 
 /* ---------- modals ---------- */
-function openModal(id){ document.querySelectorAll('.modal').forEach(m=>m.hidden=true); $(id).hidden=false; $('veil').hidden=false; if(id==='help') buildHelp(); }
+function openModal(id){ placeModals(); document.querySelectorAll('.modal').forEach(m=>m.hidden=true); $(id).hidden=false; $('veil').hidden=false; if(id==='help') buildHelp(); if(id==='menu') menuSync(); if(id==='intro') drawIntro(); }
 function closeModal(){ document.querySelectorAll('.modal').forEach(m=>m.hidden=true); $('veil').hidden=true; }
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeModal);
 function seg(name){ const g=document.querySelectorAll('[data-seg="'+name+'"] button'); g.forEach(b=>b.onclick=()=>{ g.forEach(x=>x.classList.remove('on')); b.classList.add('on'); menuSync(); }); }
 ['mode','level','side'].forEach(seg);
 function segVal(n){ const b=document.querySelector('[data-seg="'+n+'"] .on'); return b?b.dataset.v:null; }
-function menuSync(){ $('aiopts').style.display = segVal('mode')==='ai'?'':'none'; }
-$('start').onclick=()=>{ closeModal(); newGame({mode:segVal('mode'), level:segVal('level'), human:+segVal('side')}); };
+function menuSync(){ const m=segVal('mode');
+  $('lvlopts').hidden = m!=='ai'; $('sideopts').hidden = m==='local' || (EMBED && m==='online');
+  $('start').textContent = EMBED && m==='online' ? 'Go to house matches' : 'Begin the battle';
+  $('netnote').hidden = m!=='online'; $('netnote').textContent = EMBED ? 'Challenge another house, or accept a waiting challenge, in the House matches list above the board. The challenger plays Gold. Moves are saved, so you can leave and come back.' : Net.ready() ? 'Connected. Your opponent gets the other side.' : 'Online play needs the site\'s multiplayer connection. Until it is linked up, the game waits for an opponent.'; }
+function drawIntro(){
+  const c=$('introArt'), S=3, W=160, H=104; c.width=W*S; c.height=H*S; const x=c.getContext('2d'); x.imageSmoothingEnabled=false;
+  const R=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a*S,b*S,w*S,h*S);};
+  const cols=[BOARDCOL[2],BOARDCOL[1],BOARDCOL[0]], names=['3 SKY','2 GROUND','1 UNDERWORLD'];
+  // three slanted boards, 12x4 cells drawn as parallelograms
+  const cell=(i,gx,gy)=>[40+gx*7+gy*4, 8+i*32+gy*4];
+  for(let i=0;i<3;i++){ const bc=cols[i];
+    for(let gy=0;gy<4;gy++)for(let gx=0;gx<12;gx++){ const [px,py]=cell(i,gx,gy); for(let r=0;r<4;r++) R(px+r,py+r,7,1,((gx+gy)&1)?bc.l:bc.d); }
+    x.font=(8*S)+'px NocturnePixel'; x.fillStyle=LVCOL[2-i]; x.fillText(names[i],0,(18+i*32)*S);
+  }
+  // piece on ground, arrow up to sky
+  const [gx,gy]=cell(1,5,2), [sx,sy]=cell(0,6,1);
+  for(let y=sy+3;y<gy;y+=3) R(gx+5,y,1,2,'#ffd76a');
+  R(sx+2,sy-1,6,5,'#ffd76a'); R(sx+3,sy,4,3,'#fff1b8');
+  x.drawImage(spriteCanvas(T_H,0,1),0,0,16,16,(gx-1)*S,(gy-10)*S,12*S,12*S);
+  // dwarf below, arrow up to ground
+  const [ux,uy]=cell(2,8,2), [tx,ty]=cell(1,8,2);
+  for(let y=ty+6;y<uy-8;y+=3) R(ux+4,y,1,2,'#ff9a6a');
+  x.drawImage(spriteCanvas(T_D,0,1),0,0,16,16,(ux-1)*S,(uy-10)*S,12*S,12*S);
+  x.drawImage(spriteCanvas(T_W,1,1),0,0,16,16,(tx-1)*S,(ty-10)*S,12*S,12*S);
+}
+let introSeen=false; try{ introSeen=localStorage.getItem('dc_intro')==='1'; }catch(e){}
+$('introGo').onclick=()=>{ try{localStorage.setItem('dc_intro','1');}catch(e){} openModal('menu'); };
+$('showIntro').onclick=e=>{ e.preventDefault(); openModal('intro'); };
+$('start').onclick=()=>{ if(EMBED && segVal('mode')==='online'){ closeModal(); emit('lobby'); return; } closeModal(); $('tutor').hidden=true; $('hint').hidden=false; newGame({mode:segVal('mode'), level:segVal('level'), human:+segVal('side')}); };
 function showOver(){
   const o=G.over; let t,s;
   if(o.winner<0){ t='A DRAW'; s='The game ends in a draw by '+o.why+'.'; }
-  else if(settings.mode==='ai'){ t= o.winner===settings.human?'VICTORY!':'DEFEAT'; s= (o.winner===settings.human?'You checkmated the computer. The Nocturne sings of your name.':'The '+SIDE[o.winner]+' host has checkmated your King.'); }
-  else { t=SIDE[o.winner].toUpperCase()+' WINS!'; s=SIDE[o.winner]+' wins by checkmate.'; }
+  else if(settings.mode!=='local' && settings.human>=0){ const won=o.winner===settings.human; t= won?'VICTORY!':'DEFEAT';
+    s= won ? (o.why==='resignation'?'Your opponent yields the field.':'You checkmated the enemy King. The Nocturne sings of your name.') : (o.why==='resignation'?'You yielded the field.':'The '+SIDE[o.winner]+' host has checkmated your King.'); }
+  else { t=SIDE[o.winner].toUpperCase()+' WINS!'; s=SIDE[o.winner]+' wins by '+o.why+'.'; }
   $('overT').textContent=t; $('overS').textContent=s; $('overT').className='big c'+(o.winner<0?'d':o.winner)+'t';
   openModal('over');
 }
 
-/* ---------- help / diagrams ---------- */
+/* ---------- interactive tutorial ---------- */
+// Each lesson: a small practice position, a task, and a check. Gold always moves; Shadow never replies.
+const P=(l,f,r,t,c)=>({s:sqi(l,FILES.indexOf(f),r-1),p:t|(c<<4)});
+const KINGS=[P(1,'g',1,T_K,0),P(1,'a',8,T_K,1)];
+const LESSONS=[
+ {title:'Three boards, one war', full:true, view:1,
+  text:'This is the real starting army. The big board shows <b>one level at a time</b>. Right now you are looking at the <b>Ground</b>. The two small boards above it show the Sky and the Underworld.',
+  task:'Look at the Sky: tap the small Sky board, or pick Sky in the Viewing menu.', goal:{view:2},
+  done:'The Sky holds your fliers: Sylphs, Griffins and the Dragon. Every square lines up with the squares directly above and below it.'},
+ {title:'Your first move', view:1, pieces:[...KINGS,P(1,'e',2,T_W,0)],
+  text:'Gold always moves first. Tap a piece to select it, and gold dots show where it can go.',
+  task:'Tap the Warrior on e2, then tap the dot in front of it.', goal:{from:'2e2',to:'2e3'},
+  done:'Warriors are like chess pawns: one step straight forward. Each turn you move exactly one piece.'},
+ {title:'Capturing', view:1, pieces:[...KINGS,P(1,'e',4,T_W,0),P(1,'f',5,T_T,1)],
+  text:'You capture by moving onto an enemy piece. Red corners mark a capture.',
+  task:'Use the Warrior on e4 to capture the Shadow Thief diagonally on f5.', goal:{from:'2e4',to:'2f5'},
+  done:'Warriors capture one square diagonally forward. Captured pieces show up in your panel.'},
+ {title:'Switching boards', view:1, pieces:[...KINGS,P(1,'c',3,T_H,0)],
+  text:'Here is the big secret: <b>many pieces can switch boards</b>. The Hero hops one square diagonally up into the Sky or down into the Underworld.',
+  task:'Tap the Hero on c3. The small Sky board lights up. Tap it, then tap a gold dot to fly up.', goal:{toLevel:2},
+  done:'Your Hero is in the Sky! Pieces that can switch boards: King, Mage, Cleric, Paladin, Hero, Griffin, Sylph, Dwarf and Elemental.'},
+ {title:'The King climbs to safety', view:1, pieces:[P(1,'g',1,T_K,0),P(1,'a',8,T_K,1),P(1,'g',8,T_O,1),P(1,'f',1,T_W,0),P(1,'h',1,T_W,0),P(1,'f',2,T_W,0),P(1,'h',2,T_W,0)],
+  text:'Your King is in <b>check</b>: the Shadow Oliphant attacks straight down the g file. Every square beside him is blocked or attacked.',
+  task:'Escape by moving the King straight up into the Sky or straight down into the Underworld.', goal:{piece:T_K,levelChange:true},
+  done:'Saved! On the Ground the King steps one square any way, or straight up or down. From the Sky or Underworld he can only come straight back to the Ground.'},
+ {title:'Griffin dive', view:2, pieces:[...KINGS,P(2,'d',4,T_G,0),P(1,'e',5,T_M,1)],
+  text:'Griffins leap around the Sky (three squares one way, two the other). They can also <b>swoop one square diagonally down</b> to the Ground.',
+  task:'Dive with the Griffin on 3d4 and capture the Shadow Mage below it on 2e5. Check the small Ground board.', goal:{from:'3d4',to:'2e5'},
+  done:'A Mage is worth a lot! From the Ground, the Griffin steps diagonally and can fly back up.'},
+ {title:'Dragon\'s breath', view:2, pieces:[...KINGS,P(2,'f',4,T_R,0),P(1,'f',5,T_C,1)],
+  text:'The Dragon never leaves the Sky. It slides diagonally like a bishop, and its <b>fiery breath</b> captures a Ground piece directly below it, or one square straight from there, <b>without moving</b>.',
+  task:'Select the Dragon on 3f4, then burn the Shadow Cleric on 2f5 (purple corners on the small Ground board).', goal:{from:'3f4',to:'2f5'},
+  done:'The Dragon stayed in the Sky while the Cleric vanished. Watch the Ground squares under an enemy Dragon.'},
+ {title:'Dwarves burst up', view:0, pieces:[...KINGS,P(0,'d',3,T_D,0),P(1,'d',3,T_U,1)],
+  text:'Dwarves tunnel through the Underworld. They step forward or sideways and capture diagonally forward. They can also <b>burst up</b> to capture the piece directly above them on the Ground.',
+  task:'Capture the Shadow Unicorn on 2d3 with the Dwarf right below it on 1d3.', goal:{from:'1d3',to:'2d3'},
+  done:'Danger can come from under your feet. From the Ground a Dwarf can drop straight back down.'},
+ {title:'The Basilisk\'s gaze', view:0, pieces:[...KINGS,P(0,'e',3,T_B,0),P(1,'e',4,T_O,1)],
+  text:'The Basilisk lives in the Underworld. Any enemy piece standing on the Ground <b>directly above it is frozen</b> and cannot move.',
+  task:'Move the Basilisk from 1e3 forward to 1e4, right under the Shadow Oliphant.', goal:{from:'1e3',to:'1e4'},
+  done:'Look at the Ground: the Oliphant is frozen (frost tint and snowflake). It stays stuck until the Basilisk moves away or is captured. Frozen pieces can still be captured.'},
+ {title:'Promotion', view:1, pieces:[...KINGS,P(1,'c',7,T_W,0)],
+  text:'A Warrior or Dwarf that reaches the far end of the board is promoted to a <b>Hero</b>.',
+  task:'Push the Warrior from 2c7 to 2c8.', goal:{from:'2c7',to:'2c8'},
+  done:'Your Warrior is now a Hero, ready to hop between boards.'},
+ {title:'Checkmate', view:1, pieces:[P(1,'g',1,T_K,0),P(1,'a',8,T_K,1),P(1,'a',7,T_W,1),P(1,'b',7,T_W,1),P(2,'a',8,T_S,1),P(0,'a',8,T_D,1),P(1,'l',3,T_O,0)],
+  text:'You win by <b>checkmate</b>: the enemy King is attacked and has no escape. Remember he can also flee up or down, but here his own Sylph above and Dwarf below block those exits.',
+  task:'Find the winning move with the Oliphant on 2l3.', goal:{mate:true},
+  done:'Checkmate! The Oliphant attacks along rank 8 and the King cannot step aside, up or down. That is everything you need to play.'}
+];
+const Tut={i:0, done:false};
+function startTutorial(i){ settings.mode='tutor'; thinking=false; anim=null; emit('start',{mode:'tutor'}); closeModal(); Tut.i=i||0; setupLesson(); }
+function setupLesson(){
+  const L=LESSONS[Tut.i]; Tut.done=false;
+  let b; if(L.full) b=initialBoard(); else { b=new Int8Array(288); for(const q of L.pieces) b[q.s]=q.p; }
+  G={board:b, turn:0, hist:[], moves:[], plies:[], last:null, quiet:0, keys:{}, over:null, caps:[[],[]]};
+  flip=false; sel=-1; selMoves=[]; view=L.view; $('lvl').value=String(view);
+  $('tutor').hidden=false; $('hint').hidden=true;
+  renderLesson(''); refresh();
+}
+function renderLesson(msg){
+  const L=LESSONS[Tut.i];
+  $('tuStep').textContent='Lesson '+(Tut.i+1)+' of '+LESSONS.length;
+  $('tuTitle').textContent=L.title;
+  $('tuText').innerHTML=L.text;
+  $('tuTask').innerHTML=Tut.done?'<b>Well done!</b> '+L.done:'<b>Your task:</b> '+L.task;
+  $('tuTask').className='tutask'+(Tut.done?' ok':'');
+  $('tuMsg').textContent=msg||'';
+  $('tuBack').disabled=Tut.i===0;
+  $('tuNext').textContent = Tut.i===LESSONS.length-1 ? (Tut.done?'Play a real game':'Skip to a real game') : (Tut.done?'Next lesson':'Skip lesson');
+  $('tuNext').className = Tut.done?'gold':'';
+}
+function tutorCheck(m){ // is this the move the lesson asks for?
+  const g=LESSONS[Tut.i].goal, f=mFrom(m), t=mTo(m), p=G.board[f];
+  if(g.from) return sqName(f)===g.from && sqName(t)===g.to;
+  if(g.toLevel!=null) return sqL(t)===g.toLevel;
+  if(g.levelChange) return (p&15)===g.piece && sqL(t)!==sqL(f);
+  if(g.mate){ const b=Int8Array.from(G.board); makeMove(b,m); return inCheck(b,1) && legalMoves(b,1).length===0; }
+  return false;
+}
+function tutorSucceed(){ Tut.done=true; sel=-1; selMoves=[]; renderLesson(''); sfx.win(); refresh(); }
+function exitTutorial(){ $('tutor').hidden=true; $('hint').hidden=false; settings.mode='ai'; openModal('menu'); }
+$('tuNext').onclick=()=>{ if(Tut.i<LESSONS.length-1){ Tut.i++; setupLesson(); } else { try{localStorage.setItem('dc_intro','1');}catch(e){} exitTutorial(); } };
+$('tuBack').onclick=()=>{ if(Tut.i>0){ Tut.i--; setupLesson(); } };
+$('tuReset').onclick=()=>setupLesson();
+$('tuExit').onclick=exitTutorial;
+document.querySelectorAll('[data-tutorial]').forEach(b=>b.onclick=e=>{ e.preventDefault(); startTutorial(0); });
+
+/* ---------- multiplayer hook ---------- */
+// The game never talks to a server itself. It hands messages to a transport and
+// accepts messages back. A transport is { send(msg), onMessage(handler) }.
+// Attach one with Dragonchess.connect(transport) on the same page, or, when the game
+// sits in an iframe, the parent page can relay messages with postMessage (see notes at the top of this file).
+const Net=(function(){
+  let transport=null, peer=false;
+  const inIframe = window.parent && window.parent!==window;
+  function send(msg){ if(settings.mode!=='online') return; const m=Object.assign({v:1},msg);
+    try{ if(transport) transport.send(m); else if(inIframe) window.parent.postMessage({dragonchess:1, kind:'net', msg:m},'*'); }catch(e){} }
+  function receive(msg){
+    if(!msg||typeof msg!=='object') return;
+    switch(msg.type){
+      case 'hello': peer=true; if(G && settings.mode==='online') send({type:'sync', hostSide:settings.human, plies:G.plies}); refresh(); break;
+      case 'new': peer=true; newGame({mode:'online', human: 1-(+msg.hostSide||0)}, true); closeModal(); break;
+      case 'move': {
+        if(!G||settings.mode!=='online'||G.over||G.turn===settings.human) return send({type:'sync-request'});
+        if(msg.ply && msg.ply!==G.moves.length+1) return send({type:'sync-request'});
+        const f=parseSq(msg.from), t=parseSq(msg.to); const m=legalMoves(G.board,G.turn).find(x=>mFrom(x)===f&&mTo(x)===t);
+        if(!m) return send({type:'sync-request'});
+        peer=true; doMove(m,'net'); break; }
+      case 'sync': peer=true; loadPlies(msg.plies||[], msg.spectate ? -1 : msg.hostSide!=null ? 1-(+msg.hostSide) : settings.human); break;
+      case 'sync-request': send({type:'sync', hostSide:settings.human, plies:G?G.plies:[]}); break;
+      case 'resign': if(G && !G.over) resign(SIDE.indexOf(msg.side)>=0?SIDE.indexOf(msg.side):1-settings.human, false); break;
+      case 'peer-left': peer=false; refresh(); break;
+    }
+  }
+  function connect(t){ transport=t; if(t && t.onMessage) t.onMessage(receive); peer=!!(t && t.peerReady); send({type:'hello'}); refresh(); }
+  window.addEventListener('message',e=>{ if(!inIframe||e.source!==window.parent) return; const d=e.data; if(!d||d.dragonchess!==1) return;
+    if(d.kind==='net') receive(d.msg); else if(d.kind==='cmd') command(d); });
+  return {send, receive, connect, ready:()=>peer, label:()=>peer?(EMBED?'Every move is saved.':'Opponent connected.'):'Waiting for opponent.', setReady:v=>{peer=!!v; refresh();}};
+})();
+function loadPlies(plies, side){
+  G={board:initialBoard(), turn:0, hist:[], moves:[], plies:[], last:null, quiet:0, keys:{}, over:null, caps:[[],[]]};
+  settings.mode='online'; settings.human=side; flip=side===1; recordKey();
+  view=1; sel=-1; selMoves=[]; hover=-1; thinking=false;
+  closeModal(); $('tutor').hidden=true; $('hint').hidden=false;
+  for(const p of plies){ const f=parseSq(p.from), t=parseSq(p.to); const m=legalMoves(G.board,G.turn).find(x=>mFrom(x)===f&&mTo(x)===t); if(!m) break; doMove(m,'sync'); }
+  anim=null; refresh();
+}
+function command(d){ // optional commands from a parent page
+  if(d.cmd==='new') newGame({mode:d.mode||'online', human:d.side==='Shadow'?1:0, level:d.level||settings.level});
+  if(d.cmd==='menu'){ $('tutor').hidden=true; $('hint').hidden=false; newGame({mode:'ai', human:0}); openModal('menu'); }
+  if(d.cmd==='peer') Net.setReady(d.ready!==false);
+}
+const listeners={};
+function emit(ev,data){ (listeners[ev]||[]).forEach(f=>{ try{f(data);}catch(e){} });
+  if(window.parent && window.parent!==window){ try{ window.parent.postMessage({dragonchess:1, kind:'event', event:ev, data},'*'); }catch(e){} } }
+window.Dragonchess={
+  version:'2.0',
+  connect:t=>Net.connect(t),             // attach a multiplayer transport
+  receive:msg=>Net.receive(msg),         // or push incoming messages by hand
+  setOpponentConnected:v=>Net.setReady(v),
+  newGame:o=>newGame({mode:o&&o.mode||'online', human:o&&o.side==='Shadow'?1:0, level:o&&o.level||'normal'}),
+  getState:()=>G?{mode:settings.mode, you:SIDE[settings.human], turn:SIDE[G.turn], plies:G.plies.slice(), over:G.over?{winner:G.over.winner<0?null:SIDE[G.over.winner], reason:G.over.why}:null}:null,
+  loadState:s=>loadPlies((s&&s.plies)||[], s&&s.you==='Shadow'?1:0),
+  on:(ev,f)=>{ (listeners[ev]=listeners[ev]||[]).push(f); }
+};
 const LEVELS={1:[2,1],2:[2,1],3:[2],4:[1],5:[1],6:[1],7:[1,0,2],8:[1],9:[1,2,0],10:[1,2,0],11:[1,2,0],12:[1,2,0],13:[0,1],14:[0],15:[0,1]};
 const DESC={
 1:'<b>Sky:</b> steps one square diagonally forward. Captures one square straight forward, or the piece directly below it on the Ground. <b>Ground:</b> cannot capture. It flies back to the Sky, either straight up or to any empty Sylph starting square.',
@@ -987,12 +1327,15 @@ function diagram(t,L){
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{ document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on')); b.classList.add('on'); document.querySelectorAll('.tab').forEach(t=>t.hidden=(t.id!==b.dataset.tab)); $('helpbody').scrollTop=0; });
 
 /* ---------- boot ---------- */
-document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); if((e.ctrlKey||e.metaKey)&&e.key==='z'){ e.preventDefault(); undo(); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); if((e.ctrlKey||e.metaKey)&&e.key==='z'){ e.preventDefault(); undo(); }
+  if(!document.querySelector('.modal:not([hidden])') && ['1','2','3'].includes(e.key)) setView(+e.key-1); });
 window.addEventListener('resize',doLayout);
-function boot(){ buildTiles(); newGame(); doLayout(); openModal('menu'); setInterval(()=>{ tick++; if(G && !G.over && inCheckCached()) draw(); },60); }
-let ccKey='',ccVal=false; function inCheckCached(){ const k=G.moves.length+':'+G.turn; if(k!==ccKey){ccKey=k;ccVal=inCheck(G.board,G.turn);} return ccVal; }
+let ccKey='',ccVal=false; function inCheckCached(){ const k=G.moves.length+':'+(G.moves[G.moves.length-1]||'')+':'+G.turn; if(k!==ccKey){ccKey=k;ccVal=inCheck(G.board,G.turn);} return ccVal; }
+function boot(){ buildTiles(); newGame(); doLayout(); openModal(introSeen?'menu':'intro');
+  if(EMBED){ new ResizeObserver(reportHeight).observe($('app')); reportHeight(); try{ window.parent.addEventListener('resize',doLayout); window.addEventListener('pagehide',()=>window.parent.removeEventListener('resize',doLayout)); }catch(e){} }
+  emit('ready');
+  setInterval(()=>{ tick++; if(G && ((!G.over && inCheckCached()) || flash.some(f=>f>0))) draw(); },60); }
 (document.fonts&&document.fonts.load?document.fonts.load('16px NocturnePixel'):Promise.resolve()).then(boot,boot);
-// Pause AI start until menu closes: newGame() at boot is the default; menu Start re-creates it.
 })();
 
 </script>

@@ -1,196 +1,348 @@
-function RuneArt({ pick }) {
-  const artwork = {
-    flame: 'flame.png',
-    gale: 'gale.png',
-    stone: 'stone.png',
-    shadow: 'shadow.png'
-  };
-  const image = artwork[pick] || 'sealed.png';
-  return <img className="rune-art" src={`assets/rune-duel/${image}`} alt="" aria-hidden="true" />;
-}
+const RUNE_LIST = ['flame', 'gale', 'stone', 'shadow'];
+const RUNE_NAMES = { flame: 'Flame', gale: 'Gale', stone: 'Stone', shadow: 'Shadow' };
+// Each rune beats exactly one other. Every remaining pairing is a tie.
+const RUNE_BEATS = {
+  stone: { target: 'gale', verb: 'grounds' },
+  gale: { target: 'flame', verb: 'snuffs out' },
+  flame: { target: 'shadow', verb: 'banishes' },
+  shadow: { target: 'stone', verb: 'hollows out' }
+};
+const RUNE_CALLS = [
+  "Let's d-d-duel!",
+  'Choose your rune carefully!',
+  'The runes await your choice…',
+  'May the sharpest mind prevail!',
+  'Every rune has a rival.',
+  'Trust your instinct, then lock it in!'
+];
+// How long each step of a round reveal lasts, in milliseconds.
+const RUNE_PHASES = [['charge', 900], ['flip', 800], ['clash', 1000], ['verdict', 3400]];
 
 // Resolve a round between two runes using the same rules as the database
-// function. Returns 'a', 'b', or 'draw'. Ties: gale/shadow and stone/flame.
+// function. Returns 'a', 'b', or 'draw'.
 function resolveRuneRound(pickA, pickB) {
   if (!pickA || !pickB) return null;
-  if (pickA === pickB) return 'draw';
-  if (
-    (pickA === 'gale' && pickB === 'shadow') || (pickA === 'shadow' && pickB === 'gale')
-    || (pickA === 'stone' && pickB === 'flame') || (pickA === 'flame' && pickB === 'stone')
-  ) return 'draw';
-  if (
-    (pickA === 'stone' && pickB === 'gale') || (pickA === 'gale' && pickB === 'flame')
-    || (pickA === 'flame' && pickB === 'shadow') || (pickA === 'shadow' && pickB === 'stone')
-  ) return 'a';
-  return 'b';
+  if (RUNE_BEATS[pickA].target === pickB) return 'a';
+  if (RUNE_BEATS[pickB].target === pickA) return 'b';
+  return 'draw';
 }
 
-function RuneDuelTestMode() {
-  const runes = [
-    ['flame', 'Flame'],
-    ['gale', 'Gale'],
-    ['stone', 'Stone'],
-    ['shadow', 'Shadow']
-  ];
-  const [pickA, setPickA] = React.useState(null);
-  const [pickB, setPickB] = React.useState(null);
+function RuneArt({ pick }) {
+  return <img className="rd-art" src={`assets/rune-duel/${RUNE_NAMES[pick] ? pick : 'sealed'}.png`} alt="" aria-hidden="true" />;
+}
+
+// Plays the reveal when a new round result arrives. Results that already
+// existed when the duel was opened are not replayed.
+function useRuneReveal(result) {
+  const key = result ? result.round : 0;
+  const seenKey = React.useRef(key);
+  const [phase, setPhase] = React.useState('idle');
+  // A layout effect, so the new score is never painted before the reveal starts.
+  React.useLayoutEffect(() => {
+    if (seenKey.current === key) return undefined;
+    seenKey.current = key;
+    if (!key) {
+      setPhase('idle');
+      return undefined;
+    }
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const steps = reduced ? RUNE_PHASES.slice(-1) : RUNE_PHASES;
+    let elapsed = 0;
+    setPhase(steps[0][0]);
+    const timers = steps.map(([, duration], index) => {
+      elapsed += duration;
+      return setTimeout(() => setPhase(steps[index + 1]?.[0] || 'idle'), elapsed);
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [key]);
+  return [phase, () => setPhase('idle')];
+}
+
+function RuneHud({ side, score, align }) {
+  return (
+    <div className={`rd-hud rd-${align} house-${side.house}`}>
+      <img className="rd-crest" src={`assets/house-${side.house}.png`} alt="" aria-hidden="true" />
+      <div className="rd-hud-copy">
+        <strong>{side.name}</strong>
+        <span>House {side.house}{side.note ? <em className={side.online ? 'online' : ''}>{side.note}</em> : null}</span>
+        <div className="rd-pips" role="img" aria-label={`${score} of 3 round wins`}>
+          {[1, 2, 3].map(pip => <i key={pip} className={pip <= score ? 'won' : ''} />)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RuneDisc({ pick, faceUp, align, outcome, empty, revealing }) {
+  return (
+    <div className={`rd-fighter rd-${align} ${outcome ? `is-${outcome}` : ''} ${revealing ? '' : 'entering'}`} data-rune={faceUp && pick ? pick : undefined}>
+      {empty ? (
+        <div className="rd-slot"><span>Your rune</span></div>
+      ) : (
+        <div className="rd-disc">
+          <span className="rd-aura" />
+          <div className={`rd-flip ${faceUp ? 'up' : ''}`}>
+            <RuneArt />
+            <RuneArt pick={pick} />
+          </div>
+          <svg className="rd-crack" viewBox="0 0 100 100" aria-hidden="true">
+            <path pathLength="1" d="M52 4 L44 27 L57 41 L41 58 L55 74 L47 96" />
+            <path pathLength="1" d="M57 41 L78 33 L92 42" />
+            <path pathLength="1" d="M41 58 L22 63 L9 56" />
+          </svg>
+        </div>
+      )}
+      <span className="rd-fighter-name">{empty ? 'Choose below' : faceUp && pick ? RUNE_NAMES[pick] : 'Sealed'}</span>
+    </div>
+  );
+}
+
+// The shared stage for players, spectators and test mode. `sides` and `picks`
+// are ordered left then right, and `result.winner` is 0, 1 or null for a draw.
+function RuneArena({ sides, scores, round, result, history, picks, selfIndex, finished, winner, onReplay, children }) {
+  const [phase, skip] = useRuneReveal(result);
+  const revealing = phase !== 'idle';
+  const struck = phase === 'clash' || phase === 'verdict';
+  const settled = !revealing || phase === 'verdict';
+  // Hold the point back until the verdict so the score cannot spoil the reveal.
+  const shownScores = scores.map((score, index) => score - (!settled && result.winner === index ? 1 : 0));
+  const shownHistory = settled ? history : history.filter(entry => entry.round !== result.round);
+  const shownPicks = revealing ? result.picks : picks;
+  const winningPick = result && result.winner !== null ? result.picks[result.winner] : null;
+  const finale = finished && !revealing;
+
+  React.useEffect(() => {
+    RUNE_LIST.forEach(rune => { new Image().src = `assets/rune-duel/${rune}.png`; });
+  }, []);
+
+  let title = RUNE_CALLS[round % RUNE_CALLS.length];
+  let detail = `Round ${round}`;
+  if (phase === 'verdict') {
+    if (winningPick) {
+      title = `${RUNE_NAMES[winningPick]} ${RUNE_BEATS[winningPick].verb} ${RUNE_NAMES[RUNE_BEATS[winningPick].target]}`;
+      detail = result.winner === selfIndex ? `You win round ${result.round}` : `${sides[result.winner].name} wins round ${result.round}`;
+    } else {
+      title = result.picks[0] === result.picks[1]
+        ? `${RUNE_NAMES[result.picks[0]]} meets ${RUNE_NAMES[result.picks[1]]}`
+        : `${RUNE_NAMES[result.picks[0]]} and ${RUNE_NAMES[result.picks[1]]} cancel out`;
+      detail = 'Draw. Choose again.';
+    }
+  } else if (revealing) {
+    title = phase === 'charge' ? 'Both runes are locked' : 'Reveal!';
+    detail = `Round ${result.round}`;
+  }
+
+  return (
+    <div className={`rd-arena phase-${phase}`}>
+      <div className="rd-scorebar">
+        <RuneHud side={sides[0]} score={shownScores[0]} align="left" />
+        <div className="rd-versus">
+          <strong>{shownScores[0]}<i>:</i>{shownScores[1]}</strong>
+          <span>First to 3</span>
+        </div>
+        <RuneHud side={sides[1]} score={shownScores[1]} align="right" />
+      </div>
+
+      <div
+        className={`rd-stage ${struck && !winningPick ? 'is-draw' : ''}`}
+        data-rune={struck && winningPick ? winningPick : undefined}
+      >
+        <div className="rd-circle" aria-hidden="true" />
+        <div className="rd-motes" aria-hidden="true">
+          {Array.from({ length: 14 }, (_, index) => (
+            <i key={index} style={{ '--x': `${(index * 37 + 9) % 100}%`, '--delay': `${-(index * 1.7) % 11}s`, '--time': `${8 + (index % 5) * 1.6}s` }} />
+          ))}
+        </div>
+        {finale ? (
+          <div className={`rd-finale house-${winner ? winner.house : ''}`} role="status">
+            <div className="rd-rays" aria-hidden="true" />
+            {winner ? <img src={`assets/house-${winner.house}.png`} alt="" aria-hidden="true" /> : null}
+            <span>{selfIndex === undefined || !winner ? 'The duel is decided' : winner === sides[selfIndex] ? 'Victory' : 'Defeat'}</span>
+            <strong>{winner ? <>House <em>{winner.house}</em> wins</> : 'Duel finished'}</strong>
+            <small>{winner ? `${winner.name}, ` : ''}{Math.max(...scores)} rounds to {Math.min(...scores)}</small>
+            {onReplay ? <button className="btn btn-sm" type="button" onClick={onReplay}>Duel again</button> : null}
+          </div>
+        ) : (
+          <>
+            <div className="rd-call" role="status" key={`${phase}-${round}`}>
+              <small>{detail}</small>
+              <strong>{title}</strong>
+            </div>
+            <div className="rd-fighters">
+              {[0, 1].map(index => (
+                <RuneDisc
+                  key={`${index}-${revealing ? `reveal-${result.round}` : `${round}-${shownPicks[index] || 'none'}`}`}
+                  align={index ? 'right' : 'left'}
+                  pick={shownPicks[index]}
+                  revealing={revealing}
+                  faceUp={revealing ? phase !== 'charge' || selfIndex === index : selfIndex === index}
+                  empty={!revealing && selfIndex === index && !shownPicks[index]}
+                  outcome={struck ? (!winningPick ? 'draw' : result.winner === index ? 'winner' : 'loser') : null}
+                />
+              ))}
+              {struck ? (
+                <div className="rd-impact" aria-hidden="true">
+                  <b /><u /><u />
+                  {Array.from({ length: 22 }, (_, index) => (
+                    <i key={index} style={{ '--angle': `${index * 16.4 + (index % 3) * 7}deg`, '--far': `${60 + (index * 29) % 75}%`, '--size': `${5 + (index * 5) % 9}px` }} />
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            <div className="rd-stage-foot">
+              {phase === 'verdict' ? <button className="rd-skip" type="button" onClick={skip}>Continue</button> : null}
+            </div>
+          </>
+        )}
+      </div>
+
+      {shownHistory.length ? (
+        <ol className="rd-history" aria-label="Rounds played">
+          {shownHistory.map((entry, index) => (
+            <li key={`${entry.round}-${index}`} aria-label={`Round ${entry.round}: ${sides[0].name} played ${entry.picks[0]}, ${sides[1].name} played ${entry.picks[1]}. ${entry.winner === null ? 'Draw' : `${sides[entry.winner].name} won`}.`}>
+              <small>{entry.winner === null ? 'Draw' : `R${entry.round}`}</small>
+              {entry.picks.map((pick, side) => (
+                <span key={side} className={entry.winner === side ? 'won' : ''}><RuneArt pick={pick} /></span>
+              ))}
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {finale ? null : children && children(revealing)}
+    </div>
+  );
+}
+
+function RuneHand({ label, selected, disabled, locked, onPick }) {
+  return (
+    <div className={`rd-hand ${locked ? 'locked' : ''}`} role="group" aria-label={label}>
+      {RUNE_LIST.map(rune => (
+        <button
+          className={`rd-card ${selected === rune ? 'selected' : ''}`}
+          data-rune={rune}
+          type="button"
+          key={rune}
+          aria-pressed={selected === rune}
+          disabled={disabled}
+          onClick={() => onPick(rune)}
+        >
+          <RuneArt pick={rune} />
+          <strong>{RUNE_NAMES[rune]}</strong>
+          <small>Beats {RUNE_NAMES[RUNE_BEATS[rune].target]}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+window.RuneDuelRules = function RuneDuelRules() {
+  const dialog = React.useRef(null);
+  return (
+    <>
+      <button className="btn btn-secondary rd-rules-open" type="button" aria-haspopup="dialog" onClick={() => dialog.current.showModal()}>
+        <span aria-hidden="true">?</span> How to play
+      </button>
+      <dialog
+        className="rd-rules"
+        ref={dialog}
+        aria-labelledby="runeRulesTitle"
+        onClick={event => { if (event.target === dialog.current) dialog.current.close(); }}
+      >
+        <div className="rd-rules-body">
+          <button className="rd-rules-close" type="button" aria-label="Close" onClick={() => dialog.current.close()}>×</button>
+          <h3 id="runeRulesTitle">How to play Rune Duel</h3>
+          <ol>
+            <li>Create a challenge, or join one from a rival house.</li>
+            <li>Each round, choose one rune. Your choice locks in right away and stays hidden until your opponent chooses.</li>
+            <li>Both runes are revealed and the stronger one wins the round.</li>
+            <li>The first to win 3 rounds wins the duel and earns 1 house point.</li>
+          </ol>
+          <ul className="rd-rules-matchups">
+            {RUNE_LIST.map(rune => (
+              <li key={rune} data-rune={rune}>
+                <RuneArt pick={rune} />
+                <span><strong>{RUNE_NAMES[rune]}</strong> {RUNE_BEATS[rune].verb} {RUNE_NAMES[RUNE_BEATS[rune].target]}</span>
+              </li>
+            ))}
+          </ul>
+          <p>Matching runes tie. So do Gale and Shadow, and Stone and Flame. A tie scores nothing and you choose again.</p>
+          <img
+            className="rd-rules-chart"
+            src="assets/rune-duel/rune-duel-matchups_UPDATED.png"
+            alt="Matchup chart showing which rune beats which, as listed above."
+          />
+        </div>
+      </dialog>
+    </>
+  );
+};
+
+window.RuneDuelTestMode = function RuneDuelTestMode() {
+  const [picks, setPicks] = React.useState([null, null]);
   const [history, setHistory] = React.useState([]);
-  const [scores, setScores] = React.useState({ a: 0, b: 0 });
-  const [round, setRound] = React.useState(1);
-  const winner = scores.a >= 3 ? 'House A' : scores.b >= 3 ? 'House B' : null;
+  const sides = [{ name: 'Player A', house: 'phoenix' }, { name: 'Player B', house: 'fox' }];
+  const scores = [0, 1].map(side => history.filter(entry => entry.winner === side).length);
+  const winnerIndex = scores.indexOf(3);
+
+  function choose(side, rune) {
+    setPicks(previous => previous.map((pick, index) => (index === side ? rune : pick)));
+  }
 
   function reveal() {
-    if (!pickA || !pickB) return;
-    const outcome = resolveRuneRound(pickA, pickB);
-    setHistory(previous => [{ round, pickA, pickB, outcome }, ...previous].slice(0, 10));
-    if (outcome === 'a') setScores(previous => ({ ...previous, a: previous.a + 1 }));
-    if (outcome === 'b') setScores(previous => ({ ...previous, b: previous.b + 1 }));
-    if (outcome !== 'draw') setRound(previous => previous + 1);
-    setPickA(null);
-    setPickB(null);
+    const outcome = resolveRuneRound(picks[0], picks[1]);
+    if (!outcome) return;
+    setHistory(previous => [...previous, {
+      round: previous.length + 1,
+      picks,
+      winner: outcome === 'draw' ? null : outcome === 'a' ? 0 : 1
+    }]);
+    setPicks([null, null]);
   }
 
   function reset() {
-    setPickA(null);
-    setPickB(null);
+    setPicks([null, null]);
     setHistory([]);
-    setScores({ a: 0, b: 0 });
-    setRound(1);
   }
 
   return (
-    <div className="games-section rune-test-mode" role="region" aria-label="Rune Duel test mode" style={{ marginTop: 24 }}>
-      <div className="games-section-heading">
+    <section className="rd-panel" aria-label="Rune Duel test mode">
+      <div className="rd-panel-heading">
         <div>
-          <span className="games-kicker">DM tools</span>
-          <h4>Rune Duel test mode</h4>
+          <h3>Test mode</h3>
+          <p>Play both sides to try the runes. Nothing is saved and no points are awarded.</p>
         </div>
+        <button className="btn btn-sm btn-secondary" type="button" onClick={reset}>Reset</button>
       </div>
-      <p className="games-note">
-        Sandbox only — nothing is saved and no points are awarded. Play both sides
-        to check the matchup rules against the chart. First to 3 round wins.
-      </p>
-      <div className="rune-scoreboard" aria-label="Test scoreboard">
-        <div><span>Player A</span><strong>{scores.a}</strong></div>
-        <span className="rune-score-divider">:</span>
-        <div><span>Player B</span><strong>{scores.b}</strong></div>
-      </div>
-      <p className="games-round">
-        {winner
-          ? `${winner} wins the test duel.`
-          : `Round ${round}. Draws replay the round.`}
-      </p>
-      <div className="rune-test-grid">
-        {['A', 'B'].map(side => (
-          <div className="rune-test-side" key={side}>
-            <small>Player {side}</small>
-            <div className="rune-test-picks">
-              {runes.map(([pick, label]) => (
-                <button
-                  className={`rune-pick ${(side === 'A' ? pickA : pickB) === pick ? 'selected' : ''}`}
-                  type="button"
-                  key={pick}
-                  onClick={() => (side === 'A' ? setPickA(pick) : setPickB(pick))}
-                >
-                  <RuneArt pick={pick} />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="rune-test-actions">
-        <button className="btn btn-sm" type="button" disabled={!pickA || !pickB || Boolean(winner)} onClick={reveal}>
-          Reveal round
-        </button>
-        <button className="btn btn-sm btn-secondary" type="button" onClick={reset}>Reset test</button>
-      </div>
-      <div className="rune-test-result" aria-live="polite">
-        {history.length ? history.map(entry => (
-          <p key={entry.round} className="games-rule">
-            Round {entry.round}: {entry.pickA} vs {entry.pickB} —
-            {' '}{entry.outcome === 'draw' ? 'draw, replay' : `Player ${entry.outcome.toUpperCase()} wins the round`}.
-          </p>
-        )) : <p className="empty-note">Pick a rune for both players, then reveal the round.</p>}
-      </div>
-    </div>
-  );
-}
-
-function RuneDuelMatchBanner({ match, status }) {
-  const phrases = [
-    "Let's d-d-duel!",
-    'Choose your rune carefully!',
-    'The runes await your choice…',
-    'May the sharpest mind prevail!',
-    'Every rune has a rival.',
-    'Trust your instinct — then lock it in!'
-  ];
-  const winnerHouse = status === 'finished' ? match.winner_house : null;
-  if (winnerHouse) {
-    return (
-      <div className="rune-duel-banner rune-duel-banner-winner" role="status">
-        <strong>House {winnerHouse} wins the duel!</strong>
-      </div>
-    );
-  }
-  const phrase = phrases[(Number(match.state?.round) || 1) % phrases.length];
-  return (
-    <div className="rune-duel-banner" role="status">
-      <strong>{phrase}</strong>
-    </div>
-  );
-}
-
-function RuneRoundResults({ result, match, players }) {
-  if (!result) return null;
-  const houses = [match.house_a, match.house_b];
-  const picks = [result.house_a_pick, result.house_b_pick];
-  const winner = result.winner_house;
-  const isDraw = result.outcome === 'draw';
-  const winnerPlayer = players.find(player => player.house === winner);
-  const winnerName = (winnerPlayer && winnerPlayer.name) || '';
-
-  return (
-    <div className="rune-last-round" aria-live="polite">
-      <div className="rune-last-round-heading">
-        <strong>Round {result.round} results</strong>
-        <span>
-          {isDraw
-            ? 'Draw, neither house scored.'
-            : `${winnerName ? `${winnerName} of ` : ''}House ${winner} wins this round.`}
-        </span>
-      </div>
-      <div className="rune-last-round-players">
-        {houses.map((house, index) => {
-          const player = players.find(entry => entry.house === house);
-          const victory = !isDraw && house === winner;
-          return (
-            <div className={`rune-last-round-player ${victory ? 'victory' : ''}`} key={house}>
-              <div>
-                <strong>{(player && player.name) || `House ${house}`}</strong>
-                <span>House {house}</span>
+      <RuneArena
+        sides={sides}
+        scores={scores}
+        round={history.length + 1}
+        result={history[history.length - 1]}
+        history={history}
+        picks={picks}
+        finished={winnerIndex >= 0}
+        winner={sides[winnerIndex]}
+        onReplay={reset}
+      >
+        {revealing => (
+          <div className="rd-test-hands">
+            {sides.map((side, index) => (
+              <div key={side.name}>
+                <p className="rd-prompt">{side.name}</p>
+                <RuneHand label={`${side.name} runes`} selected={picks[index]} disabled={revealing} onPick={rune => choose(index, rune)} />
               </div>
-              <RuneArt pick={picks[index]} />
-              <span className="rune-last-round-pick">{picks[index]}</span>
-              <span className={`rune-round-outcome ${isDraw ? 'draw' : victory ? 'win' : 'loss'}`}>
-                {isDraw ? 'Draw' : victory ? 'Victory this round' : 'Defeat this round'}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
+            ))}
+            <button className="btn" type="button" disabled={revealing || !picks[0] || !picks[1]} onClick={reveal}>Reveal round</button>
+          </div>
+        )}
+      </RuneArena>
+    </section>
   );
-}
-
-window.RuneDuelTestMode = RuneDuelTestMode;
+};
 
 window.RuneDuel = function RuneDuel({ match, spectating = false, players = [] }) {
   const [myPick, setMyPick] = React.useState(null);
-  const [spectatorPicks, setSpectatorPicks] = React.useState([]);
-  const [picksLoading, setPicksLoading] = React.useState(true);
+  const [picksLoading, setPicksLoading] = React.useState(!spectating);
   const [pickError, setPickError] = React.useState('');
   const [submitting, setSubmitting] = React.useState(false);
   const [opponentOnline, setOpponentOnline] = React.useState(false);
@@ -199,9 +351,9 @@ window.RuneDuel = function RuneDuel({ match, spectating = false, players = [] })
   const userHouse = window.currentHouse || '';
   const houseKey = userHouse === match.house_a ? 'house_a' : 'house_b';
   const opponentHouse = houseKey === 'house_a' ? match.house_b : match.house_a;
-  const scores = match.state?.scores || { house_a: 0, house_b: 0 };
   const round = Number(match.state?.round) || 1;
-  const lastResult = match.state?.last_result;
+  const roundRef = React.useRef(round);
+  roundRef.current = round;
 
   React.useEffect(() => {
     if (spectating) {
@@ -216,8 +368,8 @@ window.RuneDuel = function RuneDuel({ match, spectating = false, players = [] })
     channel
       .on('presence', { event: 'sync' }, () => {
         if (!active) return;
-        const players = Object.values(channel.presenceState()).flat();
-        setOpponentOnline(players.some(player => (
+        const present = Object.values(channel.presenceState()).flat();
+        setOpponentOnline(present.some(player => (
           player.user_id !== window.currentUserId && player.house === opponentHouse
         )));
       })
@@ -240,24 +392,26 @@ window.RuneDuel = function RuneDuel({ match, spectating = false, players = [] })
     };
   }, [match.id, opponentHouse, userHouse, spectating]);
 
+  // Spectators have nothing to load: a round moves on as soon as both runes
+  // are in, so they see the picks through the round result.
   React.useEffect(() => {
+    setMyPick(null);
+    if (spectating) {
+      setPicksLoading(false);
+      return undefined;
+    }
     let active = true;
     setPicksLoading(true);
-    let query = sb.from('rune_duel_picks')
-      .select(spectating ? 'user_id, pick' : 'pick')
+    sb.from('rune_duel_picks')
+      .select('pick')
       .eq('match_id', match.id)
-      .eq('round', round);
-    if (!spectating) query = query.eq('user_id', window.currentUserId).maybeSingle();
-    query.then(({ data, error }) => {
+      .eq('round', round)
+      .eq('user_id', window.currentUserId)
+      .maybeSingle()
+      .then(({ data, error }) => {
         if (!active) return;
         if (error) setPickError(error.message);
-        if (spectating) {
-          setSpectatorPicks(data?.length === 2 ? data : []);
-          setMyPick(null);
-        } else {
-          setMyPick(data?.pick || null);
-          setSpectatorPicks([]);
-        }
+        setMyPick(data?.pick || null);
         setPicksLoading(false);
       });
     return () => { active = false; };
@@ -273,135 +427,74 @@ window.RuneDuel = function RuneDuel({ match, spectating = false, players = [] })
   }, [match.id, match.status, spectating]);
 
   async function submitPick(pick) {
+    const pickedRound = round;
     setSubmitting(true);
     setPickError('');
-    const { data, error } = await sb.rpc('submit_rune_pick', { match_id: match.id, pick });
-    if (error) {
-      setPickError(error.message);
-    } else {
-      setMyPick(pick);
-      if (data?.waiting_for_opponent) {
-        setPickError('');
-      }
-    }
+    const { error } = await sb.rpc('submit_rune_pick', { match_id: match.id, pick });
+    if (error) setPickError(error.message);
+    // The live update can arrive first and start the next round. Keeping this
+    // pick then would wrongly lock the player out of it.
+    else if (roundRef.current === pickedRound) setMyPick(pick);
     setSubmitting(false);
   }
 
-  const opponentPickRevealed = lastResult?.round === round - 1
-    ? (houseKey === 'house_a' ? lastResult.house_b_pick : lastResult.house_a_pick)
-    : null;
-  const spectatorPlayers = [match.house_a, match.house_b].map(house => (
-    players.find(player => player.house === house)
-  ));
+  // Players always see themselves on the left.
+  const keys = !spectating && houseKey === 'house_b' ? ['house_b', 'house_a'] : ['house_a', 'house_b'];
+  const sides = keys.map((key, index) => {
+    const house = match[key];
+    const isOpponent = !spectating && index === 1;
+    return {
+      house,
+      name: players.find(player => player.house === house)?.name || `House ${house}`,
+      online: isOpponent && opponentOnline,
+      note: isOpponent && match.status === 'active' && presenceConnection === 'connected' ? (opponentOnline ? 'Here' : 'Away') : ''
+    };
+  });
+  const toEntry = entry => ({
+    round: Number(entry.round),
+    picks: keys.map(key => entry[`${key}_pick`]),
+    winner: entry.winner_house ? keys.findIndex(key => match[key] === entry.winner_house) : null
+  });
+  const lastResult = match.state?.last_result;
+  const finished = match.status === 'finished';
 
   return (
-    <article className="card rune-duel">
-      <div className="games-card-heading">
-        <div>
-          <span className="games-kicker">{spectating ? 'Tournament spectator view' : 'Tournament duel'}</span>
-          <h3>Rune Duel</h3>
-        </div>
-        <span className="games-status">{match.status === 'finished' ? 'Finished' : 'Live'}</span>
+    <article className="rd-panel" aria-label="Rune Duel">
+      <div className="rd-panel-heading">
+        <h3>{sides[0].name} vs {sides[1].name}</h3>
+        <span className={`rd-live ${finished ? '' : 'on'}`}>{finished ? 'Finished' : spectating ? 'Watching live' : 'Live'}</span>
       </div>
-      {spectating ? (
-        <p className="games-rule">
-          Watching {spectatorPlayers.map((player, index) => (
-            `${index ? ' vs ' : ''}${player?.name || 'Player'} of House ${index ? match.house_b : match.house_a}`
-          )).join('')}. This view cannot submit picks or affect the result.
-        </p>
-      ) : null}
-      <RuneDuelMatchBanner match={match} status={match.status} />
-      <RuneRoundResults result={lastResult} match={match} players={players} />
-      {match.status === 'active' ? (
-        <>
-          {!spectating && presenceConnection === 'disconnected' ? <p className="games-disconnected">Tournament presence is disconnected.</p> : null}
-          {!spectating && presenceConnection !== 'disconnected' ? (
-            <p className="games-note" role="status">
-              {opponentOnline ? 'Your opponent is in the match.' : 'Your opponent is away. The match stays open, and they can return when ready.'}
-            </p>
-          ) : null}
-          <p className="games-round">
-            Round {round}. Best of 5 scored rounds, first house to 3 wins earns 1 house point for their victory. Draws replay.
-          </p>
-          {spectating ? (
-            <div className="rune-reveal-grid" aria-live="polite">
-              {[match.house_a, match.house_b].map((house, index) => {
-                const pick = spectatorPicks.find(entry => (
-                  entry.user_id === players.find(player => player.house === house)?.user_id
-                ))?.pick;
-                return (
-                  <div className={`rune-reveal ${pick ? 'revealed' : ''}`} key={house}>
-                    <small>{spectatorPlayers[index]?.name || 'Player'}, House {house}</small>
-                    {!picksLoading ? <RuneArt pick={pick} /> : null}
-                    <strong>{picksLoading ? '...' : pick || 'Hidden'}</strong>
-                    <span>{pick ? 'Revealed' : 'Hidden until both lock in'}</span>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
+      {!spectating && !finished && presenceConnection === 'disconnected' ? <p className="games-disconnected">Can't tell whether your opponent is here. You can still play.</p> : null}
+      <RuneArena
+        sides={sides}
+        scores={keys.map(key => Number(match.state?.scores?.[key]) || 0)}
+        round={round}
+        result={lastResult ? toEntry(lastResult) : null}
+        history={(match.state?.history || []).map(toEntry)}
+        picks={[myPick, null]}
+        selfIndex={spectating ? undefined : 0}
+        finished={finished}
+        winner={sides.find(side => side.house === match.winner_house)}
+      >
+        {revealing => spectating ? (
+          <p className="rd-prompt">Runes are revealed here once both players have chosen.</p>
+        ) : (
           <>
-          <div className="rune-reveal-grid" aria-live="polite">
-            <div className="rune-reveal">
-              <small>Your rune</small>
-              {!picksLoading ? <RuneArt pick={myPick} /> : null}
-              <strong>{picksLoading ? '...' : myPick || 'Choose below'}</strong>
-              {myPick ? <span>Locked in</span> : null}
-            </div>
-            <div className={`rune-reveal ${opponentPickRevealed ? 'revealed' : ''}`}>
-              <small>House {opponentHouse}</small>
-              <RuneArt pick={opponentPickRevealed} />
-              <strong>{opponentPickRevealed || 'Hidden'}</strong>
-              <span>{opponentPickRevealed ? 'Revealed' : 'Waiting for both players'}</span>
-            </div>
-          </div>
-          <div className="rune-pick-grid">
-            {[
-              ['flame', 'Flame'],
-              ['gale', 'Gale'],
-              ['stone', 'Stone'],
-              ['shadow', 'Shadow']
-            ].map(([pick, label]) => (
-              <button
-                className={`rune-pick ${myPick === pick ? 'selected' : ''}`}
-                type="button"
-                key={pick}
-                disabled={Boolean(myPick) || submitting || picksLoading}
-                onClick={() => submitPick(pick)}
-              >
-                <RuneArt pick={pick} />
-                {label}
-              </button>
-            ))}
-          </div>
+            <p className="rd-prompt" role="status">
+              {myPick
+                ? `${RUNE_NAMES[myPick]} is locked in. ${opponentOnline ? `Waiting for ${sides[1].name}.` : `${sides[1].name} can return and choose at any time.`}`
+                : 'Choose your rune. It locks in right away.'}
+            </p>
+            <RuneHand
+              label="Your runes"
+              selected={myPick}
+              locked={Boolean(myPick)}
+              disabled={Boolean(myPick) || submitting || picksLoading || revealing}
+              onPick={submitPick}
+            />
           </>
-          )}
-        </>
-      ) : (
-        <p className="games-note" aria-live="polite">
-          {match.winner_house ? `House ${match.winner_house} won the duel.` : 'This match has finished.'}
-        </p>
-      )}
-      <div className="rune-scoreboard" aria-label="Round wins">
-        <div><span>House {match.house_a}</span><strong>{scores.house_a || 0}</strong></div>
-        <span className="rune-score-divider">:</span>
-        <div><span>House {match.house_b || 'opponent'}</span><strong>{scores.house_b || 0}</strong></div>
-      </div>
-      <div className="games-section rune-how-to-play" role="region" aria-label="How to play Rune Duel" style={{ marginTop: 24 }}>
-        <div className="games-section-heading">
-          <div>
-            <span className="games-kicker">Rules</span>
-            <h4>How to play Rune Duel</h4>
-          </div>
-        </div>
-        <p className="games-rule">Stone grounds Gale. Gale snuffs out Flame. Flame banishes Shadow. Shadow hollows out Stone. Matching runes tie, and opposite runes tie and replay the round.</p>
-        <figure className="rune-matchup-chart">
-          <img
-            src="assets/rune-duel/rune-duel-matchups_UPDATED.png"
-            alt="Rune Duel matchup chart. Stone grounds Gale, Gale snuffs out Flame, Flame banishes Shadow, and Shadow hollows out Stone. Gale ties Shadow, and Stone ties Flame; matching runes also tie and replay."
-          />
-        </figure>
-      </div>
+        )}
+      </RuneArena>
       {pickError ? <p className="games-error" role="alert">{pickError}</p> : null}
     </article>
   );

@@ -1948,19 +1948,6 @@
 .games-rule, .games-note { color: var(--text-dim); font-size: 13px; line-height: 1.6; }
 .games-error, .games-disconnected { color: var(--rose); font-size: 13px; line-height: 1.5; }
 .games-status, .games-connection, .games-house-badge { padding: 5px 9px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-dim); font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; }
-.games-option-picker { display: grid; gap: 12px; margin: 16px 0 8px; padding: 0; border: 0; }
-.games-option-picker legend { margin-bottom: 8px; color: var(--text-faint); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
-.games-option-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
-.games-option-card { display: flex; align-items: center; gap: 12px; min-height: 82px; padding: 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg-alt); cursor: pointer; }
-.games-option-card:hover, .games-option-card.selected { border-color: var(--gold-dim); background: linear-gradient(145deg, rgba(138,104,214,0.1), rgba(201,162,75,0.06)); }
-.games-option-card.rune-duel-option { background-image: linear-gradient(90deg, rgba(18,17,31,0.94), rgba(18,17,31,0.72)), url("assets/rune-duel/rune-duel-card-bg.png"); background-position: center; background-size: cover; }
-.games-option-card.rune-duel-option:hover, .games-option-card.rune-duel-option.selected { background-image: linear-gradient(90deg, rgba(18,17,31,0.9), rgba(18,17,31,0.62)), url("assets/rune-duel/rune-duel-card-bg.png"); }
-.games-option-card input { width: 16px; height: 16px; accent-color: var(--gold); flex: 0 0 auto; }
-.games-option-copy { display: grid; gap: 5px; flex: 1; }
-.games-option-copy strong { color: var(--text); font-family: var(--font-title); font-size: 19px; }
-.games-option-copy small { color: var(--text-faint); font-size: 11px; line-height: 1.5; }
-.games-option-check { color: var(--gold); font-family: var(--font-mono); font-size: 9px; text-transform: uppercase; }
-.games-option-picker > .btn { justify-self: start; }
 .games-connection.connected { color: #9bd4ad; border-color: rgba(115,190,135,0.4); }
 .games-connection.disconnected { color: var(--rose); border-color: var(--rose-dim); }
 .games-match-list { display: grid; gap: 10px; margin-top: 16px; }
@@ -2013,42 +2000,227 @@
 .game-request-popup p { color: var(--text-dim); line-height: 1.6; }
 .game-request-close { position: absolute; top: 10px; right: 12px; border: 0; color: var(--text-faint); background: transparent; font-size: 25px; cursor: pointer; }
 .game-request-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-.rune-duel { padding: 18px; background-image: linear-gradient(180deg, rgba(17,18,31,0.9), rgba(17,18,31,0.96)), url("assets/rune-duel/rune-duel-card-bg.png"); background-position: center; background-size: cover; }
-.rune-matchup-chart { margin: 16px 0; overflow: hidden; border: 1px solid var(--gold-dim); border-radius: 8px; background: #0b091b; }
-.rune-matchup-chart img { display: block; width: 100%; height: auto; }
-.rune-matchup-chart figcaption { padding: 8px 12px; color: var(--text-faint); font-size: 11px; line-height: 1.5; text-align: center; }
-.rune-scoreboard { display: flex; align-items: center; justify-content: center; gap: 22px; margin: 18px 0; }
-.rune-scoreboard div { display: grid; justify-items: center; gap: 4px; }
-.rune-scoreboard span { color: var(--text-faint); font-size: 11px; text-transform: capitalize; }
-.rune-scoreboard strong { color: var(--gold); font-family: var(--font-mono); font-size: 28px; }
-.rune-score-divider { color: var(--purple); font-family: var(--font-mono); font-size: 22px; }
-.games-round { color: var(--text-dim); font-family: var(--font-mono); font-size: 11px; text-align: center; }
-.rune-reveal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.rune-reveal { display: grid; justify-items: center; gap: 7px; min-height: 76px; padding: 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
-.rune-reveal small, .rune-reveal span { color: var(--text-faint); font-size: 10px; text-transform: uppercase; }
-.rune-reveal strong { color: var(--purple); font-family: var(--font-mono); font-size: 16px; text-transform: capitalize; }
-.rune-reveal.revealed strong { color: var(--gold); animation: runeReveal 500ms ease-out both; }
-.rune-art { display: block; width: 54px; height: 54px; object-fit: contain; }
-.rune-pick .rune-art { width: 76px; height: 76px; }
-.rune-last-round { display: grid; gap: 12px; margin: 14px 0; padding: 14px; border: 1px solid var(--gold-dim); border-radius: 8px; background: rgba(10,12,22,0.78); }
-.rune-last-round-heading { display: grid; gap: 4px; text-align: center; }
-.rune-last-round-heading strong { color: var(--gold); font-family: var(--font-title); font-size: 20px; }
-.rune-last-round-heading span { color: var(--text-dim); font-size: 12px; }
-.rune-last-round-players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.rune-last-round-player { display: grid; justify-items: center; gap: 5px; padding: 12px 8px; border: 1px solid var(--line); border-radius: 7px; background: rgba(20,18,31,0.8); text-align: center; }
-.rune-last-round-player > div { display: grid; gap: 3px; }
-.rune-last-round-player > div strong { color: var(--text); font-size: 12px; }
-.rune-last-round-player > div span, .rune-last-round-pick { color: var(--text-faint); font-size: 10px; text-transform: capitalize; }
-.rune-last-round-player.victory { border-color: var(--gold-dim); box-shadow: inset 0 0 18px rgba(201,162,75,0.08); }
-.rune-round-outcome { color: var(--rose); font-family: var(--font-mono); font-size: 9px; text-transform: uppercase; }
-.rune-round-outcome.win { color: var(--gold); }
-.rune-round-outcome.draw { color: var(--text-dim); }
-.rune-pick-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 14px; }
-.rune-pick { display: grid; justify-items: center; gap: 6px; padding: 10px 5px; border: 1px solid var(--line); border-radius: 8px; color: var(--text-dim); background: rgba(18,17,31,0.82); cursor: pointer; }
-.rune-pick:hover:not(:disabled), .rune-pick.selected { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 16px rgba(201,162,75,0.12); }
-.rune-pick:disabled { cursor: default; opacity: 0.65; }
-@keyframes runeReveal { from { opacity: 0; transform: rotateY(90deg) scale(0.8); } to { opacity: 1; transform: rotateY(0) scale(1); } }
-.rune-how-to-play { border-top: 1px solid var(--line); padding-top: 6px; }
+/* Rune Duel. The arena keeps its own night palette in every theme, to match its artwork. */
+[data-rune="flame"] { --rune: #ff8640; }
+[data-rune="gale"] { --rune: #63e6d8; }
+[data-rune="stone"] { --rune: #74e08d; }
+[data-rune="shadow"] { --rune: #bd8bff; }
+.rd-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rd-rules-open { display: inline-flex; align-items: center; gap: 8px; }
+.rd-rules-open span { display: grid; width: 18px; height: 18px; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-size: 11px; line-height: 1; }
+.rd-panel, .rd-lobby, .rd-rules {
+  --text: #efeafb; --text-dim: #bdb4dc; --text-faint: #958cb8; --line: #3a3263; --gold: #f0c75e; --gold-dim: #9c7f3c; --rose: #ff8fa6;
+  color: var(--text);
+}
+.rd-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 20px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #0d0a22; }
+.rd-panel p { margin: 0; }
+.rd-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.rd-panel-heading h3 { margin: 0; padding: 0; border: 0; color: var(--text); font-family: var(--font-title); font-size: 26px; }
+.rd-panel-heading p { margin-top: 4px; color: var(--text-dim); font-size: 13px; }
+.rd-live { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; color: var(--text-dim); font-size: 12px; }
+.rd-live.on::before { width: 8px; height: 8px; border-radius: 50%; background: #74e08d; animation: rd-breathe 1.8s ease-in-out infinite; content: ""; }
+.rd-arena { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.rd-art { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+.rd-scorebar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; }
+.rd-hud, .rd-finale, .rd-challenge { --house: #f0c75e; }
+.rd-hud.house-phoenix, .rd-finale.house-phoenix, .rd-challenge.house-phoenix { --house: #f08d5f; }
+.rd-hud.house-fox, .rd-finale.house-fox, .rd-challenge.house-fox { --house: #e6b55c; }
+.rd-hud.house-selkie, .rd-finale.house-selkie, .rd-challenge.house-selkie { --house: #7fcdd1; }
+.rd-hud { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.rd-hud.rd-right { flex-direction: row-reverse; text-align: right; }
+.rd-crest { width: 58px; height: 62px; flex: 0 0 auto; object-fit: contain; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--house) 45%, transparent)); }
+.rd-hud-copy { display: grid; gap: 4px; min-width: 0; }
+.rd-hud-copy strong { overflow: hidden; color: var(--text); font-size: 15px; text-overflow: ellipsis; text-transform: capitalize; white-space: nowrap; }
+.rd-hud-copy > span { color: var(--house); font-size: 12px; text-transform: capitalize; }
+.rd-hud-copy em { margin-left: 8px; color: var(--text-faint); font-style: normal; }
+.rd-hud-copy em.online { color: #74e08d; }
+.rd-pips { display: flex; gap: 9px; padding: 3px; }
+.rd-right .rd-pips { flex-direction: row-reverse; }
+.rd-pips i { width: 11px; height: 11px; border: 1px solid var(--house); transform: rotate(45deg); }
+.rd-pips i.won { background: var(--house); box-shadow: 0 0 10px var(--house); animation: rd-pip 600ms cubic-bezier(.2,1.6,.4,1) both; }
+.rd-versus { display: grid; justify-items: center; gap: 2px; }
+.rd-versus strong { color: var(--text); font-family: var(--font-title); font-size: 42px; font-variant-numeric: lining-nums tabular-nums; line-height: 1; }
+.rd-versus i { margin: 0 8px; color: var(--text-faint); font-style: normal; }
+.rd-versus span { color: var(--text-faint); font-size: 12px; }
+
+.rd-stage { --rune: #bdb4ff; container-type: inline-size; position: relative; display: grid; grid-template-rows: auto 1fr auto; isolation: isolate; min-height: 430px; overflow: hidden; border-radius: 10px; background: linear-gradient(rgba(11,7,32,0.85), transparent 32%), #0b0720 url("assets/rune-duel/rune-duel-card-bg.png") center / auto 116%; }
+.rd-stage[data-rune="flame"] { --rune: #ff8640; }
+.rd-stage[data-rune="gale"] { --rune: #63e6d8; }
+.rd-stage[data-rune="stone"] { --rune: #74e08d; }
+.rd-stage[data-rune="shadow"] { --rune: #bd8bff; }
+.rd-stage::after { position: absolute; z-index: -1; inset: 0; background: radial-gradient(circle at 50% 52%, color-mix(in srgb, var(--rune) 38%, transparent), transparent 62%); opacity: 0; transition: opacity 700ms ease 300ms; content: ""; }
+.phase-clash .rd-stage::after, .phase-verdict .rd-stage::after { opacity: 1; }
+.rd-circle { position: absolute; z-index: -1; top: 50%; left: 50%; width: min(84cqw, 400px); aspect-ratio: 1; border: 1px dashed rgba(189,180,255,0.3); border-radius: 50%; translate: -50% -50%; animation: rd-spin 70s linear infinite; }
+.rd-circle::after { position: absolute; inset: 9%; border: 1px dotted rgba(189,180,255,0.35); border-radius: 50%; content: ""; }
+.phase-charge .rd-circle { border-color: #f0c75e; box-shadow: 0 0 34px rgba(240,199,94,0.3), inset 0 0 34px rgba(240,199,94,0.2); animation-duration: 3s; }
+.rd-motes { position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+.rd-motes i { position: absolute; bottom: -6px; left: var(--x); width: 3px; height: 3px; border-radius: 50%; background: var(--rune); opacity: 0; animation: rd-mote var(--time) linear var(--delay) infinite; }
+.rd-call { display: grid; justify-items: center; gap: 2px; min-height: 82px; padding: 22px 16px 0; text-align: center; text-shadow: 0 2px 12px #0b0720; animation: rd-call 420ms ease-out both; }
+.rd-call small { color: var(--text-dim); font-size: 13px; }
+.rd-call strong { color: var(--text); font-family: var(--font-title); font-size: clamp(25px, 5cqw, 38px); line-height: 1.1; text-wrap: balance; }
+.phase-verdict .rd-call strong { color: color-mix(in srgb, var(--rune) 75%, white); }
+
+.rd-fighters { position: relative; display: grid; grid-template-columns: 1fr 1fr; align-items: center; max-width: 780px; width: 100%; margin: 0 auto; perspective: 900px; }
+.rd-fighter { --rune: #f0c75e; --dir: 1; display: grid; justify-items: center; gap: 12px; }
+.rd-fighter[data-rune="flame"] { --rune: #ff8640; }
+.rd-fighter[data-rune="gale"] { --rune: #63e6d8; }
+.rd-fighter[data-rune="stone"] { --rune: #74e08d; }
+.rd-fighter[data-rune="shadow"] { --rune: #bd8bff; }
+.rd-fighter.rd-right { --dir: -1; }
+.rd-disc, .rd-slot { position: relative; width: clamp(112px, 27cqw, 196px); aspect-ratio: 1; }
+.rd-slot { display: grid; place-items: center; border: 2px dashed rgba(240,199,94,0.6); border-radius: 50%; color: var(--text); background: rgba(11,7,32,0.88); font-size: 13px; animation: rd-breathe 2.4s ease-in-out infinite; }
+.rd-aura { position: absolute; inset: 4%; border-radius: 50%; box-shadow: 0 0 44px 6px color-mix(in srgb, var(--rune) 55%, transparent); transition: box-shadow 400ms; animation: rd-breathe 3s ease-in-out infinite; }
+.rd-flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform 720ms cubic-bezier(.3,1.5,.5,1); }
+.rd-flip .rd-art { position: absolute; inset: 0; backface-visibility: hidden; }
+.rd-flip .rd-art + .rd-art, .rd-flip.up { transform: rotateY(180deg); }
+.rd-fighter-name { color: var(--rune); font-family: var(--font-title); font-size: 21px; font-weight: 600; text-shadow: 0 1px 8px #0b0720; }
+.entering .rd-disc { animation: rd-enter 560ms cubic-bezier(.2,1.3,.4,1) both; }
+.phase-charge .rd-disc { animation: rd-charge 130ms linear infinite alternate; }
+.phase-charge .rd-aura { box-shadow: 0 0 70px 16px color-mix(in srgb, var(--rune) 75%, transparent); }
+.rd-fighter.is-winner .rd-disc { animation: rd-win 1000ms ease-in-out both; }
+.rd-fighter.is-loser .rd-disc { animation: rd-lose 1000ms ease-in-out both; }
+.rd-fighter.is-draw .rd-disc { animation: rd-draw 1000ms ease-in-out both; }
+.rd-fighter.is-loser .rd-aura { opacity: 0; animation: none; transition: opacity 200ms 450ms; }
+.rd-fighter.is-loser .rd-fighter-name { color: var(--text-faint); }
+.rd-crack { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #0b0720; stroke-width: 2.4; opacity: 0; filter: drop-shadow(0 0 1px #fff); }
+.is-loser .rd-crack { opacity: 1; }
+.rd-crack path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.is-loser .rd-crack path { animation: rd-crack 260ms ease-out 450ms forwards; }
+
+.rd-impact { position: absolute; z-index: 2; top: 50%; left: 50%; width: min(74cqw, 420px); aspect-ratio: 1; pointer-events: none; translate: -50% -56%; }
+.rd-impact b { position: absolute; inset: 22%; border-radius: 50%; background: radial-gradient(circle, #fff, var(--rune) 35%, transparent 70%); opacity: 0; animation: rd-flash 520ms ease-out 400ms; }
+.rd-impact u { position: absolute; inset: 6%; border: 3px solid var(--rune); border-radius: 50%; opacity: 0; animation: rd-ring 800ms ease-out 420ms; }
+.rd-impact u + u { border-width: 1px; animation-delay: 560ms; }
+.rd-impact i { position: absolute; top: 50%; left: 50%; width: 50%; height: 0; opacity: 0; transform: rotate(var(--angle)); transform-origin: 0 0; animation: rd-spark-fade 900ms ease-out 420ms; }
+.rd-impact i::after { position: absolute; left: 0; width: var(--size); height: var(--size); border-radius: 50%; background: var(--rune); box-shadow: 0 0 9px var(--rune); animation: rd-spark 900ms cubic-bezier(.1,.7,.3,1) 420ms both; content: ""; }
+/* Debris takes the shape of the winning rune: teardrops, streaks, shards or smoke. */
+.rd-stage[data-rune="flame"] .rd-impact i::after { width: calc(var(--size) * 2); border-radius: 80% 20% 20% 80%; }
+.rd-stage[data-rune="gale"] .rd-impact i::after { width: calc(var(--size) * 5); height: 2px; border-radius: 2px; }
+.rd-stage[data-rune="stone"] .rd-impact i::after { border-radius: 1px; box-shadow: none; clip-path: polygon(20% 0, 100% 30%, 75% 100%, 0 70%); scale: 1.7; }
+.rd-stage[data-rune="shadow"] .rd-impact i::after { filter: blur(4px); scale: 2.4; }
+.phase-clash .rd-stage > .rd-fighters { animation: rd-shake 380ms linear 420ms; }
+.rd-stage-foot { display: grid; min-height: 56px; place-items: center; }
+.rd-skip { min-height: 36px; padding: 6px 18px; border: 1px solid rgba(189,180,255,0.45); border-radius: 6px; color: var(--text); background: rgba(11,7,32,0.75); font: inherit; font-size: 13px; cursor: pointer; }
+.rd-skip:hover { border-color: var(--rune); }
+
+.rd-finale { position: relative; display: grid; grid-row: 1 / -1; align-content: center; justify-items: center; gap: 6px; overflow: hidden; padding: 24px 16px; text-align: center; background: radial-gradient(circle, color-mix(in srgb, var(--house) 26%, transparent), rgba(11,7,32,0.75) 65%); animation: rd-fade 500ms ease-out both; }
+.rd-finale > * { position: relative; }
+.rd-finale img { width: auto; height: 190px; filter: drop-shadow(0 0 26px color-mix(in srgb, var(--house) 70%, transparent)); animation: rd-enter 800ms cubic-bezier(.2,1.5,.4,1) 150ms both; }
+.rd-finale > span { color: var(--house); font-size: 15px; }
+.rd-finale > strong { color: var(--text); font-family: var(--font-title); font-size: clamp(32px, 7cqw, 52px); line-height: 1.05; animation: rd-call 600ms ease-out 400ms both; }
+.rd-finale strong em { font-style: normal; text-transform: capitalize; }
+.rd-finale small { color: var(--text-dim); font-size: 14px; }
+.rd-finale .btn { margin-top: 10px; }
+.rd-finale .rd-rays { position: absolute; top: 42%; left: 50%; width: 900px; aspect-ratio: 1; background: repeating-conic-gradient(color-mix(in srgb, var(--house) 22%, transparent) 0 7deg, transparent 7deg 22deg); -webkit-mask: radial-gradient(circle, #000, transparent 62%); mask: radial-gradient(circle, #000, transparent 62%); translate: -50% -50%; animation: rd-spin 50s linear infinite; }
+
+.rd-history { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; margin: 0; padding: 0; list-style: none; }
+.rd-history li { display: flex; align-items: center; gap: 4px; animation: rd-fade 400ms ease-out both; }
+.rd-history small { margin-right: 3px; color: var(--text-faint); font-size: 12px; }
+.rd-history span { width: 30px; height: 30px; opacity: 0.4; }
+.rd-history span.won { opacity: 1; }
+.rd-prompt { color: var(--text-dim); font-size: 14px; text-align: center; }
+.rd-hand { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.rd-card { display: grid; justify-items: center; gap: 3px; padding: 14px 6px 12px; border: 1px solid color-mix(in srgb, var(--rune) 35%, #221c45); border-radius: 10px; color: var(--text-dim); background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--rune) 17%, transparent), transparent 68%), #15102f; font: inherit; cursor: pointer; transition: transform 220ms cubic-bezier(.2,1.4,.4,1), border-color 200ms, box-shadow 200ms, opacity 200ms; }
+.rd-card .rd-art { width: min(100%, 104px); height: auto; margin-bottom: 6px; transition: transform 500ms cubic-bezier(.2,1.2,.4,1); }
+.rd-card strong { color: var(--rune); font-family: var(--font-title); font-size: 21px; line-height: 1.1; }
+.rd-card small { font-size: 12px; }
+.rd-card:hover:not(:disabled), .rd-card.selected { border-color: var(--rune); box-shadow: 0 10px 26px color-mix(in srgb, var(--rune) 28%, transparent); transform: translateY(-6px); }
+.rd-card:hover:not(:disabled) .rd-art { transform: rotate(14deg) scale(1.06); }
+.rd-card:active:not(:disabled) { transform: translateY(0) scale(0.97); }
+.rd-card:focus-visible, .rd-skip:focus-visible, .rd-rules-close:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.rd-card:disabled { cursor: default; }
+.rd-card:disabled:not(.selected) { opacity: 0.45; }
+.rd-test-hands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.rd-test-hands .rd-prompt { margin-bottom: 8px; }
+.rd-test-hands .rd-card .rd-art { width: min(100%, 68px); }
+.rd-test-hands > .btn { grid-column: 1 / -1; justify-self: center; }
+
+.rd-rules { width: min(calc(100vw - 24px), 620px); max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow: auto; border: 1px solid var(--gold-dim); border-radius: 14px; background: #110c2b; }
+.rd-rules[open] { animation: rd-call 260ms ease-out both; }
+.rd-rules::backdrop { background: rgba(5,3,16,0.78); }
+.rd-rules-body { position: relative; padding: 26px; font-size: 14px; line-height: 1.6; }
+.rd-rules h3 { margin: 0 40px 12px 0; padding: 0; border: 0; color: var(--text); font-family: var(--font-title); font-size: 28px; line-height: 1.15; }
+.rd-rules ol { display: grid; gap: 6px; margin: 0; padding-left: 20px; }
+.rd-rules p { margin: 0; color: var(--text-dim); }
+.rd-rules-close { position: absolute; top: 14px; right: 14px; width: 40px; height: 40px; border: 0; border-radius: 6px; color: var(--text-dim); background: transparent; font-size: 26px; line-height: 1; cursor: pointer; }
+.rd-rules-close:hover { color: var(--text); }
+.rd-rules-matchups { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 18px 0; padding: 0; list-style: none; }
+.rd-rules-matchups li { display: flex; align-items: center; gap: 10px; }
+.rd-rules-matchups .rd-art { width: 46px; height: 46px; flex: 0 0 auto; }
+.rd-rules-matchups strong { color: var(--rune); }
+.rd-rules-chart { display: block; width: 100%; height: auto; margin-top: 18px; border-radius: 8px; }
+
+.rd-lobby { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 16px; padding: 30px; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: linear-gradient(90deg, rgba(11,7,32,0.94) 35%, rgba(11,7,32,0.45)), #0b0720 url("assets/rune-duel/rune-duel-card-bg.png") center / cover; }
+.rd-lobby-copy { max-width: 430px; }
+.rd-lobby h4 { margin: 0; color: var(--text); font-family: var(--font-title); font-size: 32px; line-height: 1.1; }
+.rd-lobby p { margin: 8px 0 18px; color: var(--text-dim); font-size: 14px; line-height: 1.6; }
+.rd-lobby.waiting p { margin-bottom: 0; }
+.rd-orbit { position: relative; width: 190px; height: 190px; flex: 0 0 auto; animation: rd-spin 40s linear infinite; }
+.rd-orbit .rd-art { position: absolute; width: 74px; height: 74px; animation: rd-spin 40s linear infinite reverse; }
+.rd-orbit .rd-art:nth-child(1) { top: 0; left: 58px; }
+.rd-orbit .rd-art:nth-child(2) { top: 58px; right: 0; }
+.rd-orbit .rd-art:nth-child(3) { bottom: 0; left: 58px; }
+.rd-orbit .rd-art:nth-child(4) { top: 58px; left: 0; }
+.rd-seeking { width: 130px; height: 130px; flex: 0 0 auto; border-radius: 50%; animation: rd-seek 2.2s ease-out infinite; }
+.rd-challenges { margin-top: 22px; }
+.rd-challenges h4 { margin: 0 0 10px; color: var(--text); font-family: var(--font-title); font-size: 21px; }
+.rd-challenge { display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 12px 16px; border: 1px solid color-mix(in srgb, var(--house) 45%, var(--line)); border-radius: 10px; background: var(--bg-alt); }
+.rd-challenge > div { display: grid; flex: 1; gap: 3px; min-width: 0; color: var(--text-dim); font-size: 13px; }
+.rd-challenge span { text-transform: capitalize; }
+.rd-challenge strong { color: var(--text); font-size: 15px; text-transform: capitalize; }
+
+@media (min-width: 701px) {
+  #games { position: relative; }
+  .rd-rules-open { position: absolute; top: 0; right: 0; }
+}
+@keyframes rd-spin { to { transform: rotate(360deg); } }
+@keyframes rd-breathe { 50% { opacity: 0.55; } }
+@keyframes rd-fade { from { opacity: 0; } }
+@keyframes rd-call { from { opacity: 0; transform: translateY(10px) scale(0.97); } }
+@keyframes rd-pip { from { transform: rotate(225deg) scale(2.6); } }
+@keyframes rd-mote { 12%, 70% { opacity: 0.7; } to { opacity: 0; transform: translate(26px, -440px); } }
+@keyframes rd-enter { from { opacity: 0; transform: translateY(26px) scale(0.6) rotate(-25deg); } }
+@keyframes rd-charge { from { transform: translate(-2px, 1px) rotate(-1.2deg); } to { transform: translate(2px, -1px) rotate(1.2deg) scale(1.03); } }
+@keyframes rd-win { 28% { transform: translateX(calc(var(--dir) * -4cqw)) scale(1.08); } 45% { transform: translateX(calc(var(--dir) * 11cqw)) scale(1.12); } 60% { transform: translateX(calc(var(--dir) * 7cqw)) scale(1.2); } 100% { transform: scale(1.1); } }
+@keyframes rd-lose { 28% { transform: translateX(calc(var(--dir) * -4cqw)) scale(1.08); } 45% { filter: none; transform: translateX(calc(var(--dir) * 11cqw)) scale(1.12); } 70% { transform: translateX(calc(var(--dir) * -5cqw)) rotate(calc(var(--dir) * -24deg)) scale(0.85); } 100% { filter: grayscale(0.9) brightness(0.55); transform: rotate(calc(var(--dir) * -12deg)) scale(0.84); } }
+@keyframes rd-draw { 28% { transform: translateX(calc(var(--dir) * -4cqw)) scale(1.08); } 45% { transform: translateX(calc(var(--dir) * 11cqw)) scale(1.1); } 70% { transform: translateX(calc(var(--dir) * -4cqw)) rotate(calc(var(--dir) * -8deg)); } 100% { transform: none; } }
+@keyframes rd-crack { to { stroke-dashoffset: 0; } }
+@keyframes rd-flash { 0% { opacity: 1; transform: scale(0.2); } 100% { opacity: 0; transform: scale(1.9); } }
+@keyframes rd-ring { 0% { opacity: 1; transform: scale(0.15); } 100% { opacity: 0; transform: scale(1.25); } }
+@keyframes rd-spark-fade { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes rd-spark { from { left: 6%; } to { left: var(--far); } }
+@keyframes rd-shake { 20% { transform: translate(-7px, 4px); } 40% { transform: translate(6px, -5px); } 60% { transform: translate(-4px, -3px); } 80% { transform: translate(3px, 2px); } }
+@keyframes rd-seek { from { box-shadow: 0 0 0 0 rgba(240,199,94,0.5); } to { box-shadow: 0 0 0 34px rgba(240,199,94,0); } }
+@media (max-width: 700px) {
+  .rd-panel { padding: 12px; }
+  .rd-stage { min-height: 350px; }
+  .rd-scorebar { align-items: start; gap: 8px; }
+  .rd-hud, .rd-hud.rd-right { flex-direction: column; align-items: center; gap: 5px; text-align: center; }
+  .rd-hud-copy { justify-items: center; max-width: 100%; }
+  .rd-hud-copy strong { max-width: 100%; }
+  .rd-crest { width: 44px; height: 48px; }
+  .rd-versus { padding-top: 12px; }
+  .rd-hand { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rd-card .rd-art { width: 76px; }
+  .rd-test-hands { grid-template-columns: minmax(0, 1fr); }
+  .rd-test-hands .rd-hand { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .rd-test-hands .rd-card { padding: 8px 2px; }
+  .rd-test-hands .rd-card strong { font-size: 17px; }
+  .rd-test-hands .rd-card small { font-size: 11px; }
+  .rd-finale img { height: 140px; }
+  .rd-lobby { padding: 22px; }
+  .rd-orbit { display: none; }
+  .rd-seeking { width: 72px; height: 72px; }
+  .rd-challenge { flex-wrap: wrap; }
+  .rd-challenge .btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rd-panel *, .rd-panel *::before, .rd-panel *::after, .rd-lobby * { animation: none !important; transition: none !important; }
+  .rd-impact, .rd-motes { display: none; }
+  .is-loser .rd-crack path { stroke-dashoffset: 0; }
+  .rd-fighter.is-loser .rd-disc { filter: grayscale(0.9) brightness(0.55); }
+}
 /* Dual background editor (Theme Studio) */
 .background-editor { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(18,17,31,0.5); }
 .background-editor-tabs { display: flex; gap: 6px; }
@@ -2058,27 +2230,6 @@
 .dual-input span { display: flex; align-items: center; gap: 6px; }
 .dual-input-number { width: 72px; padding: 3px 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; color: var(--text); font-size: 12px; text-align: right; }
 .dual-input-number:focus { outline: none; border-color: var(--gold); }
-.rune-duel-banner {
-  border: 1px solid var(--gold-dim);
-  border-radius: 10px;
-  background: rgba(18,17,31,0.82);
-  padding: 14px 18px;
-  margin: 14px 0;
-  text-align: center;
-}
-.rune-duel-banner strong { font-size: 1.5rem; font-weight: 700; letter-spacing: 0.5px; color: var(--gold); }
-.rune-duel-banner-winner { border-color: var(--gold); box-shadow: 0 0 24px rgba(201,160,80,0.25); }
-.rune-duel-banner-winner strong { font-size: 1.9rem; text-transform: uppercase; }
-.rune-test-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
-.rune-test-side { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(18,17,31,0.82); }
-.rune-test-side > small { color: var(--text-faint); font-size: 10px; text-transform: uppercase; }
-.rune-test-picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.rune-test-actions { display: flex; gap: 8px; margin-top: 12px; }
-.rune-test-result { display: grid; gap: 4px; margin-top: 10px; }
-.rune-test-result p { margin: 0; }
-@media (max-width: 560px) {
-  .rune-test-grid, .rune-test-picks { grid-template-columns: 1fr; }
-}
 .games-leaderboard { display: grid; gap: 8px; margin-top: 14px; }
 .games-leaderboard-row { display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-left: 2px solid var(--purple-dim); border-radius: 6px; background: var(--bg-alt); color: var(--text-dim); text-transform: capitalize; }
 .games-leaderboard-row.house-phoenix { border-left-color: #b76554; }
@@ -2199,12 +2350,9 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
   .games-delete-actions .btn { width: 100%; }
   .game-request-actions { flex-direction: column; }
   .game-request-actions .btn { width: 100%; }
-  .rune-last-round-players { grid-template-columns: 1fr; }
   .games-session-monitor-heading { align-items: flex-start; flex-direction: column; }
-  .rune-pick-grid { grid-template-columns: repeat(2, 1fr); }
   .constellation-canvas { height: 260px; }
 }
-@media (prefers-reduced-motion: reduce) { .rune-reveal.revealed strong { animation: none; } }
 @media (max-width: 560px) {
   .house-picker-vignette { padding: 12px; }
   .house-picker-dialog { max-height: calc(100vh - 24px); padding: 26px 16px 18px; }
@@ -2373,14 +2521,15 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
 <script type="text/babel" src="pages/CommonRoomScene.jsx?v=20261215-scene"></script>
 <script type="text/babel" src="pages/CommonRoomsPage.jsx?v=20261215-scene"></script>
 <script type="text/babel" src="pages/games/useMatch.jsx"></script>
-<script type="text/babel" src="pages/games/RuneDuel.jsx?v=20261102-testmode-standalone"></script>
+<script type="text/babel" src="pages/games/RuneDuel.jsx?v=20261215-arena"></script>
 <script type="text/babel" src="pages/games/SharedConstellation.jsx?v=20261215-saved-stars"></script>
 <script type="text/babel" src="pages/games/GoldGambling.jsx"></script>
 <script src="pages/games/AshbornEngine.js?v=20261215-nights"></script>
 <script src="pages/games/AshbornRenderer.js?v=20261215-nights"></script>
 <script type="text/babel" src="pages/games/FiveNightsAtAshborns.jsx?v=20261215-nights"></script>
-<script type="text/babel" src="pages/games/GamesHub.jsx?v=20261215-nights"></script>
-<script type="text/babel" src="App.jsx?v=20261215-nav-icons"></script>
+<script type="text/babel" src="pages/games/DragonchessScene.jsx?v=20261215-online"></script>
+<script type="text/babel" src="pages/games/GamesHub.jsx?v=20261215-online"></script>
+<script type="text/babel" src="App.jsx?v=20261215-online"></script>
 <div id="legacy-app" style="display:none;">
 
 <!-- ================= AUTH SCREEN ================= -->

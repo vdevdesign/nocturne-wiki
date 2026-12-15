@@ -2019,8 +2019,8 @@ function RuneDuelRequestPopup() {
         onClick: () => setRequest(null)
       }, '×'),
       h('span', { className: 'games-kicker' }, 'Tournament request'),
-      h('h2', { id: 'gameRequestTitle' }, 'A Rune Duel awaits'),
-      h('p', null, `${request.creatorName} from House ${request.house} created a Rune Duel.`),
+      h('h2', { id: 'gameRequestTitle' }, `A ${request.gameName} awaits`),
+      h('p', null, `${request.creatorName} from House ${request.house} created a ${request.gameName}.`),
       h('div', { className: 'game-request-actions' },
         h('button', {
           className: 'btn',

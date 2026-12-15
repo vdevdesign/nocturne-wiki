@@ -1,18 +1,8 @@
 window.GamesHub = function GamesHub() {
-  const tournamentGames = [
-    {
-      id: 'rune_duel',
-      name: 'Rune Duel',
-      description: 'Choose an elemental rune each round. First to three wins the duel for your house.'
-    }
-  ];
   const [refreshVersion, setRefreshVersion] = React.useState(0);
   const [house, setHouse] = React.useState(window.currentHouse || '');
   const [isDM, setIsDM] = React.useState(window.currentUserIsDM === true);
-  const [selectedGame, setSelectedGame] = React.useState('rune_duel');
   const [selectedScene, setSelectedScene] = React.useState(null);
-  const [dragonchessHeight, setDragonchessHeight] = React.useState(720);
-  const dragonchessFrame = React.useRef(null);
   const [waitingMatches, setWaitingMatches] = React.useState([]);
   const [ownWaitingMatch, setOwnWaitingMatch] = React.useState(null);
   const [tournamentSessions, setTournamentSessions] = React.useState([]);
@@ -54,21 +44,6 @@ window.GamesHub = function GamesHub() {
       window.removeEventListener('nocturne-games-refresh', refresh);
       window.removeEventListener('nocturne-auth-changed', refresh);
     };
-  }, []);
-
-  React.useEffect(() => {
-    function resizeDragonchessFrame(event) {
-      const height = Number(event.data?.height);
-      if (
-        event.origin !== window.location.origin
-        || event.source !== dragonchessFrame.current?.contentWindow
-        || event.data?.type !== 'dragonchess:resize'
-        || !Number.isFinite(height)
-      ) return;
-      setDragonchessHeight(Math.max(680, Math.min(height, 10000)));
-    }
-    window.addEventListener('message', resizeDragonchessFrame);
-    return () => window.removeEventListener('message', resizeDragonchessFrame);
   }, []);
 
   React.useEffect(() => {
@@ -152,7 +127,7 @@ window.GamesHub = function GamesHub() {
         if (
           !active
           || request.mode !== 'tournament'
-          || request.game !== 'rune_duel'
+          || !['rune_duel', 'dragonchess'].includes(request.game)
           || request.status !== 'waiting'
           || seenRequestIds.current.has(request.id)
         ) return;
@@ -167,6 +142,7 @@ window.GamesHub = function GamesHub() {
         window.dispatchEvent(new CustomEvent('nocturne-rune-duel-request', {
           detail: {
             id: request.id,
+            gameName: request.game === 'dragonchess' ? 'Dragonchess match' : 'Rune Duel',
             creatorName: session?.creator_name || 'A player',
             house: request.house_a
           }
@@ -190,7 +166,7 @@ window.GamesHub = function GamesHub() {
   async function createMatch() {
     setBusy(true);
     setError('');
-    const { data, error: createError } = await sb.rpc('create_tournament_match', { game: selectedGame });
+    const { data, error: createError } = await sb.rpc('create_tournament_match', { game: 'rune_duel' });
     if (createError) setError(createError.message);
     else if (data?.id) {
       setSelectedMatchId(data.id);
@@ -344,10 +320,10 @@ window.GamesHub = function GamesHub() {
           </article>
 
           <article className="game-launch-card">
-            <div className="game-launch-topline"><span className="games-kicker">Three-world strategy</span><span className="games-session-status">Solo or local two-player</span></div>
+            <div className="game-launch-topline"><span className="games-kicker">Three-world strategy</span><span className="games-session-status">Solo or house match</span></div>
             <h3>Dragonchess</h3>
             <p>Command fifteen kinds of pieces across the Sky, Ground, and Underworld.</p>
-            <div className="game-launch-activity"><span>Play against the computer or a friend</span><span>Three difficulty levels · Rules and move history</span></div>
+            <div className="game-launch-activity"><span>Challenge another house, the computer, or a friend beside you</span><span>Saved matches · Hands-on tutorial · Three difficulty levels</span></div>
             <button className="btn game-launch-action" type="button" onClick={() => setSelectedScene('dragonchess')}>Enter Dragonchess</button>
           </article>
         </div>
@@ -373,20 +349,16 @@ window.GamesHub = function GamesHub() {
 
   return (
     <PageSection id="games" eyebrow="Trials and shared wonders" title="House Games" subtitle="Choose a game to enter its scene.">
-      <button className="btn btn-secondary game-scene-back" type="button" onClick={() => setSelectedScene(null)}>← All games</button>
+      <div className="rd-toolbar">
+        <button className="btn btn-secondary game-scene-back" type="button" onClick={() => setSelectedScene(null)}>← All games</button>
+        {selectedScene === 'rune_duel' && window.RuneDuelRules ? <window.RuneDuelRules /> : null}
+      </div>
       {error ? <p className="games-error" role="alert">{error}</p> : null}
       {connection === 'disconnected' ? <p className="games-disconnected" role="status">Live updates are disconnected. Reload this page to reconnect.</p> : null}
       {!house && !isDM ? <p className="games-note">Choose your house in Common Rooms before joining games.</p> : null}
 
       {selectedScene === 'ashborn' && window.FiveNightsAtAshborns ? <window.FiveNightsAtAshborns /> : null}
-      {selectedScene === 'dragonchess' ? (
-        <iframe
-          ref={dragonchessFrame}
-          title="Dragonchess: a Nocturne minigame"
-          src="pages/games/Dragonchess.html"
-          style={{ width: '100%', height: `${dragonchessHeight}px`, border: 0, background: '#0b0612' }}
-        />
-      ) : null}
+      {selectedScene === 'dragonchess' && window.DragonchessScene ? <window.DragonchessScene house={house} isDM={isDM} /> : null}
       {selectedScene === 'fortune' ? (
         window.currentUserId && window.GoldGambling
           ? <window.GoldGambling />
@@ -402,44 +374,27 @@ window.GamesHub = function GamesHub() {
             <h3>{isDM ? 'Tournament Spectating' : 'The Tournament'}</h3>
           </div>
         </div>
-        {!isDM ? (
-          <fieldset className="games-option-picker">
-            <legend>Choose a tournament game</legend>
-            <div className="games-option-list">
-              {tournamentGames.map(game => (
-                <label className={`games-option-card rune-duel-option ${selectedGame === game.id ? 'selected' : ''}`} key={game.id}>
-                  <input
-                    type="radio"
-                    name="tournament-game"
-                    value={game.id}
-                    checked={selectedGame === game.id}
-                    onChange={() => setSelectedGame(game.id)}
-                  />
-                  <span className="games-option-copy">
-                    <strong>{game.name}</strong>
-                    <small>{game.description}</small>
-                  </span>
-                  <span className="games-option-check" aria-hidden="true">{selectedGame === game.id ? 'Selected' : 'Select'}</span>
-                </label>
-              ))}
+        {!isDM && !selectedMatchId ? (
+          hasOpenCreatedDuel ? (
+            <div className="rd-lobby waiting" role="status">
+              <div className="rd-lobby-copy">
+                <h4>{ownWaitingMatch ? 'Your challenge is waiting' : 'Your duel is open'}</h4>
+                <p>{ownWaitingMatch ? 'The duel starts here as soon as a rival house joins.' : 'Finish it before you create another.'}</p>
+              </div>
+              <img className="rd-seeking" src="assets/rune-duel/sealed.png" alt="" aria-hidden="true" />
             </div>
-            {hasOpenCreatedDuel ? (
-              <p className="games-note">You already created an open Rune Duel. Finish it before creating another.</p>
-            ) : (
-              <button className="btn" type="button" disabled={busy || !house || !selectedGame} onClick={createMatch}>
-                Create {tournamentGames.find(game => game.id === selectedGame)?.name || 'game'}
-              </button>
-            )}
-          </fieldset>
-        ) : null}
-        {!isDM && ownWaitingMatch ? (
-          <div className="games-match-row">
-            <div>
-              <strong>Your challenge is waiting</strong>
-              <span>Created by {ownWaitingMatch.creator_name || 'you'}, House {ownWaitingMatch.house_a} is looking for another house.</span>
+          ) : (
+            <div className="rd-lobby">
+              <div className="rd-lobby-copy">
+                <h4>Challenge a rival house</h4>
+                <p>Choose an elemental rune each round. The first to win three rounds earns a point for their house.</p>
+                <button className="btn" type="button" disabled={busy || !house} onClick={createMatch}>{busy ? 'One moment...' : 'Create a Rune Duel'}</button>
+              </div>
+              <div className="rd-orbit" aria-hidden="true">
+                {['gale', 'flame', 'shadow', 'stone'].map(rune => <img className="rd-art" src={`assets/rune-duel/${rune}.png`} alt="" key={rune} />)}
+              </div>
             </div>
-            <span className="games-status">Waiting</span>
-          </div>
+          )
         ) : null}
         {selectedMatchId && selectedMatch.match ? (
           <div className="games-active-match">
@@ -451,20 +406,24 @@ window.GamesHub = function GamesHub() {
                 players={tournamentSessions.find(session => session.id === selectedMatchId)?.players || []}
               />
             ) : null}
-            <button className="btn btn-secondary" type="button" onClick={() => {
-              setSelectedMatchId(null);
-              setSpectating(false);
-            }}>{spectating ? 'Close spectator view' : 'Close match'}</button>
+            {spectating || selectedMatch.match.status === 'finished' ? (
+              <button className="btn btn-secondary" type="button" onClick={() => {
+                setSelectedMatchId(null);
+                setSpectating(false);
+              }}>{spectating ? 'Stop watching' : 'Back to the tournament'}</button>
+            ) : null}
           </div>
         ) : null}
         {selectedMatchId && selectedMatch.loading ? <p className="empty-note">Loading your duel...</p> : null}
         {selectedMatchId && selectedMatch.error ? <p className="games-error" role="alert">{selectedMatch.error}</p> : null}
         {!isDM && !selectedMatchId && waitingMatches.length ? (
-          <div className="games-match-list">
+          <div className="rd-challenges">
+            <h4>Open challenges</h4>
             {waitingMatches.map(match => (
-              <div className="games-match-row" key={match.id}>
-                <div><strong>Rune Duel</strong><span>House {match.house_a} is waiting for an opponent.</span></div>
-                <button className="btn btn-secondary" type="button" disabled={busy || !house} onClick={() => joinMatch(match.id)}>Join from House {house || '...'}</button>
+              <div className={`rd-challenge house-${match.house_a}`} key={match.id}>
+                <img className="rd-crest" src={`assets/house-${match.house_a}.png`} alt="" aria-hidden="true" />
+                <div><strong>{match.creator_name || `House ${match.house_a}`}</strong><span>House {match.house_a}</span></div>
+                <button className="btn" type="button" disabled={busy || !house} onClick={() => joinMatch(match.id)}>Accept challenge</button>
               </div>
             ))}
           </div>
