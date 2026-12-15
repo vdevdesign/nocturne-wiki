@@ -2089,74 +2089,109 @@
 .constellation-canvas { display: block; width: 100%; height: min(48vw, 320px); min-height: 220px; margin-top: 12px; border: 1px solid var(--line); border-radius: 8px; cursor: crosshair; touch-action: manipulation; }
 .constellation-footer { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; color: var(--text-faint); font-family: var(--font-mono); font-size: 10px; }
 .constellation-card > .btn { margin-top: 12px; }
-.ashborn-game { overflow: hidden; border-color: #514638; background: #211f20; color: #eee1c5; font-family: 'Courier New', monospace; }
-.ashborn-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.ashborn-heading h3 { margin: 4px 0 5px; color: #f0d596; font-family: 'Courier New', monospace; font-size: clamp(19px, 3vw, 27px); font-weight: 900; }
-.ashborn-heading p, .ashborn-hint { margin: 0; color: #b7ad9c; font-size: 12px; line-height: 1.6; }
-.ashborn-kicker, .ashborn-label { color: #d29d5e; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
-.ashborn-status { flex: 0 0 auto; padding: 7px 9px; border: 2px solid #625748; color: #b7ad9c; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; }
-.ashborn-status.live { border-color: #b84942; color: #f09b78; }
-.ashborn-gold-reward { align-self: flex-start; padding: 7px 9px; border: 2px solid #d7bd77; color: #f2d785; font-size: 10px; font-weight: 700; }
-.ashborn-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(210px, 0.8fr); gap: 16px; margin-top: 18px; }
-.ashborn-stage-wrap { min-width: 0; padding: 7px; border: 3px solid #4d4338; background: #141519; box-shadow: inset 0 0 0 2px #29272a; }
-.ashborn-stage { display: block; width: 100%; height: auto; aspect-ratio: 22 / 14; image-rendering: pixelated; image-rendering: crisp-edges; background: #171a22; }
-.ashborn-stage-footer { display: flex; justify-content: space-between; gap: 8px; padding: 7px 3px 1px; color: #baab8a; font-size: 9px; font-weight: 700; letter-spacing: 0.05em; }
-.ashborn-stage-footer b { color: #efc96f; }
-.ashborn-controls { display: flex; flex-direction: column; min-width: 0; padding: 13px; border: 2px solid #4d4338; background: #19191d; }
-.ashborn-classes { display: grid; gap: 7px; margin-top: 10px; }
-.ashborn-class { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px; border: 2px solid #3c3937; border-radius: 0; background: #222124; color: #e8dfd0; text-align: left; cursor: pointer; }
-.ashborn-class:hover, .ashborn-class.selected { border-color: #d0a858; background: #30291f; }
-.ashborn-class-mark { display: grid; width: 30px; height: 30px; flex: 0 0 30px; place-items: center; border: 2px solid var(--class-color); color: var(--class-color); font-size: 16px; font-weight: 900; }
+.ashborn-game { overflow: hidden; border-color: #4a3340; background: #17121a; color: #e9dfcf; }
+.ashborn-game h3, .ashborn-game h4, .ashborn-game button, .ashborn-game kbd, .ashborn-topbar, .ashborn-meter { font-family: 'Courier New', monospace; }
+.ashborn-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; }
+.ashborn-heading h3 { margin: 0 0 4px; color: #f2d58c; font-size: clamp(20px, 3vw, 28px); font-weight: 900; }
+.ashborn-heading p { margin: 0; color: #b9adb0; font-size: 14px; }
+.ashborn-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.ashborn-options button, .ashborn-quiet { min-height: 36px; padding: 6px 12px; border: 1px solid #5d4653; border-radius: 0; background: transparent; color: #d8ccc4; font-size: 12px; cursor: pointer; }
+.ashborn-game button:disabled { opacity: 0.45; cursor: not-allowed; }
+.ashborn-game button:focus-visible { outline: 2px solid #9dff8f; outline-offset: 2px; }
+.ashborn-stage-wrap { position: relative; border: 3px solid #3b2a35; background: #030309; }
+.ashborn-stage { display: block; width: 100%; height: auto; aspect-ratio: 17 / 11; }
+.ashborn-topbar { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; gap: 10px; padding: 10px 14px; background: linear-gradient(rgba(3, 3, 9, 0.85), transparent); color: #cfc3bd; font-size: 14px; pointer-events: none; }
+.ashborn-topbar b { color: #f2d58c; }
+.ashborn-bottombar { position: absolute; inset: auto 0 10px; display: grid; justify-items: center; gap: 6px; pointer-events: none; }
+.ashborn-bottombar p { margin: 0; padding: 5px 12px; background: rgba(3, 3, 9, 0.8); font-size: 14px; }
+.ashborn-listen { color: #a9f5a0; }
+.ashborn-prompt { color: #f7ead0; }
+.ashborn-game kbd { padding: 2px 6px; border: 1px solid #7c6250; background: #2b2028; color: #f2d58c; font-size: 12px; }
+.ashborn-overlay { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; overflow: auto; padding: 18px; background: rgba(8, 4, 10, 0.93); text-align: center; }
+.ashborn-overlay h4 { margin: 0; color: #f2d58c; font-size: clamp(18px, 3vw, 26px); }
+.ashborn-overlay p { max-width: 56ch; margin: 0; color: #d3c7c2; font-size: 14px; line-height: 1.5; }
+.ashborn-overlay .ashborn-reward { color: #f2d58c; font-weight: 700; }
+.ashborn-overlay .ashborn-error { color: #ff9d8a; }
+.ashborn-nights { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; width: min(100%, 820px); }
+.ashborn-nights button { display: grid; align-content: start; gap: 4px; padding: 10px 6px; border: 2px solid #3f2d39; border-radius: 0; background: #1f161f; color: #b9adb0; cursor: pointer; }
+.ashborn-nights b { color: #f2d58c; font-size: 14px; }
+.ashborn-nights span { font-size: 12px; line-height: 1.3; }
+.ashborn-nights .selected, .ashborn-class.selected { border-color: #79d96c; background: #22301f; color: #f0e8da; }
+.ashborn-classes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: min(100%, 820px); }
+.ashborn-class { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px; border: 2px solid #3f2d39; border-radius: 0; background: #1f161f; color: #e9dfcf; text-align: left; cursor: pointer; }
+.ashborn-game img { width: auto; height: 112px; image-rendering: pixelated; }
 .ashborn-class strong, .ashborn-class small { display: block; }
-.ashborn-class strong { font-size: 12px; }
-.ashborn-class small { margin-top: 2px; color: #a9a092; font-size: 9px; }
-.ashborn-ability { display: flex; justify-content: space-between; gap: 8px; margin: 12px 0; color: #e6d5aa; font-size: 10px; }
-.ashborn-ability span, .ashborn-keyguide b { color: #e4be6c; }
-.ashborn-start, .ashborn-action { min-height: 38px; border: 2px solid #c49a58; border-radius: 0; background: #573c31; color: #fff0cf; font: 700 10px 'Courier New', monospace; letter-spacing: 0.05em; cursor: pointer; }
-.ashborn-start:hover, .ashborn-action:hover { background: #704b37; }
-.ashborn-alert { height: 13px; margin-top: 9px; border: 2px solid #54483d; background: #292529; }
-.ashborn-alert span { display: block; height: 100%; background: #c35345; transition: width 120ms linear; }
-.ashborn-readout { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 7px; color: #d1c3ac; font-size: 9px; }
-.ashborn-readout b { color: #e58b71; font-size: 13px; }
-.ashborn-key-status { margin: 8px 0 0; color: #d7bd77; font: 700 9px 'Courier New', monospace; }
-.ashborn-visual-cue, .ashborn-door-status { margin: 8px 0 0; padding: 6px 7px; border-left: 2px solid #75664d; background: rgba(215,189,119,0.06); color: #c9bc9d; font: 700 9px 'Courier New', monospace; }
-.ashborn-visual-cue.threat { border-color: #d4554a; background: rgba(190,64,54,0.14); color: #f19a81; }
-.ashborn-door-status.closed { border-color: #d7bd77; color: #f0d596; }
-.ashborn-monitor { margin-bottom: 12px; padding-bottom: 11px; border-bottom: 1px solid #494039; }
-.ashborn-monitor-heading { display: flex; justify-content: space-between; gap: 8px; color: #b7ad9c; font-size: 9px; }
-.ashborn-monitor-heading b { color: #d7bd77; }
-.ashborn-power { height: 8px; margin-top: 6px; border: 1px solid #54483d; background: #292529; }
-.ashborn-power span { display: block; height: 100%; background: #85a778; transition: width 180ms linear; }
-.ashborn-flashlight-heading { display: flex; justify-content: space-between; gap: 8px; margin-top: 9px; color: #b7ad9c; font-size: 9px; }
-.ashborn-flashlight-heading b { color: #e6d18b; }
-.ashborn-flashlight-bar { height: 6px; margin-top: 4px; border: 1px solid #54483d; background: #292529; }
-.ashborn-flashlight-bar span { display: block; height: 100%; background: #e4c875; transition: width 140ms linear; }
-.ashborn-cams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
-.ashborn-cams button { display: grid; gap: 3px; min-height: 34px; padding: 4px 2px; border: 1px solid #51483d; border-radius: 0; background: #232329; color: #a9a092; font: 8px 'Courier New', monospace; cursor: pointer; }
-.ashborn-cams button b { color: #d4c08e; font-size: 8px; }
-.ashborn-cams button.selected { border-color: #dbb964; background: #393023; color: #f0d596; }
-.ashborn-cams button:disabled { opacity: 0.4; cursor: not-allowed; }
-.ashborn-message { min-height: 34px; margin: 11px 0; color: #d8c8a9; font-size: 10px; line-height: 1.5; }
-.ashborn-keyguide { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid #494039; color: #9c9284; font-size: 9px; }
-.ashborn-keyguide b { display: inline-block; min-width: 43px; }
-.ashborn-mobile-controls { display: none; }
-.ashborn-hint { margin-top: 10px; font-size: 10px; }
+.ashborn-class strong { font-size: 15px; }
+.ashborn-class small { margin-top: 3px; color: #b9adb0; font-size: 12px; }
+.ashborn-menu-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.ashborn-start { min-height: 44px; padding: 8px 22px; border: 2px solid #e0b25a; border-radius: 0; background: #6d1a22; color: #fff0cf; font-size: 15px; font-weight: 700; cursor: pointer; }
+.ashborn-start:hover { background: #8b232d; }
+.ashborn-plan { position: relative; width: 100%; aspect-ratio: 43 / 31; border: 1px solid #3f2d39; background: #0b070d; }
+.ashborn-picker .ashborn-plan { width: min(100%, 620px, 78vh); flex: 0 0 auto; }
+.ashborn-room { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; padding: 1px; border: 1px solid #4b3845; border-radius: 0; background: #20161f; color: #b9adb0; font: 10px/1.15 'Courier New', monospace; text-align: center; }
+button.ashborn-room { cursor: pointer; font-size: 12px; }
+button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #e2fff0; }
+.ashborn-room b { color: #f2d58c; font-size: 10px; }
+.ashborn-room.maybe { border-color: #b98e3c; background: #372a19; color: #f0dfb8; }
+.ashborn-room.here { border-color: #79d96c; background: #22301f; color: #dcf7d7; }
+.ashborn-room.here b { color: #9dff8f; }
+.ashborn-room.done { color: #8d8085; }
+.ashborn-room.done b { color: #8d8085; font-weight: 400; }
+.ashborn-meters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin-top: 12px; }
+.ashborn-meter { color: #cfc3bd; font-size: 12px; }
+.ashborn-meter div { height: 12px; margin-top: 4px; border: 1px solid #55404c; background: #0f0a11; }
+.ashborn-meter i { display: block; height: 100%; background: #c8a24e; transition: width 110ms linear; }
+.ashborn-meter.suspicion i { background: #d2453c; }
+.ashborn-meter.stamina i { background: #6fae7d; }
+.ashborn-meter.hunting span { color: #ff8371; font-weight: 700; }
+.ashborn-message { min-height: 22px; margin: 12px 0; color: #f0e3cc; font-size: 15px; line-height: 1.5; }
+.ashborn-console { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+.ashborn-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ashborn-scry { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; border: 2px solid #55404c; border-radius: 0; background: #211722; color: #e9dfcf; text-align: left; cursor: pointer; }
+.ashborn-scry:hover:not(:disabled) { border-color: #7fe0b0; }
+.ashborn-scry strong, .ashborn-scry small { display: block; font-size: 13px; }
+.ashborn-scry small { margin-top: 2px; color: #b9adb0; font-size: 12px; }
+.ashborn-scrolls { display: flex; gap: 4px; }
+.ashborn-scrolls i { width: 10px; height: 24px; border: solid #8f6b35; border-width: 4px 0; background: #e9d9ab; }
+.ashborn-scrolls i.spent { border-color: #43333d; background: #2a1f2a; }
+.ashborn-console h4, .ashborn-guide h4 { margin: 18px 0 8px; color: #f2d58c; font-size: 15px; }
+.ashborn-hints { margin: 0; padding-left: 18px; color: #d8ccc4; font-size: 14px; line-height: 1.6; }
+.ashborn-hints .found { color: #8fce85; }
+.ashborn-touch { display: none; }
+.ashborn-guide { margin-top: 20px; border-top: 1px solid #3f2d39; }
+.ashborn-guide ol { max-width: 72ch; margin: 0; padding-left: 20px; color: #d8ccc4; font-size: 14px; line-height: 1.65; }
+.ashborn-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ashborn-cards.family { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ashborn-cards article { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid #3f2d39; background: #1d141e; }
+.ashborn-cards article.selected { border-color: #79d96c; background: #22301f; }
+.ashborn-cards strong { color: #f4e6cd; font-size: 14px; }
+.ashborn-cards p { margin: 4px 0; color: #d3c7c2; font-size: 13px; line-height: 1.45; }
+.ashborn-cards small { color: #b9adb0; font-size: 12px; }
+.ashborn-keyguide { display: flex; flex-wrap: wrap; gap: 10px 18px; color: #d3c7c2; font-size: 13px; }
+@media (max-width: 860px) {
+  .ashborn-console, .ashborn-cards, .ashborn-cards.family { grid-template-columns: 1fr; }
+}
+@media (pointer: coarse) {
+  .ashborn-touch { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0; user-select: none; -webkit-user-select: none; }
+  .ashborn-stick { display: grid; width: 136px; height: 136px; flex: 0 0 136px; place-items: center; border: 2px solid #6b5160; border-radius: 50%; background: #211722; touch-action: none; }
+  .ashborn-stick i { width: 46px; height: 46px; border-radius: 50%; background: #6b5160; pointer-events: none; }
+  .ashborn-touch-buttons { display: grid; flex: 1; gap: 8px; max-width: 260px; }
+  .ashborn-touch-buttons button { min-height: 60px; border: 2px solid #8f6b35; border-radius: 0; background: #2d2019; color: #fff0cf; font-size: 14px; touch-action: none; }
+}
 @media (max-width: 560px) {
   .games-section { padding: 16px; }
-  .ashborn-layout { grid-template-columns: 1fr; }
-  .ashborn-heading { flex-direction: column-reverse; }
-  .ashborn-controls { padding: 11px; }
-  .ashborn-mobile-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-  .ashborn-dpad { display: grid; grid-template-columns: repeat(3, 38px); grid-template-rows: repeat(2, 36px); gap: 3px; }
-  .ashborn-dpad button { border: 2px solid #594d3d; border-radius: 0; background: #29262a; color: #f0d596; font-size: 16px; touch-action: none; }
-  .ashborn-dpad button:first-child { grid-column: 2; }
-  .ashborn-dpad button:nth-child(2) { grid-column: 1; grid-row: 2; }
-  .ashborn-dpad button:nth-child(3) { grid-column: 2; grid-row: 2; }
-  .ashborn-dpad button:nth-child(4) { grid-column: 3; grid-row: 2; }
-  .ashborn-action { flex: 1 1 92px; min-height: 42px; padding: 6px; }
-  .ashborn-action.flashlight-on { border-color: #efdb91; background: #655531; color: #fff0ba; }
-  .ashborn-action.hide-action { flex: 0 0 auto; }
-  .ashborn-keyguide { display: none; }
+  .ashborn-overlay:not(.ashborn-menu) { padding: 8px; }
+  .ashborn-menu { position: static; padding: 12px; }
+  .ashborn-stage-wrap:has(.ashborn-menu) .ashborn-stage { display: none; }
+  .ashborn-picker { position: static; }
+  .ashborn-nights { grid-template-columns: 1fr; }
+  .ashborn-nights button { grid-template-columns: 70px 1fr; align-items: center; min-height: 44px; text-align: left; }
+  .ashborn-classes { grid-template-columns: 1fr; }
+  .ashborn-class { justify-content: flex-start; }
+  .ashborn-class img { height: 56px; }
+  .ashborn-topbar, .ashborn-bottombar p { font-size: 12px; }
+  .ashborn-tools { grid-template-columns: 1fr; }
+  .ashborn-room, button.ashborn-room { font-size: 9px; }
   .games-section-heading { align-items: flex-start; flex-direction: column; }
   .games-match-row { align-items: flex-start; flex-direction: column; }
   .games-match-row .btn { width: 100%; }
@@ -2341,8 +2376,10 @@
 <script type="text/babel" src="pages/games/RuneDuel.jsx?v=20261102-testmode-standalone"></script>
 <script type="text/babel" src="pages/games/SharedConstellation.jsx?v=20261215-saved-stars"></script>
 <script type="text/babel" src="pages/games/GoldGambling.jsx"></script>
-<script type="text/babel" src="pages/games/FiveNightsAtAshborns.jsx?v=20261214-edits"></script>
-<script type="text/babel" src="pages/games/GamesHub.jsx?v=20261102-testmode-standalone"></script>
+<script src="pages/games/AshbornEngine.js?v=20261215-nights"></script>
+<script src="pages/games/AshbornRenderer.js?v=20261215-nights"></script>
+<script type="text/babel" src="pages/games/FiveNightsAtAshborns.jsx?v=20261215-nights"></script>
+<script type="text/babel" src="pages/games/GamesHub.jsx?v=20261215-nights"></script>
 <script type="text/babel" src="App.jsx?v=20261215-nav-icons"></script>
 <div id="legacy-app" style="display:none;">
 

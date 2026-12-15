@@ -330,8 +330,8 @@ window.GamesHub = function GamesHub() {
           <article className="game-launch-card ashborn-launch-card">
             <div className="game-launch-topline"><span className="games-kicker">Pixel-art escape</span><span className="games-session-status">Solo game</span></div>
             <h3>Five Nights at Ashborn's</h3>
-            <p>Choose a classic class, track the dragonborn family on security feeds, and slip out of the manor.</p>
-            <div className="game-launch-activity"><span>Three camera feeds · Limited monitor power</span><span>Escape for 10 gold once per day</span></div>
+            <p>Sneak through a pitch-dark manor, hunt for keys, and get out before the dragonborn family catches you.</p>
+            <div className="game-launch-activity"><span>Five nights · Three scrying scrolls a night · Jumpscares</span><span>Escape for 10 gold once per day</span></div>
             <button className="btn game-launch-action" type="button" onClick={() => setSelectedScene('ashborn')}>Enter mansion</button>
           </article>
 
