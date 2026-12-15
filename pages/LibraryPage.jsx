@@ -1,13 +1,11 @@
 // The shelf and the page-turning reader live in library/library.js. This file
 // decides which books are on the shelf and gives the DM the tools to manage them.
 //
-// Until the DM runs the one-time setup, everyone sees the books bundled in
-// library/. After setup, Supabase is the only source, so "Private" is enforced
-// by the library_books read policy rather than by this page.
-const LIBRARY_VERSION = '20261215-books';
+// Supabase is the only source of books, so "Private" is enforced by the
+// library_books read policy rather than by this page. library/books.json only
+// holds the styling for the original twelve, matched by title.
+const LIBRARY_VERSION = '20261215-supabase';
 const LIBRARY_BUCKET = 'library-covers';
-// An image because the bucket only accepts images. Its presence means "setup is done".
-const LIBRARY_MARKER = 'setup/library-ready.svg';
 const LIBRARY_LOCAL_KEY = 'nocturne-library-books';
 const LIBRARY_COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp', 'image/tiff', 'image/heic', 'image/heif', 'image/svg+xml'];
 const LIBRARY_MAX_IMAGE = 10 * 1024 * 1024;
@@ -24,14 +22,6 @@ async function libraryFetch(path, kind) {
   const response = await fetch(`${path}?v=${LIBRARY_VERSION}`);
   if (!response.ok) throw new Error(`Could not load ${path} (${response.status}).`);
   return kind === 'json' ? response.json() : response.text();
-}
-
-async function librarySetupDone(client) {
-  const url = client.storage.from(LIBRARY_BUCKET).getPublicUrl(LIBRARY_MARKER).data.publicUrl;
-  const response = await fetch(`${url}?t=${Date.now()}`, { cache: 'no-store' });
-  if (response.ok) return true;
-  if (response.status === 400 || response.status === 404) return false;
-  throw new Error('Could not check the library setup.');
 }
 
 async function uploadLibraryImage(client, folder, file) {
@@ -306,7 +296,7 @@ window.LibraryPage = function LibraryPage() {
   const manifestRef = React.useRef([]);
   const rowsRef = React.useRef([]);
   const [isDM, setIsDM] = React.useState(false);
-  const [ready, setReady] = React.useState(null); // null until we know whether setup has been run
+  const [ready, setReady] = React.useState(false); // true once books have loaded from Supabase
   const [status, setStatus] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [editor, setEditor] = React.useState(null);
@@ -325,26 +315,21 @@ window.LibraryPage = function LibraryPage() {
       setIsDM(dm);
       if (!window.currentUserId) { // signed out: leave nothing from the last account behind
         rowsRef.current = [];
-        setReady(null);
+        setReady(false);
         setStatus('');
         setEditor(null);
         shelfRef.current.setBooks([]);
         return;
       }
       let rows = [];
-      let done = false;
       if (client) {
-        const [result, setup] = await Promise.all([
-          client.from('library_books').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
-          librarySetupDone(client)
-        ]);
+        const result = await client.from('library_books').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
         if (result.error) throw new Error(result.error.message);
         rows = result.data || [];
-        done = setup;
       }
       if (!current()) return;
       rowsRef.current = rows;
-      setReady(done);
+      setReady(!!client);
 
       const used = new Set();
       const styles = new Map(manifest.map(item => [libraryTitleKey(item.title), item]));
@@ -357,17 +342,11 @@ window.LibraryPage = function LibraryPage() {
           coverUrl: row.cover_url || '', tags: [row.collection === 'world' ? 'world' : 'lib'], isPublic: row.visible_to_players !== false, row
         };
       });
-      if (!done) {
-        const titles = new Set(rows.map(row => libraryTitleKey(row.title)));
-        manifest.filter(item => !titles.has(libraryTitleKey(item.title))).forEach(item => books.push({
-          ...item, coverUrl: item.cover, tags: [item.collection === 'world' ? 'world' : 'lib'], loadBody: () => libraryFetch(item.file)
-        }));
-      }
-      shelfRef.current.setBooks(books, { canManage: dm && done, emptyText: dm ? 'The shelves are empty. Choose “New book” to add one.' : 'The shelves are empty for now. Check back after the next session.' });
+      shelfRef.current.setBooks(books, { canManage: dm, emptyText: dm ? 'The shelves are empty. Choose “New book” to add one.' : 'The shelves are empty for now. Check back after the next session.' });
 
       let local = [];
       try { local = JSON.parse(window.localStorage.getItem(LIBRARY_LOCAL_KEY) || '[]'); } catch (_) { /* unreadable */ }
-      setLocalBooks(dm && done && Array.isArray(local) ? local.filter(book => book && book.title) : []);
+      setLocalBooks(dm && Array.isArray(local) ? local.filter(book => book && book.title) : []);
     } catch (error) {
       console.error('Library:', error);
       if (current()) setStatus(`The library could not be loaded: ${error.message || error}`);
@@ -392,32 +371,6 @@ window.LibraryPage = function LibraryPage() {
     setBusy(false);
     await loadBooks();
   }
-
-  // One-time: copy the bundled books into Supabase. Safe to repeat if it is interrupted.
-  const setUpLibrary = () => run(async client => {
-    const existing = new Map(rowsRef.current.map(row => [libraryTitleKey(row.title), row]));
-    const inserts = [];
-    for (const item of manifestRef.current) {
-      const body = (await libraryFetch(item.file)).trim();
-      const row = existing.get(libraryTitleKey(item.title));
-      if (!row) {
-        inserts.push({ title: item.title, author: item.author, body, cover_url: item.cover, collection: item.collection, color: item.c1, sort_order: item.sort_order, visible_to_players: true, created_by: window.currentUserId });
-      } else if (String(row.body || '').length < body.length / 2) {
-        // A short summary left by supabase-library-seed.sql: replace it with the full text.
-        const { data, error } = await client.from('library_books').update({ body, cover_url: row.cover_url || item.cover }).eq('id', row.id).select('id');
-        if (error) throw new Error(error.message);
-        if (!data.length) throw new Error('Could not update a book. Check that this account has the dm role in Supabase.');
-      }
-    }
-    if (inserts.length) {
-      const { error } = await client.from('library_books').insert(inserts);
-      if (error) throw new Error(`Could not add the books: ${error.message}`);
-    }
-    const marker = new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>'], { type: 'image/svg+xml' });
-    const { error } = await client.storage.from(LIBRARY_BUCKET).upload(LIBRARY_MARKER, marker, { contentType: 'image/svg+xml', cacheControl: '0', upsert: false });
-    if (error && !/exist|duplicate/i.test(error.message)) throw new Error(`The books were added, but setup could not finish: ${error.message}. Try again.`);
-    return 'The library is set up. You can now edit every book and choose who can read it.';
-  });
 
   // Earlier versions of this page could only save new books inside the DM's own browser.
   const moveLocalBooks = () => run(async client => {
@@ -492,9 +445,6 @@ window.LibraryPage = function LibraryPage() {
       #library .library-form-row{display:flex;justify-content:flex-end;gap:8px}
       @media(max-width:560px){#library .library-form-top{grid-template-columns:1fr}#library .library-cover-box{max-width:150px}#library .library-modal{padding:16px}}
     `),
-    isDM && ready === false && h('div', { className: 'library-dm' },
-      h('p', null, h('strong', null, 'Set up the library. '), 'Copy these books into Supabase so you can edit them and choose who reads each one. They all start public.'),
-      h('button', { type: 'button', className: 'btn', disabled: busy, onClick: setUpLibrary }, busy ? 'Setting up…' : 'Set up library')),
     isDM && ready && h('div', { className: 'library-dm' },
       h('p', null, 'Only you can see private books and these controls.'),
       h('button', { type: 'button', className: 'btn', disabled: busy, onClick: () => { setStatus(''); setEditor({}); } }, 'New book')),
