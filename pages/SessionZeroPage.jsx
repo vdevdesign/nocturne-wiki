@@ -1,5 +1,5 @@
 window.SessionZeroPage = function SessionZeroPage() {
-  return h(PageSection, { id: 'session-zero', eyebrow: 'Table Expectations', title: 'Session Zero & House Rules' },
+  return h(PageSection, { id: 'session-zero', title: 'Session Zero & House Rules' },
     h('h3', null, 'Tone and Content'),
     h('ul', null, h('li', null, 'Loss and grief as backstory'), h('li', null, 'Political corruption and class injustice'), h('li', null, 'Psychological horror over gore (mind control, memory loss, identity)')),
     h('p', null, "If any of this doesn't sound fun, session zero is the time to say so."),

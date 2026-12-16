@@ -1,0 +1,82 @@
+/* The NPCs page (pages/NpcDirectory.js). Cards match the player and shop cards: a picture that
+   fades into the words, with the bio in view. */
+.npc-toolbar { display: grid; gap: 12px; margin-bottom: 18px; }
+.npc-toolbar-row { display: flex; gap: 10px; }
+.npc-toolbar-row .input-field { flex: 1; min-width: 0; max-width: 460px; min-height: 42px; margin: 0; }
+.npc-toolbar-row .btn { margin-left: auto; white-space: nowrap; }
+.npc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.npc-chips button { min-height: 34px; padding: 4px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font: 14px var(--font-body); cursor: pointer; }
+.npc-chips button:hover { border-color: var(--gold); }
+.npc-chips button[aria-pressed="true"] { border-color: var(--gold); background: var(--gold); color: var(--bg); font-weight: 600; }
+.npc-chips button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.npc-chips button span { margin-left: 4px; opacity: 0.8; }
+.npc-chip-gap { flex: 0 0 1px; margin: 4px 6px; background: var(--line); }
+.npc-group { margin-bottom: 26px; }
+.npc-group > summary { display: flex; align-items: center; gap: 10px; padding: 4px 0 8px; border-bottom: 1px solid var(--line); cursor: pointer; list-style: none; }
+.npc-group > summary::-webkit-details-marker { display: none; }
+.npc-group > summary::before, .npc-part > summary::before { content: ""; flex: none; width: 8px; height: 8px; border: solid var(--gold); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform 0.15s; }
+.npc-group[open] > summary::before, .npc-part[open] > summary::before { transform: rotate(45deg); }
+.npc-group > summary:focus-visible, .npc-part > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.npc-group h3 { margin: 0; padding: 0; border: 0; color: var(--gold); font: 600 26px/1.2 var(--font-title); }
+.npc-group-count { color: var(--text-dim); font-size: 15px; }
+.npc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); align-items: start; gap: 16px; padding-top: 16px; }
+.npc-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #0a0714; color: #efeaf7; }
+.npc-card[hidden], .npc-group[hidden], .npc-editing[hidden] { display: none; }
+.npc-card-picture { height: 250px; }
+.npc-card-picture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.npc-card-text { position: relative; display: grid; gap: 10px; margin-top: -96px; padding: 64px 16px 16px; background: linear-gradient(to bottom, transparent, rgba(10, 7, 20, 0.88) 46px, #0a0714 92px); }
+.npc-card.no-picture .npc-card-picture { display: none; }
+.npc-card.no-picture .npc-card-text { margin-top: 0; padding-top: 18px; background: none; }
+.npc-card h4 { margin: 0; overflow-wrap: anywhere; color: #f0cd7c; font: 600 25px/1.15 var(--font-title); text-shadow: 0 1px 4px rgba(10, 7, 20, 0.9); }
+.npc-card .player-tag { border-color: rgba(255, 255, 255, 0.28); background: rgba(24, 18, 42, 0.85); color: #efeaf7; }
+.npc-card .player-tags .player-tag.alert { border-color: #b1526b; background: #4a1c2c; color: #ffd9e2; }
+.npc-bio { max-height: 7.75em; overflow: hidden; font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; }
+.npc-bio:has(+ .npc-more:not([hidden])) { mask-image: linear-gradient(#000 70%, transparent); }
+.npc-bio.npc-bio.open { max-height: none; mask-image: none; }
+.npc-bio :is(p, li, h1, h2, h3, strong, em) { color: inherit; }
+.npc-bio > :first-child { margin-top: 0; }
+.npc-bio > :last-child { margin-bottom: 0; }
+.npc-more { justify-self: start; padding: 2px 0; border: 0; background: none; color: #f0cd7c; font: 15px var(--font-body); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.npc-more[hidden] { display: none; }
+.npc-fact, .npc-quiet, .npc-status { margin: 0; color: #efeaf7; font-size: 14px; }
+.npc-quiet { color: #bdb5cf; }
+.npc-fact strong { margin-left: 4px; color: #f0cd7c; font-size: 16px; }
+.npc-status:empty { display: none; }
+.npc-status.error { color: #ffb3c4; }
+.npc-hp { display: grid; grid-template-columns: 1fr 1fr auto 1fr 1fr; gap: 5px; }
+.npc-hp button, .npc-hp input, .npc-friend input { min-width: 0; height: 36px; border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; background: #1a1430; color: #efeaf7; font: 500 15px var(--font-body); text-align: center; }
+.npc-hp button { cursor: pointer; }
+.npc-hp button:hover { border-color: #f0cd7c; }
+.npc-hp label { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 4px; color: #f0cd7c; font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.npc-hp input { width: 62px; border-color: #b8923f; color: #f0cd7c; font-size: 17px; }
+.npc-card :is(button, input, summary):focus-visible { outline: 2px solid #f0cd7c; outline-offset: 2px; }
+.npc-death-saves { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; border: 1px solid #b1526b; border-radius: 8px; background: #2b1020; color: #ffd9e2; font-size: 14px; }
+.npc-death-saves strong { flex-basis: 100%; }
+.npc-death-save-track { display: inline-flex; align-items: center; gap: 7px; }
+.npc-death-save-controls { display: flex; gap: 6px; }
+.npc-part { border-top: 1px solid rgba(255, 255, 255, 0.16); padding-top: 8px; font-size: 15px; line-height: 1.5; }
+.npc-part > summary { display: flex; align-items: center; gap: 9px; min-height: 30px; color: #efeaf7; font-weight: 600; cursor: pointer; list-style: none; }
+.npc-part > summary::-webkit-details-marker { display: none; }
+.npc-part > summary::before { border-color: #f0cd7c; }
+.npc-part > summary span { margin-left: auto; color: #bdb5cf; font-weight: 400; font-size: 14px; }
+.npc-part ol { margin: 4px 0 0; padding-left: 22px; }
+.npc-part .spoiler-mask.revealed { padding: 0; border: 0; background: none; color: inherit; }
+.npc-part .spoiler-mask p { color: inherit; }
+.npc-actions .btn { min-height: 34px; padding: 5px 18px; color: #efeaf7; font-size: 14px; }
+.npc-part div.spoiler-mask { display: block; overflow-wrap: anywhere; }
+.npc-part-title { margin: 8px 0 0; color: #f0cd7c; }
+.npc-friend { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 4px 0; color: #efeaf7; font-size: 15px; letter-spacing: 0; text-transform: none; }
+.npc-friend input { width: 76px; }
+.npc-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.16); }
+.npc-visible { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; margin: 0; color: inherit; font-size: 15px; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.npc-visible input { width: 18px; height: 18px; margin: 0; accent-color: var(--gold); }
+.npc-editing { grid-column: 1 / -1; min-width: 0; }
+.npc-form { display: grid; gap: 16px; min-width: 0; margin: 0 0 20px; padding: 0 18px 18px; scroll-margin-top: 60px; }
+.npc-form > * { min-width: 0; }
+.npc-form .form-group { margin: 0; min-width: 0; }
+.npc-form-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.npc-form-private { display: grid; gap: 14px; padding: 14px; border: 1px solid var(--rose-dim); border-radius: 8px; }
+.npc-form-private h5 { margin: 0; color: var(--text); font: 600 19px/1.2 var(--font-title); }
+.npc-delete { justify-self: start; color: var(--rose); }
+#npc-none[hidden] { display: none; }
+@media (max-width: 620px) { .npc-list { grid-template-columns: minmax(0, 1fr); } .npc-form { padding-inline: 12px; } }

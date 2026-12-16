@@ -12,7 +12,7 @@ CREATE OR REPLACE FUNCTION public.common_room_is_dm()
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
 AS $$ SELECT EXISTS (SELECT 1 FROM public.profiles AS p WHERE p.id = auth.uid() AND p.role = 'dm') $$;
 
--- The name shown on notes. Looked up here so nobody can sign as someone else.
+-- The name shown on notes. Looked up here so players cannot sign as someone else.
 CREATE OR REPLACE FUNCTION public.common_room_name()
 RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
 AS $$
@@ -43,9 +43,12 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
 AS $$
 BEGIN
   NEW.author_id := auth.uid();
-  NEW.author_name := public.common_room_name();
   NEW.created_at := now();
-  IF NOT public.common_room_is_dm() THEN
+  -- A DM may sign as any character; a blank name falls back to The Academy.
+  IF public.common_room_is_dm() THEN
+    NEW.author_name := COALESCE(NULLIF(left(btrim(NEW.author_name), 60), ''), public.common_room_name());
+  ELSE
+    NEW.author_name := public.common_room_name();
     NEW.pinned := false;
     IF (SELECT count(*) FROM public.common_room_notes AS n WHERE n.author_id = auth.uid()) >= 20 THEN
       RAISE EXCEPTION 'You have 20 notes on the board. Take one down before adding another.';
@@ -62,7 +65,7 @@ CREATE TRIGGER sign_common_room_note BEFORE INSERT ON public.common_room_notes
 ALTER TABLE public.common_room_notes ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.common_room_notes FROM PUBLIC, anon, authenticated;
 GRANT SELECT, DELETE ON public.common_room_notes TO authenticated;
-GRANT INSERT (house, body, pinned), UPDATE (pinned) ON public.common_room_notes TO authenticated;
+GRANT INSERT (house, body, pinned, author_name), UPDATE (pinned) ON public.common_room_notes TO authenticated;
 
 DROP POLICY IF EXISTS common_room_notes_read ON public.common_room_notes;
 CREATE POLICY common_room_notes_read ON public.common_room_notes FOR SELECT TO authenticated
@@ -168,7 +171,8 @@ GRANT EXECUTE ON FUNCTION public.answer_house_event(uuid, text), public.close_ho
 -- ---------- Trophies ----------
 -- The award history itself is DM-only, so this returns just what a house's trophy shelf shows:
 -- one laurel per house event won, one star per constellation completed, and a cup for the
--- first tournament win and every fifth win after that.
+-- first tournament win and every fifth win after that. Any signed-in player may see any house's
+-- shelf, because players can visit the other common rooms.
 CREATE OR REPLACE FUNCTION public.house_trophies(p_house text)
 RETURNS TABLE (kind text, title text, earned_at timestamptz)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
@@ -187,7 +191,6 @@ AS $$
       WHERE a.house = p_house AND m.mode = 'tournament'
     ) AS w WHERE w.wins = 1 OR w.wins % 5 = 0
   ) AS t
-  WHERE p_house = public.common_room_house() OR public.common_room_is_dm()
   ORDER BY t.earned_at
 $$;
 REVOKE ALL ON FUNCTION public.house_trophies(text) FROM PUBLIC, anon;

@@ -581,13 +581,20 @@ const tidepoolCreatures = [
   ['turtle', '🐢', 'Sea turtle'],
   ['starfish', '⭐', 'Tidepool star'],
   ['octopus', '🐙', 'Clever octopus'],
-  ['dolphin', '🐬', 'Playful dolphin']
+  ['dolphin', '🐬', 'Playful dolphin'],
+  ['whale', '🐳', 'Singing whale'],
+  ['pufferfish', '🐡', 'Grumpy pufferfish'],
+  ['lobster', '🦞', 'Proud lobster'],
+  ['squid', '🦑', 'Shy squid'],
+  ['shark', '🦈', 'Baby shark'],
+  ['otter', '🦦', 'Sleepy otter']
 ];
 
 const tidepoolDifficulties = [
   { name: 'Easy', pairs: 3 },
   { name: 'Medium', pairs: 4 },
-  { name: 'Hard', pairs: 6 }
+  { name: 'Hard', pairs: 6 },
+  { name: 'Extreme', pairs: 12 }
 ];
 
 function makeTidepoolDeck(pairCount) {
@@ -662,7 +669,7 @@ function SelkieGame() {
           >{level.name} · {level.pairs} pairs</button>
         ))}
       </div>
-      <div className="tidepool-grid" aria-label="Tidepool matching game">
+      <div className={`tidepool-grid${difficulty === 'Extreme' ? ' extreme' : ''}`} aria-label="Tidepool matching game">
         {deck.map((card, index) => {
           const revealed = selected.includes(index) || matched.includes(card.pair);
           return (
@@ -692,6 +699,7 @@ function SelkieGame() {
 function CommonRoomsPage() {
   const [assignment, setAssignment] = React.useState({ loading: false, house: null, characterId: null, characterName: '', error: '', missing: false, dm: false });
   const [previewHouse, setPreviewHouse] = React.useState('Phoenix');
+  const [visitedHouse, setVisitedHouse] = React.useState(null);
   const [savingHouse, setSavingHouse] = React.useState(false);
   const [housePickerOpen, setHousePickerOpen] = React.useState(false);
   const [sharedMatchId, setSharedMatchId] = React.useState(null);
@@ -710,7 +718,7 @@ function CommonRoomsPage() {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [housePickerOpen]);
 
-  const house = assignment.dm ? previewHouse : assignment.house;
+  const house = assignment.dm ? previewHouse : assignment.house && (visitedHouse || assignment.house);
   const details = house ? commonRoomHouses[house] : null;
 
   React.useEffect(() => {
@@ -745,6 +753,15 @@ function CommonRoomsPage() {
     return () => { active = false; };
   }, [assignment.house, assignment.dm, isDevPreview]);
 
+  // Signing in as someone else, or changing house, ends the visit.
+  React.useEffect(() => setVisitedHouse(null), [assignment.characterId, assignment.house, assignment.dm]);
+
+  function visitHouse(houseName) {
+    if (assignment.dm) setPreviewHouse(houseName);
+    else setVisitedHouse(houseName === assignment.house ? null : houseName);
+    window.requestAnimationFrame(() => document.querySelector('#common-rooms .cr-root')?.scrollIntoView({ block: 'start' }));
+  }
+
   async function chooseHouse(houseName) {
     if (savingHouse || !assignment.characterId || !commonRoomHouses[houseName]) return;
     setSavingHouse(true);
@@ -775,7 +792,6 @@ function CommonRoomsPage() {
   return (
     <PageSection
       id="common-rooms"
-      eyebrow="The Houses of Elthizar"
       title="Common Rooms"
       subtitle="Your house’s corner of the academy. Click around the room to explore."
     >
@@ -842,13 +858,16 @@ function CommonRoomsPage() {
         <window.CommonRoomScene
           key={`${house}-${window.currentUserId}`}
           house={house}
+          houses={commonRoomHouses}
+          homeHouse={assignment.dm ? null : assignment.house}
+          onVisit={visitHouse}
           details={details}
           dm={assignment.dm}
           offline={isDevPreview}
           playerName={assignment.characterName}
-          gameNames={{ phoenix: commonRoomHouses.Phoenix.game, fox: commonRoomHouses.Fox.game, selkie: commonRoomHouses.Selkie.game }}
-          games={{ phoenix: <PhoenixGame />, fox: <FoxGame />, selkie: <SelkieGame /> }}
-          constellation={
+          gameName={details.game}
+          game={{ Phoenix: <PhoenixGame />, Fox: <FoxGame />, Selkie: <SelkieGame /> }[house]}
+          constellation={visitedHouse && !assignment.dm ? null : (
             <>
               {assignment.dm && !isDevPreview ? (
                 <p className="cr-empty">The constellation belongs to the players of House {house}. Use the offline Dev Preview sign-in to test it.</p>
@@ -864,7 +883,7 @@ function CommonRoomsPage() {
                 />
               ) : null}
             </>
-          }
+          )}
         />
       ) : null}
     </PageSection>

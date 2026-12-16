@@ -1,38 +1,9 @@
 window.ClassesPage = function ClassesPage() {
   const { useEffect, useState } = React;
 
-  const CATALOG = {
-    core: [
-      { id: 'flight', name: 'Flight', teacher: 'Professor Reza', description: 'Riding pegasi, formation flight, dragon-back travel, emergency dismounts.', perk: 'Sure Seat: advantage on checks to stay mounted or control a flying mount.', required: true },
-      { id: 'arcane', name: 'Arcane Foundations', teacher: 'TBA', description: 'The schools of magic, wards, sensing magic.', perk: 'Arcane Eye: once per long rest, sense whether magic is active within 30 feet (no school or details).', required: true },
-      { id: 'herb', name: 'Herbology', teacher: 'Professor Flynn Thistlebloom', description: 'Healing and poisonous plants, magical flora, remedies.', perk: 'Green Thumb: advantage on checks to identify plants and fungi, and on foraging for herbs.' },
-      { id: 'potions', name: 'Potions', teacher: 'TBA', description: 'Brewing, healing draughts, poisons and antidotes.', perk: 'Steady Hands: once per long rest, when you drink or give a Potion of Healing, roll its dice twice and take the higher total.' },
-      { id: 'monster', name: 'Monster Studies and Combat', teacher: 'TBA', description: 'Creature identification, tracking, group tactics.', perk: 'Know Thy Foe: once per long rest, after seeing a creature, ask the DM its vulnerability, resistance, or weakest save.' },
-      { id: 'history', name: 'History of Nocturne', teacher: 'TBA', description: 'The kingdoms, the Zenith Civil War, the Vardok and Evron conflict.', perk: 'Well Read: advantage on History checks about Kirael, Vardok, Evron or the Ember Isles.' }
-    ],
-    elective: [
-      { id: 'fae', name: 'Fae Etiquette and Kirael Court Studies', teacher: 'A visiting Kirael noble', description: 'Fae customs, titles, bargains and courtly manners.', perk: 'Courtly Grace: advantage on Persuasion with fae and Kirael nobility.' },
-      { id: 'draconic', name: 'Draconic Languages and Culture', teacher: 'A Vardok scholar', description: 'Draconic, dragonkin customs and honor.', perk: 'Dragon Tongue: learn Draconic (or another language if you know it), and advantage on Insight with dragonkin.' },
-      { id: 'heal', name: 'Healing and Restoration', teacher: 'A temple cleric', description: 'First aid, stabilizing the wounded, gentle magic.', perk: 'Field Medic: stabilize a creature as a bonus action; once per long rest, a creature you stabilize regains 1d4 hit points.' },
-      { id: 'alchemy', name: 'Alchemy and Crafting', teacher: 'The potions professor', description: 'Turning loot and ingredients into useful items.', perk: 'Tinker: halve the time and cost of crafting common items and potions during downtime.' },
-      { id: 'nav', name: 'Navigation and Cartography', teacher: 'A guest lecturer', description: 'Maps, stars, weather and finding your way.', perk: "True North: you can't become lost by nonmagical means, and you have advantage on checks to read maps and stars." },
-      { id: 'duel', name: 'House Games and Dueling', teacher: 'House prefects', description: 'Rune Duels, tournament rules, friendly sparring.', perk: "Duelist's Nerve: once per long rest, add 1d4 to an initiative roll or a contested check." }
-    ]
-  };
-
-  const ALL = [...CATALOG.core, ...CATALOG.elective];
-  const byId = id => ALL.find(course => course.id === id);
+  const { catalog: CATALOG, required: REQUIRED, byId, normalize, isComplete: isCompleteSchedule } = window.AcademyCourses;
   const storageKey = 'elthizar-catalog-v1-' + (window.currentUserId || 'guest');
-  const isCompleteSchedule = schedule =>
-    Array.isArray(schedule?.core) && schedule.core.length === 2 &&
-    Array.isArray(schedule?.elective) && schedule.elective.length === 2 &&
-    schedule.core.every(id => CATALOG.core.some(course => course.id === id && !course.required)) &&
-    new Set(schedule.core).size === 2 &&
-    schedule.elective.every(id => CATALOG.elective.some(course => course.id === id)) &&
-    new Set(schedule.elective).size === 2 &&
-    ['flight', 'arcane', ...schedule.core, ...schedule.elective].includes(schedule.major);
 
-  const [character, setCharacter] = useState(null);
   const [characterName, setCharacterName] = useState('');
   const [house, setHouse] = useState('');
   const [core, setCore] = useState([]);
@@ -60,7 +31,7 @@ window.ClassesPage = function ClassesPage() {
       setPendingRequest(null);
       let initial = null;
       try {
-        initial = JSON.parse(localStorage.getItem(storageKey) || 'null');
+        initial = normalize(JSON.parse(localStorage.getItem(storageKey) || 'null'));
       } catch (error) {
         console.warn('Could not read the saved course schedule:', error);
       }
@@ -70,19 +41,22 @@ window.ClassesPage = function ClassesPage() {
       const sbApi = window.sb || (typeof sb !== 'undefined' ? sb : null);
       let remoteSchedule = null;
       let profileHouse = '';
+      let savedName = '';
       if (sbApi && userId && !offline) {
         try {
-          const [profileResult, scheduleResult, requestResult] = await Promise.all([
+          const [profileResult, scheduleResult, requestResult, characterResult] = await Promise.all([
             sbApi.from('profiles').select('house').eq('id', userId).maybeSingle(),
             sbApi.from('player_course_schedules').select('schedule').eq('user_id', userId).maybeSingle(),
             sbApi.from('class_change_requests').select('id, requested_schedule, created_at')
-              .eq('requested_by', userId).eq('status', 'pending').maybeSingle()
+              .eq('requested_by', userId).eq('status', 'pending').maybeSingle(),
+            sbApi.from('characters').select('name').eq('id', String(window.currentPlayerName || '').toLowerCase()).maybeSingle()
           ]);
           if (profileResult.error) throw new Error('Could not load your account house: ' + profileResult.error.message);
           if (scheduleResult.error) throw new Error('Could not load your account schedule: ' + scheduleResult.error.message + '. Run supabase-character-courses.sql to enable account schedules.');
           if (requestResult.error) throw new Error('Could not load your class-change request: ' + requestResult.error.message);
           profileHouse = profileResult.data?.house || '';
-          remoteSchedule = scheduleResult.data?.schedule || null;
+          remoteSchedule = normalize(scheduleResult.data?.schedule);
+          savedName = characterResult.data?.name || '';
           if (!cancelled) setPendingRequest(requestResult.data || null);
         } catch (error) {
           if (!cancelled) setStatus('Could not load your character schedule: ' + (error.message || String(error)));
@@ -91,16 +65,17 @@ window.ClassesPage = function ClassesPage() {
 
       if (cancelled) return;
       const saved = remoteSchedule || (offline ? initial : null);
-      const rawHouse = profileHouse || window.currentHouse || (offline ? initial?.house : '');
+      const rawHouse = profileHouse || window.currentHouse;
       const nextHouse = ['fox', 'phoenix', 'selkie'].includes(String(rawHouse).toLowerCase())
         ? String(rawHouse)[0].toUpperCase() + String(rawHouse).slice(1).toLowerCase()
         : '';
       const savedSchedule = isCompleteSchedule(saved) ? saved : null;
       setAccountName(window.currentPlayerName || 'Player');
+      setCharacterName(savedName || window.currentPlayerName || 'Player');
       setHouse(nextHouse);
       setCurrentSchedule(savedSchedule);
       const draft = savedSchedule || initial;
-      setCore(Array.isArray(draft?.core) ? draft.core.filter(id => byId(id) && id !== 'flight' && id !== 'arcane').slice(0, 2) : []);
+      setCore(Array.isArray(draft?.core) ? draft.core.filter(id => CATALOG.core.some(course => course.id === id && !course.required)).slice(0, 2) : []);
       setElective(Array.isArray(draft?.elective) ? draft.elective.filter(id => CATALOG.elective.some(course => course.id === id)).slice(0, 2) : []);
       setMajor(draft?.major || '');
       setCatalogOpen(!savedSchedule);
@@ -126,11 +101,11 @@ window.ClassesPage = function ClassesPage() {
   useEffect(() => {
     if (!loaded || hasCurrentSchedule) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify({ name: characterName, house, core, elective, major }));
+      localStorage.setItem(storageKey, JSON.stringify({ core, elective, major }));
     } catch (error) {
       console.warn('Could not save the course draft in this browser:', error);
     }
-  }, [loaded, hasCurrentSchedule, characterName, house, core, elective, major, storageKey]);
+  }, [loaded, hasCurrentSchedule, core, elective, major, storageKey]);
 
   async function loadReviewRequests() {
     if (!isDM) return;
@@ -158,7 +133,7 @@ window.ClassesPage = function ClassesPage() {
 
   const chosenCore = core.slice(0, 2);
   const chosenElective = elective.slice(0, 2);
-  const picked = ['flight', 'arcane', ...chosenCore, ...chosenElective];
+  const picked = [...REQUIRED, ...chosenCore, ...chosenElective];
   const validMajor = picked.includes(major) ? major : '';
 
   useEffect(() => {
@@ -189,7 +164,6 @@ window.ClassesPage = function ClassesPage() {
   }
 
   function validateSelection() {
-    if (!house) return 'Choose your house in Common Rooms before saving your schedule.';
     if (chosenCore.length !== 2) return 'Choose two core courses.';
     if (chosenElective.length !== 2) return 'Choose two electives.';
     if (!validMajor) return 'Choose a Major Focus.';
@@ -304,7 +278,7 @@ window.ClassesPage = function ClassesPage() {
         const scheduleResult = await sbApi.from('player_course_schedules').select('schedule')
           .eq('user_id', window.currentUserId).maybeSingle();
         if (scheduleResult.error) throw scheduleResult.error;
-        const updatedSchedule = scheduleResult.data?.schedule;
+        const updatedSchedule = normalize(scheduleResult.data?.schedule);
         if (isCompleteSchedule(updatedSchedule)) {
           setCurrentSchedule(updatedSchedule);
           setCore(updatedSchedule.core.slice());
@@ -325,15 +299,15 @@ window.ClassesPage = function ClassesPage() {
   async function copySchedule(schedule = currentSchedule) {
     if (!schedule) return;
     const slots = [
-      ['Core 1', 'flight'],
-      ['Core 2', 'arcane'],
+      ['Core 1', REQUIRED[0]],
+      ['Core 2', REQUIRED[1]],
       ['Core 3', schedule.core?.[0]],
       ['Core 4', schedule.core?.[1]],
       ['Elective 1', schedule.elective?.[0]],
       ['Elective 2', schedule.elective?.[1]]
     ];
     const majorCourse = byId(schedule.major);
-    const text = ['Elthizar Schedule', `${schedule.name || '(no name)'}, House ${schedule.house || '(none)'}`]
+    const text = ['Elthizar Schedule', `${characterName}, ${house ? `House ${house}` : 'no house yet'}`]
       .concat(slots.map(([slot, id]) => {
         const course = id ? byId(id) : null;
         return `${slot}: ${course ? course.name : 'not chosen'}`;
@@ -383,10 +357,11 @@ window.ClassesPage = function ClassesPage() {
 
   function RequestedCourses({ schedule }) {
     if (!schedule) return null;
-    const ids = ['flight', 'arcane', ...(schedule.core || []), ...(schedule.elective || [])];
+    const { core: requestedCore, elective: requestedElective, major: requestedMajor } = normalize(schedule);
+    const ids = [...REQUIRED, ...(requestedCore || []), ...(requestedElective || [])];
     return h('ul', { className: 'request-course-list' }, ids.map(id => {
       const course = byId(id);
-      return course && h('li', { key: id }, course.name + (id === schedule.major ? ' · Major Focus' : ''));
+      return course && h('li', { key: id }, course.name + (id === requestedMajor ? ' · Major Focus' : ''));
     }));
   }
 
@@ -400,7 +375,6 @@ window.ClassesPage = function ClassesPage() {
 
   return h(PageSection, {
     id: 'classes',
-    eyebrow: 'Elthizar Academy',
     title: hasCurrentSchedule && !catalogOpen ? 'Current Schedule & Syllabus' : 'Course Catalog',
     subtitle: classesSubtitle
   },
@@ -410,7 +384,6 @@ window.ClassesPage = function ClassesPage() {
       #classes .catalog-layout { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(17rem,.8fr); gap:16px; align-items:start; }
       #classes .catalog-main, #classes .catalog-summary { min-width:0; }
       #classes .catalog-form-card { min-width:0; background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:clamp(12px,2.2cqi,20px); }
-      #classes .catalog-fields { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.8fr); gap:12px; }
       #classes .catalog-field { display:flex; flex-direction:column; gap:6px; min-width:0; color:var(--text-dim); font-size:13px; }
       #classes .catalog-field input, #classes .catalog-field select { width:100%; min-width:0; min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:6px; background:var(--bg-alt); color:var(--text); font:15px var(--font-body); }
       #classes .catalog-section-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin:24px 0 8px; }
@@ -462,7 +435,6 @@ window.ClassesPage = function ClassesPage() {
         #classes .catalog-summary { position:static; }
       }
       @container (max-width:430px) {
-        #classes .catalog-fields { grid-template-columns:minmax(0,1fr); }
         #classes .catalog-form-card { padding:12px; }
       }
     `),
@@ -479,7 +451,7 @@ window.ClassesPage = function ClassesPage() {
           ),
           h('div', { className: 'schedule-heading' },
             h('div', null,
-              h('h3', null, `${currentSchedule.name || characterName || 'Your character'} · House ${currentSchedule.house || house || '—'}`),
+              h('h3', null, `${characterName}${house ? ` · House ${house}` : ''}`),
               h('p', null, 'First-year course schedule')
             ),
             h('div', { className: 'schedule-actions' },
@@ -494,7 +466,7 @@ window.ClassesPage = function ClassesPage() {
             )
           ),
           h('div', { className: 'syllabus-grid' }, [
-            ['flight', 'Core 1'], ['arcane', 'Core 2'],
+            [REQUIRED[0], 'Core 1'], [REQUIRED[1], 'Core 2'],
             ...currentSchedule.core.map((id, index) => [id, `Core ${index + 3}`]),
             ...currentSchedule.elective.map((id, index) => [id, `Elective ${index + 1}`])
           ].map(([id, slot]) => h(CourseCard, { key: `${slot}-${id}`, id, slot }))),
@@ -503,18 +475,9 @@ window.ClassesPage = function ClassesPage() {
         : h(React.Fragment, null,
           h('p', { className: 'catalog-intro' }, changingSchedule
             ? 'Choose replacement classes and submit a request. Your current schedule stays in place until the DM approves the change.'
-            : 'Every first year takes Flight and Arcane Foundations, chooses two additional core courses and two electives, then chooses one class as a Major Focus. The Major Focus perk begins immediately; other perks are earned by passing midterms.'),
+            : 'Every first year takes Flight and Potions, chooses two additional core courses and two electives, then chooses one class as a Major Focus. The Major Focus perk begins immediately; other perks are earned by passing midterms. Your saved classes appear as tags on your profile.'),
           h('div', { className: 'catalog-layout' },
             h('div', { className: 'catalog-main' },
-              h('div', { className: 'catalog-form-card' },
-                h('div', { className: 'catalog-fields' },
-                  h('label', { className: 'catalog-field' }, 'Character name', h('input', { type: 'text', value: characterName, disabled: changingSchedule, onChange: event => setCharacterName(event.target.value), placeholder: 'Character name' })),
-                  h('label', { className: 'catalog-field' }, 'House', h('select', { value: house, disabled: changingSchedule, onChange: event => setHouse(event.target.value) },
-                    h('option', { value: '' }, 'Choose a house'), h('option', { value: 'Fox' }, 'Fox'), h('option', { value: 'Phoenix' }, 'Phoenix'), h('option', { value: 'Selkie' }, 'Selkie')
-                  ))
-                ),
-                h('p', { style: { margin: '10px 0 0', fontSize: 13 } }, 'Fox: cunning and quick thinking. Phoenix: courage and resilience. Selkie: loyalty and healing or weather magic.')
-              ),
               h('div', { className: 'catalog-section-heading' }, h('h3', null, 'Core Courses'), h('span', { className: 'catalog-count' }, `${chosenCore.length} of 2 chosen`)),
               h(CourseList, { kind: 'core', courses: CATALOG.core }),
               h('div', { className: 'catalog-section-heading' }, h('h3', null, 'Electives'), h('span', { className: 'catalog-count' }, `${chosenElective.length} of 2 chosen`)),
@@ -530,7 +493,7 @@ window.ClassesPage = function ClassesPage() {
               h('table', null,
                 h('thead', null, h('tr', null, h('th', null, 'Slot'), h('th', null, 'Course'))),
                 h('tbody', null, [
-                  ['Core 1', 'flight'], ['Core 2', 'arcane'], ['Core 3', chosenCore[0]], ['Core 4', chosenCore[1]], ['Elective 1', chosenElective[0]], ['Elective 2', chosenElective[1]]
+                  ['Core 1', REQUIRED[0]], ['Core 2', REQUIRED[1]], ['Core 3', chosenCore[0]], ['Core 4', chosenCore[1]], ['Elective 1', chosenElective[0]], ['Elective 2', chosenElective[1]]
                 ].map(([slot, id]) => {
                   const course = id ? byId(id) : null;
                   return h('tr', { key: slot }, h('td', null, slot), h('td', null, course ? course.name + (id === validMajor ? ' · Major' : '') : 'Not chosen'));
@@ -542,11 +505,6 @@ window.ClassesPage = function ClassesPage() {
                 changingSchedule && h('button', { type: 'button', className: 'btn btn-secondary', onClick: () => { setCore(currentSchedule.core.slice()); setElective(currentSchedule.elective.slice()); setMajor(currentSchedule.major); setCatalogOpen(false); setStatus(''); } }, 'Cancel'),
                 !changingSchedule && h('button', { type: 'button', className: 'btn btn-secondary', onClick: () => copySchedule(makeSchedule()) }, 'Copy schedule'),
                 !changingSchedule && h('button', { type: 'button', className: 'btn btn-secondary', onClick: () => {
-                  const savedHouse = String(character?.house || '');
-                  setCharacterName(character?.name || '');
-                  setHouse(['fox', 'phoenix', 'selkie'].includes(savedHouse.toLowerCase())
-                    ? savedHouse[0].toUpperCase() + savedHouse.slice(1).toLowerCase()
-                    : '');
                   setCore([]);
                   setElective([]);
                   setMajor('');
@@ -577,7 +535,7 @@ window.ClassesPage = function ClassesPage() {
         reviewError && h('p', { className: 'catalog-status', role: 'alert' }, reviewError),
         !reviewRequests.length && !reviewError && h('p', { className: 'catalog-course-meta' }, 'No pending requests.'),
         reviewRequests.map(request => h('article', { className: 'dm-course-request', key: request.id },
-          h('h4', null, `${request.requester_name} · ${request.requested_schedule?.name || request.character_id}`),
+          h('h4', null, request.requester_name),
           h('p', null, `Requested ${new Date(request.created_at).toLocaleString()}`),
           h(RequestedCourses, { schedule: request.requested_schedule }),
           h('div', { className: 'catalog-actions' },

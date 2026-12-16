@@ -1,4 +1,4 @@
-window.PageSection = function PageSection({ id, eyebrow, title, subtitle, children }) {
+window.PageSection = function PageSection({ id, title, subtitle, children }) {
   return h('section', { id, className: id === 'home' ? 'active' : undefined },
     h('button', {
       type: 'button',
@@ -7,7 +7,6 @@ window.PageSection = function PageSection({ id, eyebrow, title, subtitle, childr
       'aria-label': 'Go back to the previous page',
       onClick: () => window.navigateBack()
     }, '← Back'),
-    h('div', { className: 'eyebrow' }, eyebrow),
     h('h2', { className: 'title' }, title),
     subtitle && h('p', { className: 'subtitle' }, subtitle),
     children

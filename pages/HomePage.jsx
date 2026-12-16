@@ -1,5 +1,6 @@
 window.HomePage = function HomePage() {
-  return h(PageSection, { id: 'home', eyebrow: 'Welcome', title: 'The World of Nocturne', subtitle: 'A homebrew D&D 5e campaign, centered on Elthizar Adventurer Academy.' },
+  return h(PageSection, { id: 'home', title: 'The World of Nocturne', subtitle: 'A homebrew D&D 5e campaign, centered on Elthizar Adventurer Academy.' },
+    h(HomeWelcome),
     h('p', null, 'This hub holds tone, lore, the active character roster, and party records, all in one place.'),
     h('div', { className: 'card', style: { marginBottom: 24 } },
       h('h3', { style: { marginTop: 0 } }, 'Campaign at a Glance'),

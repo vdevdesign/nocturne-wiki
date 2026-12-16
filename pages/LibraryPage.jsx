@@ -276,7 +276,7 @@ function LibraryEditor({ book, onClose, onSaved }) {
         ),
         showPreview
           ? h('div', { className: 'library-preview', dangerouslySetInnerHTML: { __html: window.renderLibraryMarkdown(fillLibraryPictures(body, pictures, 'preview')) } })
-          : h('textarea', { ref: textRef, name: 'body', className: 'input-field', 'aria-label': 'Book contents', value: body, onChange: event => edit(setBody)(event.target.value), placeholder: '# Title\n\n*A subtitle for the title page*\n\n---\n\n## Chapter One\n\nEach ## heading starts a new page.' }),
+          : h(RichText, { sourceOnly: true, sourceRef: textRef, rows: 16, label: 'Book contents', value: body, onChange: edit(setBody) }),
         h('p', { className: 'library-hint' }, 'Markdown. Text above the first --- becomes the title page, and each ## heading starts a new page.'),
         note && h('p', { className: 'library-note', role: 'status' }, note),
         error && h('p', { className: 'library-error', role: 'alert' }, error),
@@ -404,9 +404,9 @@ window.LibraryPage = function LibraryPage() {
     }
   };
 
-  return h(PageSection, { id: 'library', eyebrow: 'Campaign Resources', title: 'Library', subtitle: 'Lore, references, and books from across the realm.' },
+  return h(PageSection, { id: 'library', title: 'Library', subtitle: 'Lore, references, and books from across the realm.' },
     h('style', null, `
-      #library>.eyebrow,#library>.title,#library>.subtitle{display:none}
+      #library>.title,#library>.subtitle{display:none}
       #library{width:100%;max-width:none;min-height:100%;margin:0;padding:0}
       #alexios-native-root{display:block;width:100%;min-height:100%;background:var(--theme-main-bg,#140e24);color:var(--theme-text,#efe9f8)}
       #alexios-native-root #shelfView{width:100%;max-width:none;min-height:100%;margin:0;padding:clamp(16px,2vw,24px) max(3vw,16px) 48px}
@@ -414,6 +414,8 @@ window.LibraryPage = function LibraryPage() {
       #alexios-native-root #readerView{width:100%;min-height:100dvh}
       #alexios-native-root [hidden]{display:none!important}
       #library .library-dm{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px max(3vw,16px);border-bottom:1px solid var(--line);background:var(--surface)}
+      @media(min-width:769px){.has-top-bar.has-dm-controls #library .library-dm{padding-right:300px}}
+      #library .library-dm p{flex:0 1 auto!important}
       #library .library-dm p{margin:0;flex:1 1 260px;color:var(--text)}
       #library .library-status{margin:0;padding:12px max(3vw,16px);color:var(--text);background:var(--surface-2)}
       #library .library-modal-backdrop{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:16px;background:rgba(5,5,8,.8)}
@@ -423,7 +425,7 @@ window.LibraryPage = function LibraryPage() {
       #library .library-form-top{display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px}
       #library .library-fields>label{display:grid;gap:6px;font-size:.88rem}
       #library .library-form .input-field{width:100%;box-sizing:border-box}
-      #library .library-form textarea{min-height:340px;resize:vertical;font-family:var(--font-mono,monospace);font-size:14px;line-height:1.55}
+      #library .library-form textarea.te-source{min-height:340px;resize:vertical;font-family:var(--font-mono,monospace);font-size:14px;line-height:1.55}
       #library .library-cover-box{display:grid;gap:8px;align-content:start}
       #library .library-cover-box img,#library .library-no-cover{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:3px 6px 6px 3px;background:var(--surface-2)}
       #library .library-no-cover{display:grid;place-items:center;padding:12px;box-sizing:border-box;text-align:center;font-size:.82rem;color:var(--text-dim);border:1px dashed var(--line)}

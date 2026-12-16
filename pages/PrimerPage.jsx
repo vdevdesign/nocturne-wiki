@@ -1,5 +1,5 @@
 window.PrimerPage = function PrimerPage() {
-  return h(PageSection, { id: 'primer', eyebrow: 'Before You Play', title: 'Player Primer', subtitle: 'What you need to know before making a character.' },
+  return h(PageSection, { id: 'primer', title: 'Player Primer', subtitle: 'What you need to know before making a character.' },
     h('h3', null, 'The Basics'),
     h('p', null, h('strong', null, 'System: '), 'D&D 5th Edition, 2024 rules. ', h('strong', null, 'Character sheets: '), 'D&D Beyond. ', h('strong', null, 'Tone: '), 'Dark fantasy with a cheerful surface. Expect mystery, magic, and something a little unsettling underneath the charm.'),
     h('div', { className: 'card' },

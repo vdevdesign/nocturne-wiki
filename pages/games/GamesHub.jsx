@@ -3,6 +3,7 @@ window.GamesHub = function GamesHub() {
   const [house, setHouse] = React.useState(window.currentHouse || '');
   const [isDM, setIsDM] = React.useState(window.currentUserIsDM === true);
   const [selectedScene, setSelectedScene] = React.useState(null);
+  const [openedFrom, setOpenedFrom] = React.useState(null);
   const [waitingMatches, setWaitingMatches] = React.useState([]);
   const [ownWaitingMatch, setOwnWaitingMatch] = React.useState(null);
   const [tournamentSessions, setTournamentSessions] = React.useState([]);
@@ -29,6 +30,21 @@ window.GamesHub = function GamesHub() {
       points: Number(points.find(row => row.house === name)?.points || 0)
     }))
     .sort((a, b) => b.points - a.points || a.house.localeCompare(b.house));
+
+  // Lets another page open a game here, and offers the way back to that page.
+  React.useEffect(() => {
+    function openGame(event) {
+      setSelectedScene(event.detail.scene);
+      setOpenedFrom(event.detail.from || null);
+    }
+    window.addEventListener('nocturne-open-game', openGame);
+    return () => window.removeEventListener('nocturne-open-game', openGame);
+  }, []);
+
+  function leaveScene() {
+    setSelectedScene(null);
+    setOpenedFrom(null);
+  }
 
   React.useEffect(() => {
     function refresh() {
@@ -267,7 +283,7 @@ window.GamesHub = function GamesHub() {
 
   if (loading) {
     return (
-      <PageSection id="games" eyebrow="Trials and shared wonders" title="House Games" subtitle="Choose a game to enter its scene.">
+      <PageSection id="games" title="House Games" subtitle="Choose a game to enter its scene.">
         <p className="empty-note">Opening the house games...</p>
       </PageSection>
     );
@@ -285,7 +301,7 @@ window.GamesHub = function GamesHub() {
         : 'No active challenges';
 
     return (
-      <PageSection id="games" eyebrow="Trials and shared wonders" title="House Games" subtitle="Pick a scene to enter. Tournament activity updates live.">
+      <PageSection id="games" title="House Games" subtitle="Pick a scene to enter. Tournament activity updates live.">
         {error ? <p className="games-error" role="alert">{error}</p> : null}
         {connection === 'disconnected' ? <p className="games-disconnected" role="status">Live updates are disconnected. Reload this page to reconnect.</p> : null}
         {!house && !isDM ? <p className="games-note">Choose your house in Common Rooms before joining tournament games.</p> : null}
@@ -319,6 +335,14 @@ window.GamesHub = function GamesHub() {
             <button className="btn game-launch-action" type="button" onClick={() => setSelectedScene('fortune')}>Enter Fortune's Coin</button>
           </article>
 
+          <article className="game-launch-card potion-launch-card">
+            <div className="game-launch-topline"><span className="games-kicker">Mix and discover</span><span className="games-session-status">Solo game</span></div>
+            <h3>Potion Workshop</h3>
+            <p>Work out the base, ingredients and flame behind each potion in your notebook. Three badly timed pours cost you the ingredients you used.</p>
+            <div className="game-launch-activity"><span>50 potions to discover</span><span>Craft one real potion per long rest</span></div>
+            <button className="btn game-launch-action" type="button" onClick={() => setSelectedScene('potions')}>Enter workshop</button>
+          </article>
+
           <article className="game-launch-card">
             <div className="game-launch-topline"><span className="games-kicker">Three-world strategy</span><span className="games-session-status">Solo or house match</span></div>
             <h3>Dragonchess</h3>
@@ -348,17 +372,26 @@ window.GamesHub = function GamesHub() {
   }
 
   return (
-    <PageSection id="games" eyebrow="Trials and shared wonders" title="House Games" subtitle="Choose a game to enter its scene.">
+    <PageSection id="games" title="House Games" subtitle="Choose a game to enter its scene.">
       <div className="rd-toolbar">
-        <button className="btn btn-secondary game-scene-back" type="button" onClick={() => setSelectedScene(null)}>← All games</button>
+        {openedFrom === 'common-rooms' ? (
+          <button className="btn btn-secondary game-scene-back" type="button" onClick={() => { leaveScene(); window.navigateTo('common-rooms'); }}>← Back to the common room</button>
+        ) : (
+          <button className="btn btn-secondary game-scene-back" type="button" onClick={leaveScene}>← All games</button>
+        )}
         {selectedScene === 'rune_duel' && window.RuneDuelRules ? <window.RuneDuelRules /> : null}
       </div>
       {error ? <p className="games-error" role="alert">{error}</p> : null}
       {connection === 'disconnected' ? <p className="games-disconnected" role="status">Live updates are disconnected. Reload this page to reconnect.</p> : null}
-      {!house && !isDM ? <p className="games-note">Choose your house in Common Rooms before joining games.</p> : null}
+      {!house && !isDM && selectedScene !== 'potions' ? <p className="games-note">Choose your house in Common Rooms before joining games.</p> : null}
 
       {selectedScene === 'ashborn' && window.FiveNightsAtAshborns ? <window.FiveNightsAtAshborns /> : null}
       {selectedScene === 'dragonchess' && window.DragonchessScene ? <window.DragonchessScene house={house} isDM={isDM} /> : null}
+      {selectedScene === 'potions' && window.PotionBrewing ? (
+        window.currentUserId
+          ? <window.PotionBrewing key={window.currentUserId} />
+          : <p className="games-note">Sign in to open your potion-notebook.</p>
+      ) : null}
       {selectedScene === 'fortune' ? (
         window.currentUserId && window.GoldGambling
           ? <window.GoldGambling />

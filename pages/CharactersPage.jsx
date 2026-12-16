@@ -1,5 +1,5 @@
 window.CharactersPage = function CharactersPage() {
-  return h(PageSection, { id: 'characters', eyebrow: 'Roster & Lore', title: 'Players', subtitle: 'Public character introductions and private player notes.' },
+  return h(PageSection, { id: 'characters', title: 'Players', subtitle: 'Choose a player to read their full bio.' },
     h('div', { id: 'character-cards-container' }, h('p', { className: 'empty-note' }, 'Loading...'))
   );
 };

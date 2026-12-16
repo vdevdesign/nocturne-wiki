@@ -1,0 +1,151 @@
+/* ===== Chat portraits, frames and names ===== */
+.chat-msg-main { display: flex; flex: 1; min-width: 0; align-items: flex-start; gap: 12px; }
+.chat-msg-text { min-width: 0; padding-top: 14px; overflow-wrap: anywhere; }
+.chat-avatar { position: relative; display: block; flex: 0 0 auto; width: 44px; height: 44px; margin: 6px; }
+.chat-avatar-face { position: relative; display: grid; width: 100%; height: 100%; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 50%; background: var(--surface-2); color: var(--text-dim); font: 600 17px/1 var(--font-title); }
+.chat-avatar.dm .chat-avatar-face { border-color: var(--rose); color: var(--rose); font-family: var(--font-body); font-size: 11px; }
+.chat-avatar-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; }
+/* The frame art is 120 units wide around an 80-unit hole. */
+.chat-avatar-frame { position: absolute; top: 50%; left: 50%; width: 146%; max-width: none; height: 146%; transform: translate(-50%, -50%); pointer-events: none; }
+
+.chat-name { color: var(--name, var(--gold)); font-weight: 600; }
+.chat-name.dm { --name: var(--rose); }
+.chat-name.whisper { --name: var(--purple); }
+/* Mixing in the theme's text colour keeps each name readable on light and dark themes. */
+[class*="name-color-"] { color: color-mix(in oklab, var(--dye) 78%, var(--text)); }
+.name-color-ember { --dye: #e8622c; }
+.name-color-rose { --dye: #e0568a; }
+.name-color-moss { --dye: #5aa548; }
+.name-color-lagoon { --dye: #1fa39b; }
+.name-color-sky { --dye: #3f8ce8; }
+.name-color-violet { --dye: #9563e0; }
+.name-color-phoenix-fire, .name-color-foxglove, .name-color-selkie-tide, .name-color-aurora, .name-color-troubadour {
+  color: transparent; background-clip: text; -webkit-background-clip: text;
+  background-image: linear-gradient(90deg, color-mix(in oklab, var(--d1) 82%, var(--text)), color-mix(in oklab, var(--d2) 82%, var(--text)), color-mix(in oklab, var(--d3) 82%, var(--text)));
+}
+.name-color-phoenix-fire { --d1: #f2a31b; --d2: #ea5a24; --d3: #d12c4b; }
+.name-color-foxglove { --d1: #ef8a3c; --d2: #d9568f; --d3: #8e5bd8; }
+.name-color-selkie-tide { --d1: #35b6a4; --d2: #2f93d6; --d3: #6670e0; }
+.name-color-troubadour { --d1: #d8324e; --d2: #eba52e; --d3: #a24fd0; }
+.name-color-aurora { --d1: #3fbf7f; --d2: #3a9fe0; --d3: #b45bdc; }
+[class*="name-glow-"] { --aura: color-mix(in srgb, var(--halo) 60%, transparent); filter: drop-shadow(0 0 5px var(--aura)); }
+.name-glow-candlelight { --halo: #f5b942; }
+.name-glow-moonlight { --halo: #9db8ff; }
+.name-glow-emberheart { --halo: #ff5a36; }
+.name-glow-feywild { --halo: #4fe0a0; }
+.name-glow-limelight { --halo: #d6f24a; }
+.name-glow-heartbeat { --halo: #ff5fa8; animation: name-heartbeat 1.8s ease-in-out infinite; }
+@keyframes name-heartbeat {
+  0%, 45%, 100% { filter: drop-shadow(0 0 2px var(--aura)); }
+  12%, 32% { filter: drop-shadow(0 0 7px var(--halo)); }
+}
+
+/* The DM's frame is a wide scroll: 220 x 136 units, around a 90-unit hole centred at 110, 62. The picture is as big as in any other frame. */
+.chat-avatar-frame.frame-dungeon-master { top: -18.9%; left: -72.2%; width: 244.4%; height: 151.1%; transform: none; }
+.chat-avatar.framed-dungeon-master { width: 52px; height: 52px; margin: 10px 28px 13px; }
+.shop-item .chat-avatar.framed-dungeon-master { width: 58px; height: 58px; margin: 12px 32px 15px; }
+.shop-sample .chat-avatar.framed-dungeon-master { width: 48px; height: 48px; margin: 10px 26px 13px; }
+
+/* In the profile window it keeps clear of the dialog edge and the name. */
+.profile-head .chat-avatar.framed-dungeon-master { width: 124px; height: 124px; margin: 26px 66px 32px; }
+@media (max-width: 480px) { .profile-head .chat-avatar.framed-dungeon-master { width: 88px; height: 88px; margin: 18px 46px 22px; } }
+
+.chat-title { display: block; max-width: 92px; color: var(--text-dim); font: italic 13px/1.15 var(--font-title); text-align: center; text-wrap: balance; overflow-wrap: anywhere; }
+/* A portrait with its owner's title below it. */
+.chat-who { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; }
+button.chat-who { cursor: pointer; }
+button.chat-who:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+/* In chat the title sits above the name instead, so it adds no height to the row. */
+.chat-msg-text .chat-title { max-width: none; margin-bottom: 2px; text-align: left; }
+.chat-msg-text:has(> .chat-title) { padding-top: 5px; }
+
+/* The sender's profile background, behind their messages. The veil keeps words readable on every theme. */
+#session-chats .chat-msg-row.has-backdrop { --veil: var(--surface); background: linear-gradient(90deg, color-mix(in srgb, var(--veil) 78%, transparent), color-mix(in srgb, var(--veil) 84%, transparent) 30%, color-mix(in srgb, var(--veil) 64%, transparent)), var(--backdrop) center / cover !important; }
+#session-chats .chat-msg-row.has-backdrop[data-whisper] { --veil: color-mix(in srgb, var(--purple) 12%, var(--surface)); }
+.has-backdrop .chat-msg-text { text-shadow: 0 0 4px var(--surface), 0 0 2px var(--surface); }
+.has-backdrop .chat-entrance, .has-backdrop .chat-roll-die, .has-backdrop [class*="name-color-"] { text-shadow: none; }
+
+/* Dice skins recolour the d20 drawn by ChatIdentity.dieSvg. */
+.chat-roll-die { display: none; width: 34px; height: 34px; margin-right: 7px; vertical-align: middle; }
+.chat-roll-die[class*="die-skin-"] { display: inline-block; }
+.shop-sample .chat-roll-die { margin: 0 0 0 8px; }
+.chat-roll-die svg, .shop-die svg { display: block; width: 100%; height: 100%; }
+[class*="die-skin-"] { filter: drop-shadow(0 0 3px var(--die-glow)); }
+.die-skin-verdant-dice { --die-face: #1f5a34; --die-edge: #8fd18a; --die-line: #4f9a58; --die-ink: #f3ffe9; --die-glow: transparent; }
+.die-skin-frostglass-dice { --die-face: #cfeaf6; --die-edge: #7fb9d8; --die-line: #a3d1e6; --die-ink: #14394f; --die-glow: transparent; }
+.die-skin-deepwater-dice { --die-face: #0d3b5c; --die-edge: #45c6cf; --die-line: #23788f; --die-ink: #dffcff; --die-glow: #2aa7b8; }
+.die-skin-dragonfire-dice { --die-face: #7c1a12; --die-edge: #ffb03a; --die-line: #e4571e; --die-ink: #fff0c9; --die-glow: #ff6a1f; }
+.die-skin-starfall-dice { --die-face: #1b1440; --die-edge: #cdb7ff; --die-line: #6a55c4; --die-ink: #fff; --die-glow: #a98bff; }
+.die-skin-solid-gold-dice { --die-face: #d9a324; --die-edge: #fff1b0; --die-line: #a87412; --die-ink: #3a2503; --die-glow: #ffd45a; }
+
+.die-skin-virtuoso-dice { --die-face: #6e1230; --die-edge: #f3cf6b; --die-line: #c2496a; --die-ink: #fff3cf; --die-glow: #f0b84a; }
+
+/* ===== Chat Boutique ===== */
+/* The page normally hides sideways overflow, which would stop the counter from sticking. */
+main:has(> #shop.active) { overflow: clip; }
+.shop-counter { position: sticky; z-index: 3; top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 20px; padding: 16px 18px; border: 1px solid var(--gold-dim); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28); }
+.shop-sample { display: flex; align-items: center; gap: 14px; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text-dim); font-size: 15px; }
+.shop-sample .chat-avatar { width: 48px; height: 48px; margin: 8px; }
+.shop-sample .chat-msg-text { padding-top: 0; }
+.shop-purse { color: var(--text-dim); font-size: 13px; text-align: right; }
+.shop-purse strong { display: block; color: var(--gold); font: 600 26px/1.2 var(--font-mono); }
+.shop-action { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 40px; }
+.shop-action p { margin: 0; font-size: 14px; }
+.shop-action p.error { color: var(--rose); }
+.shop-action > div { display: flex; flex: 0 0 auto; gap: 8px; }
+.shop-action .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.shop-cart { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.shop-cart h3 { margin: 0; padding: 0; border: 0; font-size: 18px; white-space: nowrap; }
+.shop-cart ul { display: flex; flex: 1; flex-wrap: wrap; gap: 6px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.shop-cart li { display: flex; align-items: center; gap: 6px; margin: 0; padding-left: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font-size: 13px; }
+.shop-cart li span + span { color: var(--gold); }
+.shop-cart li button { width: 30px; height: 30px; padding: 0; border: 0; background: none; color: var(--text-dim); font-size: 18px; line-height: 1; cursor: pointer; }
+.shop-cart li button:hover { color: var(--rose); }
+.shop-cart p { margin: 0; color: var(--text); white-space: nowrap; }
+.shop-cart p strong { margin-left: 8px; color: var(--gold); }
+.shop-shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.shop-item { display: grid; justify-items: center; align-content: space-between; gap: 8px; min-height: 104px; padding: 14px 10px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.shop-item:hover { border-color: var(--gold-dim); }
+.shop-item:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.shop-item[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.shop-item .chat-name { font-size: 18px; }
+.shop-item .chat-avatar { width: 58px; height: 58px; margin: 12px; }
+.shop-item-title { color: var(--text); font-size: 13px; }
+.shop-item-state { color: var(--text-dim); font-size: 12px; }
+.shop-item-state.worn { color: var(--gold); font-weight: 600; }
+.shop-title-sample { color: var(--text); font: italic 17px/1.25 var(--font-title); text-align: center; }
+.shop-die { width: 52px; height: 52px; }
+.shop-entrance { display: grid; width: 100%; height: 48px; place-items: center; border-radius: 6px; color: #fff; font-size: 15px; background: linear-gradient(110deg, var(--e1), var(--e2)); }
+.entrance-drifting-petals { --e1: #a84f78; --e2: #e89ab8; }
+.entrance-smoke-and-mirrors { --e1: #3b3752; --e2: #837d9e; }
+.entrance-thunderclap { --e1: #1c2c58; --e2: #5f82c9; }
+.entrance-raven-flock { --e1: #14101f; --e2: #4b3f6e; }
+.entrance-arcane-portal { --e1: #3b1a78; --e2: #9a5de0; }
+.entrance-opening-number { --e1: #7c1230; --e2: #d99a2e; }
+.shop-shelf.backgrounds { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
+.shop-backdrop { display: block; width: 100%; aspect-ratio: 16 / 5; border-radius: 5px; object-fit: cover; }
+.shop-sample { flex-wrap: wrap; }
+.shop-sample > .chat-msg-text { flex: 1 1 0; }
+.shop-sample > .shop-backdrop { flex: 1 0 100%; max-height: 110px; }
+.shop-line { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.shop-line h4 { margin: 0; color: var(--text); font: 600 15px var(--font-body); }
+.shop-line > div { display: flex; gap: 8px; margin-top: 8px; }
+.shop-line .shop-line-actions { flex-wrap: wrap; justify-content: space-between; }
+.shop-line-actions [type="submit"] { margin-left: auto; }
+.shop-line p:empty { display: none; }
+.shop-line input { flex: 1; min-width: 0; margin: 0; }
+.shop-line .btn { flex: 0 0 auto; }
+.shop-line p { margin: 6px 0 0; font-size: 13px; }
+@media (max-width: 560px) {
+  .shop-counter { top: 62px; grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .shop-purse { display: flex; align-items: baseline; justify-content: space-between; order: -1; }
+  .shop-purse strong { font-size: 20px; }
+  .shop-sample { padding: 4px 10px; }
+  .shop-cart { flex-wrap: wrap; justify-content: space-between; }
+  .shop-cart ul { order: 1; flex: 1 0 100%; }
+  .shop-action { flex-wrap: wrap; gap: 8px; }
+  .shop-action p { flex: 1 1 100%; }
+  .shop-action > div { flex: 1 1 100%; }
+  .shop-action > div .btn:last-child { flex: 1; }
+  .shop-shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

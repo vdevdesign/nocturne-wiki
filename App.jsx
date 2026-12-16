@@ -126,14 +126,15 @@ const navigationGroups = [
   [null, [['home', 'Home']]],
   ['At the Table', [
     ['characters', 'Players'], ['loot', 'Inventory'],
-    ['quest-board', 'Quest & Rumor Board'], ['summaries', 'Session Summaries']
+    ['quest-board', 'Quest & Rumor Board'], ['summaries', 'Session Summaries'],
+    ['shop', 'Chat Boutique'], ['favours', 'DM Favours']
   ]],
   ['Academy Life', [
     ['common-rooms', 'Common Rooms'], ['games', 'House Games'],
     ['classes', 'Classes'], ['library', 'Library']
   ]],
   ['The Realm', [
-    ['npcs', 'NPCs & Friendship Points'], ['worldbook', 'Worldbook'], ['primer', 'Player Primer']
+    ['market', 'Shops'], ['npcs', 'NPCs & Friendship Points'], ['worldbook', 'Worldbook'], ['primer', 'Player Primer']
   ]]
 ];
 
@@ -149,6 +150,9 @@ const NAV_ICONS = {
   summaries: ['M20.2 12.2a6 6 0 0 0-8.4-8.4L5 10.5V19h8.5Z', 'M16 8 2.5 21.5', 'M17 15H9'],
   'common-rooms': ['M2.5 4.5h19', 'M4.5 4.5V20.5h15V4.5', 'M7.5 20.5V14a4.5 4.5 0 0 1 9 0v6.5', 'M12 20.5c-1.3 0-2.1-.8-2.1-2 0-1.5 1.5-2 2.1-3.8.6 1.8 2.1 2.3 2.1 3.8 0 1.2-.8 2-2.1 2Z'],
   games: ['M12 2.5 20.5 7.3v9.4L12 21.5l-8.5-4.8V7.3Z', 'M12 7.5 16.5 15h-9Z', 'M12 2.5v5M20.5 7.3 16.5 15l4 1.7M3.5 7.3 7.5 15l-4 1.7M7.5 15l4.5 6.5 4.5-6.5'],
+  shop: ['M12 8.5V7a2.2 2.2 0 1 1 2.2-2.2', 'M12 8.5 21 15.5a1.5 1.5 0 0 1-1 2.5H4a1.500 1.500 0 0 1-1-2.5Z', 'M7 21.5h10'],
+  favours: ['M12 3.5 14.5 9l6 .6-4.5 4 1.3 5.900L12 16.4l-5.3 3.1L8 13.6l-4.5-4 6-.6Z'],
+  market: ['M4 9.5 5.5 4h13L20 9.5Z', 'M5.5 12.5V20h13v-7.5', 'M4 9.5a2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0', 'M10 20v-4.5h4V20'],
   classes: ['M2.5 9 12 4.5 21.5 9 12 13.5Z', 'M6.5 11v5c1.5 1.6 3.3 2.4 5.5 2.4s4-.8 5.5-2.4v-5', 'M21.5 9v6.5'],
   npcs: ['M12 20.5 4.2 12.7a5 5 0 0 1 7.1-7.1l.7.7.7-.7a5 5 0 0 1 7.1 7.1Z'],
   worldbook: ['M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20Z', 'M9 4v13.5M15 6.5V20'],
@@ -184,19 +188,24 @@ function renderPage(target, showBack = false) {
   document.getElementById('appMain')?.classList.toggle('library-active', target === 'library');
   window.localStorage.setItem('nocturne-active-page', target);
   document.querySelectorAll('#react-root .navlist button[data-target]').forEach(button => {
-    button.classList.toggle('active', button.dataset.target === target);
-    if (button.dataset.target === target) button.setAttribute('aria-current', 'page');
+    const here = button.dataset.target === target.split(':')[0]; // market:<shop id> is one shop on the Shops page
+    button.classList.toggle('active', here);
+    if (here) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
   document.querySelectorAll('#react-root main section').forEach(section => {
-    section.classList.toggle('active', section.id === target);
+    section.classList.toggle('active', section.id === target.split(':')[0]);
   });
   updateBackButtons(showBack);
   if (target === 'home') window.loadDashboard();
   if (target === 'worldbook') window.loadPlaces?.();
+  if (target === 'characters') window.showPlayerList?.();
   if (target === 'common-rooms') window.loadCommonRoom();
   if (target === 'session-chats' && window.loadSessionChatPage) window.loadSessionChatPage();
   if (target === 'games' && window.refreshGames) window.refreshGames();
+  if (target === 'shop') window.refreshGoldShop?.();
+  if (target === 'favours') window.loadFavours?.();
+  if (target.split(':')[0] === 'market') window.showMarket?.(target.slice(7));
 }
 
 function navigateTo(target, showBack = false) {
@@ -241,7 +250,7 @@ function toggleThemeStudio() {
 
 window.addEventListener('popstate', event => {
   const { nocturnePage, nocturneIndex, nocturneShowBack } = event.state || {};
-  if (typeof nocturnePage !== 'string' || !document.getElementById(nocturnePage)) return;
+  if (typeof nocturnePage !== 'string' || !document.getElementById(nocturnePage.split(':')[0])) return;
   navigationIndex = Number.isInteger(nocturneIndex) ? nocturneIndex : 0;
   renderPage(nocturnePage, nocturneShowBack === true);
 });
@@ -1942,7 +1951,7 @@ function Sidebar() {
 function ContentSections() {
   return h('main', { id: 'appMain', className: 'site-main', style: { display: 'none' } },
     h(HomePage), h(WorldbookPage), h(LibraryPage), h(NpcsPage), h(CharactersPage), h(ClassesPage),
-    h(CommonRoomsPage), h(GamesHub), h(SummariesPage), h(QuestBoardPage), h(LootPage), h(PrimerPage), h(RestrictedPage),
+    h(CommonRoomsPage), h(GamesHub), h(GoldShopPage), h(FavoursPage), h(MarketPage), h(SummariesPage), h(QuestBoardPage), h(LootPage), h(PrimerPage), h(RestrictedPage),
     h(SessionChatsPage), h(ThemeStudio)
   );
 }
@@ -1957,7 +1966,7 @@ function SessionChatsPage() {
       onClick: () => window.navigateBack()
     }, '← Back'),
     h('div', { className: 'chat-page-shell' },
-    h('div', { className: 'chat-header' }, h('div', { className: 'chat-header-left' }, h('button', { className: 'btn btn-sm btn-secondary chat-drawer-toggle', onClick: () => window.toggleChatDrawer(), title: 'Toggle Session List', 'aria-expanded': 'false' }, '☰'), h('h4', { id: 'modalChatTitle' }, 'Session Chat')), h('div', { className: 'chat-header-actions' }, h('span', { id: 'chatStatusBadge', className: 'status-badge' }, 'Locked'), h('button', { className: 'btn btn-sm btn-secondary', 'aria-label': 'Back to previous page', onClick: () => window.closeChatModal() }, '← Back'))),
+    h('div', { className: 'chat-header' }, h('div', { className: 'chat-header-left' }, h('button', { className: 'btn btn-sm btn-secondary chat-drawer-toggle', onClick: () => window.toggleChatDrawer(), title: 'Toggle Session List', 'aria-expanded': 'false' }, '☰'), h('h4', { id: 'modalChatTitle' }, 'Session Chat')), h('div', { className: 'chat-header-actions' }, h('span', { id: 'chatStatusBadge', className: 'status-badge' }, 'Locked'), h('button', { className: 'btn btn-sm btn-secondary', type: 'button', onClick: () => window.ChatStars.open() }, 'Starred'), h('button', { id: 'chatProfileBtn', className: 'btn btn-sm btn-secondary', type: 'button', onClick: () => window.openChatProfile() }, 'Profile'), h('button', { className: 'btn btn-sm btn-secondary', 'aria-label': 'Back to previous page', onClick: () => window.closeChatModal() }, '← Back'))),
     h('div', { id: 'chatDrawerScrim', className: 'chat-drawer-scrim', onClick: () => window.closeChatDrawer() }),
     h('div', { id: 'chatMenuDrawer', className: 'chat-menu-drawer' },
       h('button', { id: 'newSessionChatBtn', className: 'btn btn-sm new-session-btn', type: 'button', onClick: () => window.showNewSessionChatForm(), style: { display: 'none' } }, '＋ New Session'),
@@ -1984,13 +1993,15 @@ function SessionChatsPage() {
         h('div', { className: 'chat-help-panel-header' }, h('strong', null, 'Chat commands'), h('button', { type: 'button', className: 'btn btn-sm btn-secondary', onClick: () => window.toggleChatHelp(false) }, 'Close')),
         h('div', { className: 'chat-command-list' },
           h('p', null, h('code', null, '/help'), ' Open or close this command panel.'),
-          h('p', null, h('code', null, '/whisper PlayerName message'), ' Send a private message to a player.'),
+          h('p', null, h('code', null, '/whisper PlayerName message'), ' Send a private message to a player, or choose them with the whisper button beside the emoji.'),
           h('p', null, h('code', null, '/roll 1d20+5'), ' Roll dice and post the result to chat.'),
-          h('p', null, 'The D20 button rolls a visual d20. Only the person who rolls it sees the animation; everyone sees the result in chat.')
+          h('p', null, h('code', null, 'Shift+Enter'), ' Start a new line.'),
+          h('p', null, 'The D20 button rolls a visual d20. Only the person who rolls it sees the animation; everyone sees the result in chat.'),
+          h('p', null, 'The tankard button spends gold on a round for everyone, with a toast.')
         )
       ),
       h('div', { id: 'chatMessages', className: 'chat-messages' }),
-      h('form', { id: 'chatForm', className: 'chat-form', onSubmit: event => window.handleChatSubmit(event) }, h(ChatGifButton), h('div', { id: 'chatGifPanel', className: 'chat-gif-panel', style: { display: 'none' }, 'aria-label': 'Approved GIFs' }), h(ChatEmojiButton), h('div', { id: 'chatEmojiPanel', className: 'chat-emoji-panel', style: { display: 'none' }, 'aria-label': 'Emoji picker' }), h('input', { id: 'chatInput', className: 'input-control', placeholder: 'Type /help for chat commands...', disabled: true }), h('button', { id: 'chatSendBtn', className: 'btn', type: 'submit', disabled: true }, 'Send'), h('span', { className: 'dice-menu-anchor' }, h('button', { id: 'diceRollBtn', className: 'btn dice-roll-button', type: 'button', title: 'Open dice roller', disabled: true }, 'Roll dice'), h('span', { id: 'diceRollMenu', className: 'dice-roll-menu', style: { display: 'none' } }, h('span', { className: 'dice-menu-title' }, 'Roll dice'), h('label', null, 'Number of dice', h('input', { id: 'diceCountInput', className: 'input-field', type: 'number', min: 1, max: 100, defaultValue: 1 })), h('label', null, 'Dice type', h('select', { id: 'diceTypeInput', className: 'input-field', defaultValue: '20' }, h('option', { value: '4' }, 'd4'), h('option', { value: '6' }, 'd6'), h('option', { value: '8' }, 'd8'), h('option', { value: '10' }, 'd10'), h('option', { value: '12' }, 'd12'), h('option', { value: '20' }, 'd20'), h('option', { value: '100' }, 'd100'))), h('label', null, 'Modifier', h('input', { id: 'diceModifierInput', className: 'input-field', type: 'number', defaultValue: 0 })), h('button', { id: 'rollConfiguredDiceBtn', className: 'btn', type: 'button' }, 'Roll')))),
+      h('form', { id: 'chatForm', className: 'chat-form', onSubmit: event => window.handleChatSubmit(event) }, h(ChatGifButton), h('div', { id: 'chatGifPanel', className: 'chat-gif-panel', style: { display: 'none' }, 'aria-label': 'Approved GIFs' }), h(ChatEmojiButton), h('div', { id: 'chatEmojiPanel', className: 'chat-emoji-panel', style: { display: 'none' }, 'aria-label': 'Emoji picker' }), h(ChatWhisperButton), h(ChatRoundButton), h(ChatComposer), h('button', { id: 'chatSendBtn', className: 'btn', type: 'submit', disabled: true }, 'Send'), h('span', { className: 'dice-menu-anchor' }, h('button', { id: 'diceRollBtn', className: 'btn dice-roll-button', type: 'button', title: 'Open dice roller', disabled: true }, 'Roll dice'), h('span', { id: 'diceRollMenu', className: 'dice-roll-menu', style: { display: 'none' } }, h('span', { className: 'dice-menu-title' }, 'Roll dice'), h('label', null, 'Number of dice', h('input', { id: 'diceCountInput', className: 'input-field', type: 'number', min: 1, max: 100, defaultValue: 1 })), h('label', null, 'Dice type', h('select', { id: 'diceTypeInput', className: 'input-field', defaultValue: '20' }, h('option', { value: '4' }, 'd4'), h('option', { value: '6' }, 'd6'), h('option', { value: '8' }, 'd8'), h('option', { value: '10' }, 'd10'), h('option', { value: '12' }, 'd12'), h('option', { value: '20' }, 'd20'), h('option', { value: '100' }, 'd100'))), h('label', null, 'Modifier', h('input', { id: 'diceModifierInput', className: 'input-field', type: 'number', defaultValue: 0 })), h('button', { id: 'rollConfiguredDiceBtn', className: 'btn', type: 'button' }, 'Roll')))),
       h('p', { className: 'chat-help' }, 'Type ', h('code', null, '/help'), ' for commands. Whispers show the sender and intended recipient.')
     )
     )
@@ -2060,7 +2071,11 @@ function App() {
     ),
     h(Sidebar),
     h(ContentSections),
-    h(RuneDuelRequestPopup)
+    h(TopBar),
+    h(RuneDuelRequestPopup),
+    h(MiniProfile),
+    h(ChatProfileDialog),
+    h(StarredMessagesDialog)
   );
 }
 

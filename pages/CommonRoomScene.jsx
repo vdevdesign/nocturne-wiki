@@ -6,16 +6,24 @@ const commonRoomLevels = [
   { level: 3, points: 120, name: 'The Pride of the House' }
 ];
 
+// `projects` places what the house has paid for: garden [left, top, width], cat as a hotspot, and each
+// candle as [centre, top, height].
 // Hotspots are percentages of the painting: [left, top, width, height]. Pets appear from level 2.
+// `props` are pictures laid over the painting: [centre, base, width]. Phoenix's table is painted with cards and coins.
 // `shelf` lists where each earned trophy stands: [centre, base, height]. The shelves are painted empty.
 const commonRoomScenes = {
   Phoenix: {
     prop: { label: 'Ember Brazier', game: 'phoenix' },
     pet: { 2: ['Phoenix Chick', [21, 76, 11, 14]], 3: ['Young Phoenix', [19, 63, 15, 27]] },
     spots: {
-      fire: [4, 36, 15, 31], board: [23, 42, 11, 24], window: [38, 7, 24, 47], table: [35, 63, 29.5, 21],
-      shelf: [77, 11, 11, 54], globe: [88.5, 31, 11.5, 31], prop: [0, 65, 11, 32]
+      fire: [4, 36, 15, 31], board: [23, 42, 11, 24], window: [38, 7, 24, 47], table: [41, 63.5, 17.5, 8.5], cards: [37.5, 70, 9, 7], coins: [51.5, 70, 9, 6], book: [60, 55, 6, 11],
+      shelf: [77, 11, 11, 54], globe: [88.5, 31, 11.5, 31], prop: [0, 65, 11, 32], cauldron: [86.5, 72, 13.5, 26]
     },
+    projects: {
+      garden: [41, 38.5, 18], cat: [42, 79, 8.6, 18],
+      candles: [[30, 23, 11], [34.5, 12, 9], [64.5, 14, 10], [69.5, 45, 11], [23, 8, 9], [75, 3, 9], [50, 32, 8]]
+    },
+    props: { 'cursed-storybook': [63, 65.2, 4.2] },
     shelf: [[81.9, 31.0, 5.7], [85.1, 29.9, 5.7], [81.9, 40.6, 6.3], [85.1, 39.7, 6.3], [81.9, 51.0, 6.7], [85.1, 51.0, 6.7], [81.9, 59.3, 5.6], [85.1, 59.9, 5.6]],
     unlocks: {
       1: ['A roaring hearth, good chairs, and a game table'],
@@ -31,9 +39,14 @@ const commonRoomScenes = {
     prop: { label: 'Riddle Lantern', game: 'fox' },
     pet: { 2: ['Fox Cub', [11, 69, 11, 11]], 3: ['Fox Cub', [11, 69, 11, 11]] },
     spots: {
-      fire: [0, 47, 14, 26], board: [23, 36, 10.5, 24], window: [37, 18, 28, 43], table: [39, 65, 25, 21],
-      shelf: [75.5, 23, 13, 48], globe: [88.5, 31, 11.5, 48], prop: [0, 70, 11, 30]
+      fire: [0, 47, 14, 26], board: [23, 36, 10.5, 24], window: [37, 18, 28, 43], table: [45, 64, 13, 7.5], cards: [41, 69, 8, 7], coins: [50, 71.5, 7, 5], book: [59.5, 56, 6, 11],
+      shelf: [75.5, 23, 13, 48], globe: [88.5, 31, 11.5, 48], prop: [0, 70, 11, 30], cauldron: [84.5, 72, 13.5, 26]
     },
+    projects: {
+      garden: [42.5, 44, 17], cat: [46, 79.5, 8.6, 18],
+      candles: [[29, 26, 11], [33.5, 39, 10], [66.5, 37, 11], [72.5, 31, 10], [19.5, 39, 9], [85.5, 27, 10], [50, 31, 8]]
+    },
+    props: { 'cursed-storybook': [62.4, 66.8, 4.2], 'rune-cards': [45, 74.4, 6.2], coins: [53.6, 75.6, 4.8] },
     shelf: [[78.8, 39.4, 6.3], [81.7, 39.4, 6.3], [84.6, 39.4, 6.3], [78.8, 47.8, 6.3], [81.7, 47.8, 6.3], [84.6, 47.8, 6.3], [78.8, 56.1, 6.3], [81.7, 56.1, 6.3], [84.6, 56.1, 6.3]],
     unlocks: {
       1: ['Lantern light, deep chairs, and a game table'],
@@ -49,9 +62,14 @@ const commonRoomScenes = {
     prop: { label: 'Tidepool', game: 'selkie' },
     pet: { 2: ['Seal Pup', [31, 74, 12, 15]], 3: ['Seal Pups', [31, 74, 18, 18]] },
     spots: {
-      fire: [3, 44, 13, 22], board: [24, 39, 10.5, 24], window: [37, 3, 26, 51], table: [39, 63, 28, 21],
-      shelf: [80, 12, 10, 57], globe: [90, 29, 10, 30], prop: [0, 74, 30, 26]
+      fire: [3, 44, 13, 22], board: [24, 39, 10.5, 24], window: [37, 3, 26, 51], table: [45, 62.5, 14, 8.5], cards: [41, 69.5, 8, 6], coins: [51.5, 71, 7, 5], book: [66.5, 55, 6, 11],
+      shelf: [80, 12, 10, 57], globe: [90, 29, 10, 30], prop: [0, 74, 30, 26], cauldron: [86, 72, 13.5, 26]
     },
+    projects: {
+      garden: [41, 37.5, 18], cat: [78, 74, 8.6, 18],
+      candles: [[21, 11, 10], [35, 29, 9], [64.5, 32, 10], [66.5, 47, 10], [77, 10, 9], [88.5, 12, 11], [50, 29, 8]]
+    },
+    props: { 'cursed-storybook': [69.4, 65.4, 4.2], 'rune-cards': [45.4, 74, 6.2], coins: [55, 74.6, 4.8] },
     shelf: [[84.2, 32.8, 5.9], [87.2, 32.6, 5.9], [84.1, 42.6, 6.9], [87.3, 42.5, 6.9], [84.1, 52.1, 6.9], [87.3, 52.1, 6.9], [84.1, 61.9, 7.0], [87.3, 62.0, 7.0]],
     unlocks: {
       1: ['A sea-blue hearth, a tidepool, and a game table'],
@@ -65,12 +83,6 @@ const commonRoomScenes = {
   }
 };
 
-const commonRoomGames = [
-  { id: 'phoenix', house: 'Phoenix', note: 'Memory' },
-  { id: 'fox', house: 'Fox', note: 'Riddles' },
-  { id: 'selkie', house: 'Selkie', note: 'Matching' }
-];
-
 const commonRoomTrophyKinds = {
   event: 'House event won',
   star: 'Constellation',
@@ -79,6 +91,8 @@ const commonRoomTrophyKinds = {
 
 const commonRoomHouseKeys = ['phoenix', 'fox', 'selkie'];
 const commonRoomTitle = key => key ? `House ${key[0].toUpperCase()}${key.slice(1)}` : '';
+
+const commonRoomTrophyCount = trophies => trophies.length ? `${trophies.length} ${trophies.length === 1 ? 'trophy' : 'trophies'}` : 'No trophies yet';
 
 function commonRoomLevelFor(points) {
   return commonRoomLevels.filter(entry => points >= entry.points).pop() || commonRoomLevels[0];
@@ -172,6 +186,7 @@ function useCommonRoomData(house, offline) {
 
 function CommonRoomNotices({ houseKey, dm, offline, store }) {
   const [body, setBody] = React.useState('');
+  const [signature, setSignature] = React.useState('');
   const [pinned, setPinned] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState('');
@@ -193,11 +208,18 @@ function CommonRoomNotices({ houseKey, dm, offline, store }) {
     event.preventDefault();
     const text = body.trim();
     if (!text) return;
+    // Only sent when a DM fills it in; the database signs every other note itself.
+    const name = dm ? signature.trim() : '';
     const done = await run(
-      () => sb.from('common_room_notes').insert({ house: houseKey, body: text, pinned: dm && pinned }),
-      previous => ({ ...previous, notes: [{ id: `dev-${Date.now()}`, house: houseKey, body: text, pinned: dm && pinned, author_id: 'dev-user', author_name: 'The Academy', created_at: new Date().toISOString() }, ...previous.notes] })
+      async () => {
+        const result = await sb.from('common_room_notes').insert({ house: houseKey, body: text, pinned: dm && pinned, ...(name ? { author_name: name } : {}) });
+        return name && result.error?.code === '42501'
+          ? { error: { message: 'Signing as a character is not set up yet. Run the latest supabase-common-rooms.sql in the Supabase SQL editor, or clear the name to post as The Academy.' } }
+          : result;
+      },
+      previous => ({ ...previous, notes: [{ id: `dev-${Date.now()}`, house: houseKey, body: text, pinned: dm && pinned, author_id: 'dev-user', author_name: name || 'The Academy', created_at: new Date().toISOString() }, ...previous.notes] })
     );
-    if (done) { setBody(''); setPinned(false); }
+    if (done) { setBody(''); setSignature(''); setPinned(false); }
   }
 
   const notes = [...data.notes].sort((a, b) => Number(b.pinned) - Number(a.pinned));
@@ -210,7 +232,7 @@ function CommonRoomNotices({ houseKey, dm, offline, store }) {
         {notes.map(note => (
           <article className={`cr-note${note.pinned ? ' pinned' : ''}`} key={note.id}>
             {note.pinned ? <span className="cr-note-seal">Pinned</span> : null}
-            <p>{note.body}</p>
+            <Markdown text={note.body} />
             <footer>
               <span>{note.author_name || 'A housemate'}<small>{new Date(note.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</small></span>
               <span className="cr-note-actions">
@@ -234,10 +256,11 @@ function CommonRoomNotices({ houseKey, dm, offline, store }) {
       {!problem ? (
         <form className="cr-form" onSubmit={post}>
           <label htmlFor="cr-note-body">{dm ? 'Post a rumour or secret for this house' : 'Leave a note, in character'}</label>
-          <textarea id="cr-note-body" rows="3" maxLength="400" value={body} onChange={event => setBody(event.target.value)} />
+          <RichText compact id="cr-note-body" rows={3} maxLength={400} label="Note" value={body} onChange={setBody} />
+          {dm ? <label htmlFor="cr-note-signature">Character name (optional)</label> : null}
+          {dm ? <input id="cr-note-signature" type="text" maxLength="60" autoComplete="off" placeholder="Leave blank to sign as The Academy" value={signature} onChange={event => setSignature(event.target.value)} /> : null}
           <div className="cr-form-row">
             {dm ? <label className="cr-check"><input type="checkbox" checked={pinned} onChange={event => setPinned(event.target.checked)} /> Pin to the top</label> : <span className="cr-hint">Signed with your character’s name</span>}
-            <span className="cr-hint">{body.length}/400</span>
             <button className="cr-button" type="submit" disabled={busy || !body.trim()}>{busy ? 'Working...' : 'Post note'}</button>
           </div>
         </form>
@@ -312,14 +335,14 @@ function CommonRoomEvent({ houseKey, dm, offline, store }) {
           <article className="cr-event">
             <span className="cr-event-points">{open.points} house points</span>
             <h4>{open.title}</h4>
-            <p>{open.prompt}</p>
+            <Markdown text={open.prompt} />
           </article>
           {houses.map(key => {
             const entries = data.entries.filter(entry => entry.house === key);
             return (
               <div className="cr-answers" key={key}>
                 <h5>{dm ? commonRoomTitle(key) : 'What your house has so far'}</h5>
-                {entries.map(entry => <p key={entry.author_id}><strong>{entry.author_name}</strong>{entry.body}</p>)}
+                {entries.map(entry => <div className="cr-answer" key={entry.author_id}><strong>{entry.author_name}</strong><Markdown text={entry.body} /></div>)}
                 {!entries.length ? <p className="cr-empty">No answers yet.</p> : null}
                 {dm ? <button className="cr-button" type="button" disabled={busy} onClick={() => closeEvent(key)}>Name {commonRoomTitle(key)} the winner</button> : null}
               </div>
@@ -340,10 +363,10 @@ function CommonRoomEvent({ houseKey, dm, offline, store }) {
               );
             }}>
               <label htmlFor="cr-answer">{mine ? 'Change your answer' : 'Add your answer'}</label>
-              <textarea id="cr-answer" rows="4" maxLength="1000" value={answer} onChange={event => setAnswer(event.target.value)} />
+              <RichText compact id="cr-answer" rows={4} maxLength={1000} label="Your answer" value={answer} onChange={setAnswer} />
               <div className="cr-form-row">
-                <span className="cr-hint">Only your house and the DM can see this. {answer.length}/1000</span>
-                <button className="cr-button" type="submit" disabled={busy || !answer.trim()}>{busy ? 'Saving...' : 'Save answer'}</button>
+                <span className="cr-hint">Only your house and the DM can see this.</span>
+                <button className="cr-button" type="submit" disabled={busy || !answer.trim() || answer.length > 1000}>{busy ? 'Saving...' : 'Save answer'}</button>
               </div>
             </form>
           )}
@@ -362,12 +385,12 @@ function CommonRoomEvent({ houseKey, dm, offline, store }) {
         }}>
           <p className="cr-hint">Post one prompt or mystery for all three houses. Each house answers in private, and you choose the winner.</p>
           <label htmlFor="cr-event-title">Event title</label>
-          <input id="cr-event-title" type="text" maxLength="120" required value={draft.title} onChange={event => setDraft({ ...draft, title: event.target.value })} />
+          <input id="cr-event-title" type="text" maxLength="120" required value={draft.title} onChange={event => { const title = event.target.value; setDraft(now => ({ ...now, title })); }} />
           <label htmlFor="cr-event-prompt">Prompt or mystery</label>
-          <textarea id="cr-event-prompt" rows="5" maxLength="2000" required value={draft.prompt} onChange={event => setDraft({ ...draft, prompt: event.target.value })} />
+          <RichText compact id="cr-event-prompt" rows={5} maxLength={2000} label="Prompt or mystery" value={draft.prompt} onChange={prompt => setDraft(now => ({ ...now, prompt }))} />
           <label htmlFor="cr-event-points">Points for the winning house (1 to 50)</label>
-          <input id="cr-event-points" type="number" min="1" max="50" required value={draft.points} onChange={event => setDraft({ ...draft, points: event.target.value })} />
-          <div className="cr-form-row"><button className="cr-button" type="submit" disabled={busy}>{busy ? 'Posting...' : 'Post the event'}</button></div>
+          <input id="cr-event-points" type="number" min="1" max="50" required value={draft.points} onChange={event => { const points = event.target.value; setDraft(now => ({ ...now, points })); }} />
+          <div className="cr-form-row"><button className="cr-button" type="submit" disabled={busy || !draft.prompt.trim() || draft.prompt.length > 2000}>{busy ? 'Posting...' : 'Post the event'}</button></div>
         </form>
       ) : <p className="cr-empty">{data.ready ? 'No event is running. Watch this board for the next one.' : 'Reading the board...'}</p>}
       {past.length ? (
@@ -380,7 +403,7 @@ function CommonRoomEvent({ houseKey, dm, offline, store }) {
   );
 }
 
-function CommonRoomTrophies({ house, data, problem }) {
+function CommonRoomTrophies({ house, data, problem, visiting }) {
   const { points, trophies } = data;
   const current = commonRoomLevelFor(points);
   const next = commonRoomLevels.find(entry => entry.points > points);
@@ -397,12 +420,12 @@ function CommonRoomTrophies({ house, data, problem }) {
             </li>
           ))}
         </ul>
-      ) : !problem ? <p className="cr-empty">{data.ready ? 'The shelf is empty. Your first trophy will stand here for everyone in the house to see.' : 'Dusting the shelf...'}</p> : null}
+      ) : !problem ? <p className="cr-empty">{data.ready ? visiting ? `House ${house} has no trophies on show yet.` : 'The shelf is empty. Your first trophy will stand here for every house to admire.' : 'Dusting the shelf...'}</p> : null}
       <p className="cr-hint">Earn a star by completing the weekly constellation, a laurel by winning a house event, and a cup for the first tournament win and every fifth win.</p>
-      <h4 className="cr-subheading">How your room grows</h4>
+      <h4 className="cr-subheading">{visiting ? `How House ${house}’s room grows` : 'How your room grows'}</h4>
       <div className="cr-growth">
         <strong>{points} house points</strong>
-        <span>{next ? `${next.points - points} more to reach level ${next.level}` : 'Your room is fully grown'}</span>
+        <span>{next ? `${next.points - points} more to reach level ${next.level}` : visiting ? 'This room is fully grown' : 'Your room is fully grown'}</span>
         <div className="cr-bar" role="progressbar" aria-label="Progress to the next room level" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(progress)}><i style={{ width: `${progress}%` }} /></div>
       </div>
       {commonRoomLevels.map(entry => {
@@ -421,11 +444,76 @@ function CommonRoomTrophies({ house, data, problem }) {
   );
 }
 
-// `games` maps a game id to its element; `constellation` stays mounted so its live stars are kept.
-function CommonRoomScene({ house, details, dm, offline, playerName, games, gameNames, constellation }) {
+// The doors to the other houses: how grown each room is, what it has won, and the game only it keeps.
+function CommonRoomDoors({ house, houses, homeHouse, offline, onVisit }) {
+  const [rooms, setRooms] = React.useState({});
+  const [problem, setProblem] = React.useState('');
+  const others = Object.keys(houses).filter(name => name !== house);
+
+  React.useEffect(() => {
+    let active = true;
+    if (offline) {
+      setRooms(Object.fromEntries(others.map(name => [name, commonRoomSample(name.toLowerCase())])));
+      return undefined;
+    }
+    Promise.all([
+      sb.from('house_points').select('house, points'),
+      ...others.map(name => sb.rpc('house_trophies', { p_house: name.toLowerCase() }))
+    ]).then(([points, ...trophies]) => {
+      if (!active) return;
+      const error = points.error || trophies.find(result => result.error)?.error;
+      if (error) setProblem(`The other rooms could not be checked: ${error.message}`);
+      else setRooms(Object.fromEntries(others.map((name, index) => [name, {
+        points: points.data.find(row => row.house === name.toLowerCase())?.points || 0,
+        trophies: trophies[index].data || []
+      }])));
+    });
+    return () => { active = false; };
+  }, [house, offline]);
+
+  return (
+    <div>
+      <p className="cr-hint">Each house keeps one game of its own. Visit a room to play it, see how far the room has grown, and admire its trophies.</p>
+      {problem ? <p className="cr-error" role="alert">{problem}</p> : null}
+      <div className="cr-doors">
+        {others.map(name => {
+          const room = rooms[name];
+          const level = commonRoomLevelFor(room?.points || 0);
+          const key = name.toLowerCase();
+          return (
+            <article className={`cr-door cr-door-${key}`} key={name}>
+              {room ? <img className="cr-door-view" src={`assets/common-rooms/${key}-${level.level}.jpg`} alt="" /> : <div className="cr-door-view" />}
+              <div className="cr-door-text">
+                <h4>{houses[name].room}</h4>
+                <p>{room ? `House ${name}, room level ${level.level}, ${room.points} points` : problem ? `House ${name}` : 'Peeking through the door...'}</p>
+                {room ? (
+                  <p className="cr-door-trophies">
+                    {room.trophies.slice(-6).map((trophy, index) => <img key={index} src={`assets/common-rooms/trophy-${trophy.kind}.png`} alt="" title={trophy.title} />)}
+                    <span>{commonRoomTrophyCount(room.trophies)}</span>
+                  </p>
+                ) : null}
+                <p><strong>{houses[name].game}</strong>{houses[name].gameDescription}</p>
+                <button className="cr-button" type="button" onClick={() => onVisit(name)}>{name === homeHouse ? 'Return to your room' : `Visit House ${name}`}</button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// `homeHouse` is the player's own house (null for a DM, who is at home everywhere). In any other room they are
+// a guest: they can look around, see the trophies and play, but the notes, stars and gold stay private.
+// `game` is this house's own minigame; `constellation` stays mounted so its live stars are kept.
+function CommonRoomScene({ house, houses, homeHouse, onVisit, details, dm, offline, playerName, game, gameName, constellation }) {
   const houseKey = house.toLowerCase();
   const scene = commonRoomScenes[house];
+  const visiting = !dm && homeHouse !== house;
   const store = useCommonRoomData(house, offline);
+  const projects = window.useHouseProjects(houseKey, offline);
+  const [guestProjects, setGuestProjects] = React.useState([]);
+  const built = id => visiting ? guestProjects.includes(id) : projects.projects.some(project => project.id === id && project.done);
   const { data } = store;
   const [panel, setPanel] = React.useState(null);
   const [tab, setTab] = React.useState('notices');
@@ -440,7 +528,17 @@ function CommonRoomScene({ house, details, dm, offline, playerName, games, gameN
   const [seen, setSeen] = React.useState(() => window.localStorage.getItem(seenKey) || '');
 
   const fresh = item => !seen || new Date(item.created_at) > new Date(seen);
-  const unread = data.notes.filter(note => note.author_id !== window.currentUserId && fresh(note)).length + (!dm && openEvent && fresh(openEvent) ? 1 : 0);
+  const unread = visiting ? 0 : data.notes.filter(note => note.author_id !== window.currentUserId && fresh(note)).length + (!dm && openEvent && fresh(openEvent) ? 1 : 0);
+
+  // Guests may only learn which projects are finished, not who paid for them.
+  React.useEffect(() => {
+    if (!visiting || offline) return undefined;
+    let active = true;
+    sb.rpc('finished_house_projects', { p_house: houseKey }).then(({ data: finished }) => {
+      if (active) setGuestProjects(finished || []);
+    });
+    return () => { active = false; };
+  }, [visiting, offline, houseKey]);
 
   // Reading the board marks everything currently on it as seen.
   React.useEffect(() => {
@@ -471,6 +569,12 @@ function CommonRoomScene({ house, details, dm, offline, playerName, games, gameN
     setPanel('board');
   }
 
+  // These games live on the House Games page, so a saved match is only ever open in one place.
+  function openHouseGame(game) {
+    window.dispatchEvent(new CustomEvent('nocturne-open-game', { detail: { scene: game, from: 'common-rooms' } }));
+    window.navigateTo('games');
+  }
+
   function say(speaker, lines) {
     visits.current += 1;
     setLine({ speaker, text: lines[visits.current % lines.length], key: visits.current });
@@ -480,18 +584,28 @@ function CommonRoomScene({ house, details, dm, offline, playerName, games, gameN
   const preview = place => ({ onMouseEnter: () => setHint(place), onMouseLeave: () => setHint(null), onFocus: () => setHint(place), onBlur: () => setHint(null) });
   const [petName, petSpot] = scene.pet[level] || [];
   const places = [
-    { id: 'board', label: 'Noticeboard', hint: 'house notes and the weekly event', badge: unread, act: () => openBoard('notices') },
-    { id: 'table', label: 'Game Table', hint: 'play any of the three house games', act: () => setPanel('games') },
-    { id: 'globe', label: 'Star Globe', hint: 'the Shared Constellation', act: () => setPanel('stars') },
-    { id: 'shelf', label: 'Trophy Shelf', hint: 'your trophies and how the room grows', act: () => setPanel('trophies') },
-    { id: 'prop', label: scene.prop.label, hint: `play ${gameNames[scene.prop.game]}`, act: () => setPanel(scene.prop.game) },
+    { id: 'board', label: 'Noticeboard', hint: visiting ? 'private to this house' : 'house notes and the weekly event', badge: unread, act: () => visiting
+      ? say('The Noticeboard', [`Every note turns itself over as you lean in. Only House ${house} may read these.`])
+      : openBoard('notices') },
+    { id: 'table', label: 'Dragonchess', hint: 'sit down at the game table', act: () => openHouseGame('dragonchess') },
+    { id: 'cards', label: 'Rune Duel', hint: 'pick up the rune cards and challenge a rival house', act: () => openHouseGame('rune_duel') },
+    { id: 'coins', label: 'Fortune’s Coin', hint: 'wager some gold on heads or tails', act: () => openHouseGame('fortune') },
+    { id: 'book', label: 'Cursed Storybook', hint: 'open Five Nights at Ashborn’s, if you dare', act: () => openHouseGame('ashborn') },
+    { id: 'cauldron', label: 'Cauldron', hint: 'mix something in the Potion Workshop', act: () => openHouseGame('potions') },
+    { id: 'globe', label: 'Star Globe', hint: visiting ? 'watch this house’s stars turn' : 'the Shared Constellation', act: () => visiting
+      ? say('The Star Globe', [`The stars drift away from your fingers. Only House ${house} can add to this constellation.`])
+      : setPanel('stars') },
+    { id: 'shelf', label: 'Trophy Shelf', hint: visiting ? `what House ${house} has won, and how the room grows` : 'your trophies and how the room grows', act: () => setPanel('trophies') },
+    { id: 'prop', label: scene.prop.label, hint: `play ${gameName}`, act: () => setPanel(scene.prop.game) },
     { id: 'fire', label: 'Hearth', hint: 'warm your hands and recall the house motto', act: () => say('The Hearth', [`“${details.motto}.” ${details.translation}.`, details.virtue]) },
     { id: 'window', label: 'Window', hint: 'look outside', act: () => say('The Window', scene.lines.window) },
-    ...(petName ? [{ id: 'pet', label: petName, hint: 'say hello', act: () => say(petName, scene.lines.pet) }] : [])
+    ...(petName ? [{ id: 'pet', label: petName, hint: 'say hello', act: () => say(petName, scene.lines.pet) }] : []),
+    ...(built('cat') ? [{ id: 'cat', label: 'House Cat', hint: 'risk a hand', act: () => say('The House Cat', ['It considers you for a long moment, then pushes a quill off the table.', 'A slow blink. This is the highest honour available.', 'It has already had dinner. It would like you to know that it has not.']) }] : []),
+    ...(visiting ? [] : [{ id: 'projects', label: 'House Projects', hint: 'pool gold for something new in this room', act: () => setPanel('projects') }])
   ];
 
-  const titles = { board: 'The Noticeboard', games: 'The Game Table', stars: 'Shared Constellation', trophies: 'The Trophy Shelf', ...gameNames };
-  const welcome = dm ? 'You are visiting as the DM. Choose a place in the room.' : `Welcome back${playerName ? `, ${playerName}` : ''}. Where would you like to go?`;
+  const titles = { board: 'The Noticeboard', stars: 'Shared Constellation', trophies: 'The Trophy Shelf', projects: 'House Projects', doors: 'Visit Another Common Room', [scene.prop.game]: gameName };
+  const welcome = visiting ? `You are a guest of House ${house}. Admire the trophy shelf, or try ${gameName}.` : dm ? 'You are visiting as the DM. Choose a place in the room.' : `Welcome back${playerName ? `, ${playerName}` : ''}. Where would you like to go?`;
 
   return (
     <div className={`cr-root cr-${houseKey}`}>
@@ -502,10 +616,18 @@ function CommonRoomScene({ house, details, dm, offline, playerName, games, gameN
               const [left, bottom, height] = scene.shelf[index];
               return <img key={index} className="cr-trophy" src={`assets/common-rooms/trophy-${trophy.kind}.png`} alt="" style={{ left: `${left}%`, bottom: `${100 - bottom}%`, height: `${height}%` }} />;
             })}
+            {built('garden') ? <img className="cr-project" src={`assets/common-rooms/project-garden-${houseKey}.png`} alt="" style={{ left: `${scene.projects.garden[0]}%`, top: `${scene.projects.garden[1]}%`, width: `${scene.projects.garden[2]}%` }} /> : null}
+            {built('cat') ? <img className="cr-project" src={`assets/common-rooms/project-cat-${houseKey}.png`} alt="" style={{ left: `${scene.projects.cat[0]}%`, top: `${scene.projects.cat[1]}%`, width: `${scene.projects.cat[2]}%` }} /> : null}
+            {built('candles') ? scene.projects.candles.map(([left, top, height], index) => <img key={index} className="cr-project cr-candle" src={`assets/common-rooms/project-candles-${houseKey}.png`} alt="" style={{ left: `${left}%`, top: `${top}%`, height: `${height}%`, animationDelay: `${-index * 1.3}s` }} />) : null}
+            {Object.entries(scene.props).map(([name, [centre, base, width]]) => (
+              <img key={name} className="cr-prop" src={`assets/common-rooms/${name}.svg`} alt="" style={{ left: `${centre}%`, bottom: `${100 - base}%`, width: `${width}%` }} />
+            ))}
+            {/* The cauldron is its own picture laid over the painting, standing inside its hotspot. */}
+            <img className="cr-cauldron" src={`assets/common-rooms/cauldron-${houseKey}.png`} alt="" style={{ left: `${scene.spots.cauldron[0]}%`, top: `${scene.spots.cauldron[1]}%`, width: `${scene.spots.cauldron[2]}%` }} />
             <span className="cr-firelight" aria-hidden="true" style={{ left: `${scene.spots.fire[0] - 8}%`, top: `${scene.spots.fire[1] - 12}%` }} />
             <span className="cr-motes" aria-hidden="true">{Array.from({ length: 14 }, (_, index) => <i key={index} style={{ left: `${(index * 37) % 97}%`, animationDelay: `${-(index * 1.7)}s`, animationDuration: `${11 + (index % 5) * 2}s` }} />)}</span>
-            {places.map(place => {
-              const [left, top, width, height] = place.id === 'pet' ? petSpot : scene.spots[place.id];
+            {places.filter(place => place.id !== 'projects').map(place => {
+              const [left, top, width, height] = place.id === 'pet' ? petSpot : place.id === 'cat' ? scene.projects.cat : scene.spots[place.id];
               const centre = left + width / 2;
               const edge = centre > 84 ? ' label-left' : centre < 16 ? ' label-right' : '';
               return (
@@ -518,9 +640,9 @@ function CommonRoomScene({ house, details, dm, offline, playerName, games, gameN
           </div>
         <div className="cr-nameplate">
           <img src={details.crest} alt="" />
-          <span><strong>{details.room}</strong><small>House {house} · Room level {level}</small></span>
+          <span><strong>{details.room}</strong><small>House {house} · Room level {level}{visiting && data.ready ? ` · ${commonRoomTrophyCount(data.trophies)}` : ''}</small></span>
         </div>
-        {openEvent ? <button className="cr-plaque" type="button" onClick={() => openBoard('event')}><small>House event · {openEvent.points} points</small><strong>{openEvent.title}</strong></button> : null}
+        {openEvent && !visiting ? <button className="cr-plaque" type="button" onClick={() => openBoard('event')}><small>House event · {openEvent.points} points</small><strong>{openEvent.title}</strong></button> : null}
       </div>
 
       <div className="cr-console">
@@ -537,6 +659,10 @@ function CommonRoomScene({ house, details, dm, offline, playerName, games, gameN
               <span>{place.label}</span>{place.badge ? <small>{place.badge} new</small> : null}
             </button>
           ))}
+          <div className="cr-menu-doors">
+            {visiting ? <button type="button" onClick={() => onVisit(homeHouse)}>Return to your common room</button> : null}
+            <button className={visiting ? 'quiet' : ''} type="button" onClick={() => setPanel('doors')}>Visit another common room</button>
+          </div>
         </nav>
       </div>
 
@@ -552,11 +678,11 @@ function CommonRoomScene({ house, details, dm, offline, playerName, games, gameN
       <dialog className="cr-window" ref={dialogRef} aria-labelledby="cr-window-title" onClose={() => setPanel(null)} onMouseDown={event => { if (event.target === event.currentTarget) setPanel(null); }}>
         <div className="cr-window-frame">
           <header>
-            {gameNames[panel] ? <button className="cr-back" type="button" onClick={() => setPanel('games')}>All games</button> : null}
             <h3 id="cr-window-title">{titles[panel] || details.room}</h3>
             <button className="cr-close" type="button" aria-label="Close" onClick={() => setPanel(null)}>×</button>
           </header>
           <div className="cr-window-body">
+            {panel === 'doors' ? <CommonRoomDoors house={house} houses={houses} homeHouse={homeHouse} offline={offline} onVisit={onVisit} /> : null}
             <div hidden={panel !== 'board'}>
               <div className="cr-tabs" role="group" aria-label="Noticeboard sections">
                 <button type="button" aria-pressed={tab === 'notices'} onClick={() => setTab('notices')}>Notices</button>
@@ -565,21 +691,10 @@ function CommonRoomScene({ house, details, dm, offline, playerName, games, gameN
               <div hidden={tab !== 'notices'}><CommonRoomNotices houseKey={houseKey} dm={dm} offline={offline} store={store} /></div>
               <div hidden={tab !== 'event'}><CommonRoomEvent houseKey={houseKey} dm={dm} offline={offline} store={store} /></div>
             </div>
-            <div hidden={panel !== 'games'} className="cr-games">
-              {commonRoomGames.map(game => (
-                <button type="button" key={game.id} className={`cr-${game.id}`} onClick={() => setPanel(game.id)}>
-                  <img src={`assets/house-${game.id}.png`} alt="" />
-                  <span><strong>{gameNames[game.id]}</strong><small>{game.note}</small></span>
-                </button>
-              ))}
-              <button type="button" className={`cr-${houseKey}`} onClick={() => setPanel('stars')}>
-                <i className="cr-star" aria-hidden="true">✦</i>
-                <span><strong>Shared Constellation</strong><small>House {house}, together</small></span>
-              </button>
-            </div>
-            {commonRoomGames.map(game => <div key={game.id} hidden={panel !== game.id}>{games[game.id]}</div>)}
+            <div hidden={panel !== scene.prop.game}>{game}</div>
             <div hidden={panel !== 'stars'}>{constellation}</div>
-            <div hidden={panel !== 'trophies'}><CommonRoomTrophies house={house} data={data} problem={store.problem} /></div>
+            <div hidden={panel !== 'projects'}><HouseProjects houseKey={houseKey} dm={dm} store={projects} /></div>
+            <div hidden={panel !== 'trophies'}><CommonRoomTrophies house={house} data={data} problem={store.problem} visiting={visiting} /></div>
           </div>
         </div>
       </dialog>

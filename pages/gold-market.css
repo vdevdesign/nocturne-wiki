@@ -1,0 +1,152 @@
+/* ===== Entrances and rounds in Session Chat (pages/ChatFlourish.js) ===== */
+#session-chats .chat-body { position: relative; }
+.chat-stage { position: absolute; z-index: 20; inset: 0; display: grid; place-items: center; overflow: hidden; cursor: pointer; animation: stage-life var(--stage-ms) ease both; }
+body > .chat-stage { position: fixed; z-index: 1400; }
+.chat-stage::before { content: ""; position: absolute; inset: 0; background: rgba(8, 6, 18, 0.62); }
+/* Ravens need a pale dusk behind them to read as silhouettes. */
+.entrance-raven-flock.chat-stage::before { background: linear-gradient(rgba(58, 45, 104, 0.94), rgba(142, 104, 158, 0.94)); }
+.stage-skip { position: absolute; bottom: 14px; left: 0; right: 0; color: rgba(255, 255, 255, 0.75); font-size: 13px; text-align: center; }
+.chat-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+@keyframes stage-life { 0%, 100% { opacity: 0; } 8%, 86% { opacity: 1; } }
+/* The stage is always dark, so its text colours are fixed rather than taken from the theme. */
+.entrance-card { --text: #fff; --gold: #f0cd7c; position: relative; display: flex; align-items: center; gap: 20px; width: 100%; padding: 22px max(24px, 12%); color: #fff; background: linear-gradient(90deg, transparent, rgba(12, 8, 28, 0.86) 18%, rgba(12, 8, 28, 0.86) 82%, transparent); border-block: 1px solid color-mix(in srgb, var(--e2), white 25%); animation: card-arrive 0.8s 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both; }
+@keyframes card-arrive { from { opacity: 0; transform: translateX(-60px); } }
+.entrance-card .chat-avatar { width: 88px; height: 88px; margin: 18px; }
+.entrance-card .chat-avatar.framed-dungeon-master { width: 88px; height: 88px; margin: 18px 48px 22px; }
+.entrance-card strong { display: inline-block; font: 600 34px/1.1 var(--font-title); }
+.entrance-card .entrance-title { display: block; margin-top: 2px; color: #cfc6e6; font: italic 17px/1.3 var(--font-title); }
+.entrance-card p { margin: 10px 0 0; color: #fff; font-size: 18px; line-height: 1.4; overflow-wrap: anywhere; }
+
+.chat-entrance, .chat-round { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 8px; padding: 6px 8px 6px 12px; border-radius: 6px; font-size: 14px; }
+.chat-entrance { color: #fff; background: linear-gradient(100deg, var(--e1), color-mix(in srgb, var(--e2), #000 38%)); font-style: italic; }
+.chat-round { margin: 8px 0 0; border: 1px solid var(--gold-dim); background: var(--surface-2); color: var(--text); }
+.chat-entrance span, .chat-round span { flex: 1 1 140px; min-width: 0; }
+.chat-round svg { width: 30px; height: 30px; }
+.chat-replay { min-height: 30px; padding: 4px 12px; border: 1px solid currentColor; border-radius: 15px; background: transparent; color: inherit; font: 600 12px/1 var(--font-body); cursor: pointer; }
+.chat-replay:hover { background: rgba(255, 255, 255, 0.16); }
+.chat-replay:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.round-mugs { position: relative; display: flex; align-self: end; }
+.round-mugs span { width: clamp(44px, 9vw, 78px); animation: mug-cheers 2.6s cubic-bezier(0.3, 1.3, 0.5, 1) both; animation-delay: calc(max(var(--i), -1 * var(--i)) * 60ms); }
+.round-mugs svg { display: block; width: 100%; }
+@keyframes mug-cheers {
+  0% { transform: translate(calc(var(--i) * 46px), 180px) rotate(0); }
+  38% { transform: translate(calc(var(--i) * 18px), -10px) rotate(0); }
+  50%, 78% { transform: translate(0, -26px) rotate(calc(var(--i) * -5deg)); }
+  58% { transform: translate(calc(var(--i) * 5px), -18px) rotate(calc(var(--i) * -2deg)); }
+  100% { transform: translate(0, 220px) rotate(0); }
+}
+.round > p { position: relative; align-self: start; max-width: 80%; margin: 18px 0 0; color: #fff; font: italic 24px/1.3 var(--font-title); text-align: center; overflow-wrap: anywhere; }
+.round > p strong { display: block; color: #f0cd7c; font: 600 17px/1.5 var(--font-body); }
+.chat-whisper-menu.round-menu { width: 270px; max-height: 360px; }
+.round-menu button:not(.round-buy) { display: flex; align-items: center; gap: 10px; }
+.round-menu button span { width: 26px; height: 26px; }
+.round-menu button b { margin-left: auto; color: var(--text-dim); font: 600 12px var(--font-mono); }
+.round-menu button[aria-pressed="true"]:not(.round-buy) { border-color: var(--gold); color: var(--text); }
+.round-menu input { width: 100%; margin: 8px 0 6px; }
+.chat-whisper-menu .round-buy { border-color: var(--gold); background: var(--gold); color: var(--bg); font-weight: 600; text-align: center; }
+.round-buy:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ===== Realm shops ===== */
+.market-list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+.market-list-head p { margin: 0; color: var(--text-dim); font-size: 16px; }
+.market-list-head strong { color: var(--text); }
+.market-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; margin: 18px 0; padding: 0; list-style: none; }
+.market-list li { margin: 0; }
+.market-list button { position: relative; display: flex; align-items: flex-end; width: 100%; height: 100%; min-height: 320px; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #100c1c; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.market-list button:hover, .market-list button:focus-visible { border-color: var(--gold); outline: none; }
+.market-list-picture { position: absolute; inset: 0; display: grid; place-items: center; }
+/* The shadow rises from the bottom, behind the words. */
+.market-list-picture::after { position: absolute; inset: 0; background: linear-gradient(to top, rgba(10, 7, 20, 0.96), rgba(10, 7, 20, 0.86) 30%, rgba(10, 7, 20, 0.45) 55%, transparent 80%); content: ""; }
+.market-list-picture img { position: absolute; left: 0; top: 0; width: 100%; height: 135%; object-fit: cover; object-position: 50% 0; }
+.market-list-picture .nav-icon { width: 64px; height: 64px; margin-bottom: 90px; color: #f0cd7c; }
+.market-list-text { position: relative; display: grid; gap: 4px; padding: 16px; text-shadow: 0 1px 4px rgba(10, 7, 20, 0.9); }
+.market-list-text strong { color: #f0cd7c; font: 600 23px/1.2 var(--font-title); }
+.market-list-text span { color: #efeaf7; font-size: 14px; line-height: 1.5; }
+.market-all { padding: 4px 0; border: 0; background: none; color: var(--gold); font: 14px var(--font-body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.market-all + * { margin-top: 12px; }
+.market-front { position: relative; margin-top: 18px; display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; min-height: 230px; padding: 20px; border: 1px solid var(--gold-dim); border-radius: 10px; overflow: hidden; background: #100c1c; color: #fff; }
+.market-front.plain { min-height: 0; background: var(--surface); color: var(--text); }
+/* Place pictures carry their name on a ribbon along the bottom, so only the top part is shown. */
+.market-front img { position: absolute; left: 0; top: 0; width: 100%; height: 150%; object-fit: cover; object-position: 50% 0; }
+.market-front:not(.plain)::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(10, 7, 20, 0.1), rgba(10, 7, 20, 0.62) 50%, rgba(10, 7, 20, 0.94)); }
+.market-front > div { position: relative; z-index: 1; }
+.market-front span { font-size: 14px; }
+.market-front p { max-width: 56ch; margin: 4px 0 0; color: inherit; font: italic 20px/1.35 var(--font-title); }
+.market-purse { flex: 0 0 auto; font-size: 13px; text-align: right; }
+.market-purse strong { display: block; color: #f0cd7c; font: 600 26px/1.2 var(--font-mono); }
+.plain .market-purse strong, .market-purse.inline strong { color: var(--gold); }
+.market-purse.inline { display: flex; align-items: baseline; gap: 10px; }
+.market-goods, .favour-menu, .favour-history, .market-manage-shop ul { margin: 18px 0; padding: 0; list-style: none; }
+.market-good, .favour-menu > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 24px; margin: 0; padding: 16px 18px; border: 1px solid var(--line); border-bottom-width: 0; background: var(--surface); }
+.market-good:first-child, .favour-menu > li:first-child { border-radius: 10px 10px 0 0; }
+.market-good:last-child, .favour-menu > li:last-child { border-bottom-width: 1px; }
+.market-good:not(.treasure):has(+ .treasure) { border-bottom-width: 1px; }
+.market-good h4, .favour-menu h4 { margin: 0; color: var(--text); font: 600 20px/1.25 var(--font-title); }
+.market-good h4 small { margin-left: 10px; color: var(--text-dim); font: 13px var(--font-body); }
+.market-good :is(p, .markdown-text), .favour-menu p { max-width: 68ch; margin: 4px 0 0; font-size: 15px; }
+.market-good .market-stock { color: var(--text-dim); font-size: 13px; }
+.market-good .market-bought { color: var(--gold); font-size: 14px; }
+.market-good.treasure { margin-top: 16px; border: 1px solid var(--gold-dim); border-radius: 10px; }
+.market-good.gone h4, .market-good.gone .market-price strong { opacity: 0.55; }
+.market-price { display: grid; align-content: start; justify-items: end; gap: 8px; min-width: 104px; }
+.market-price strong { color: var(--gold); font: 600 20px/1.2 var(--font-mono); }
+.market-price strong span { font: 13px var(--font-body); }
+.market-areas { display: flex; flex-wrap: wrap; gap: 8px; }
+.market-areas button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: 15px/1.2 var(--font-body); text-align: left; cursor: pointer; }
+.market-areas button:hover, .market-areas button:focus-visible { border-color: var(--gold-dim); outline: none; }
+.market-areas button[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.market-areas small { display: block; margin-top: 2px; color: var(--gold); font-size: 12px; }
+.market-area-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 22px 0 8px; }
+.market-area-bar h3 { flex: 1 1 200px; margin: 0; padding: 0; border: 0; }
+.market-manage-shop { margin: 14px 0; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.market-manage-shop header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.market-manage-shop header > div { flex: 1 1 220px; }
+.market-manage-shop h4 { margin: 0; font: 600 20px/1.25 var(--font-title); color: var(--text); }
+.market-manage-shop header p { margin: 2px 0 0; font-size: 14px; }
+.market-manage-shop ul { margin: 12px 0; }
+.market-manage-shop li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 7px 0; border-top: 1px solid var(--line); }
+.market-manage-shop li > span:first-child { flex: 1 1 160px; color: var(--text); }
+.market-manage-shop li small { margin-left: 8px; color: var(--gold); }
+.market-editor { display: grid; flex: 1 1 100%; gap: 12px; margin: 12px 0; padding: 16px; border: 1px solid var(--gold-dim); border-radius: 8px; background: var(--bg); }
+.market-field > span:not(.dnd-choice) { display: block; margin-bottom: 4px; color: var(--text); font-size: 14px; }
+.market-field .input-control { width: 100%; margin: 0; }
+.market-check { color: var(--text); font-size: 14px; }
+.market-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ===== DM Favours ===== */
+.favour-menu form { grid-column: 1 / -1; display: grid; gap: 10px; }
+.favour-request { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.favour-request h4, .favour-history h4 { margin: 0; color: var(--text); font: 600 16px/1.3 var(--font-body); }
+.favour-request h4 small, .favour-history h4 small { margin-left: 6px; color: var(--text-dim); font-weight: 400; }
+.favour-request p { margin: 0; overflow-wrap: anywhere; }
+.favour-request textarea { width: 100%; margin: 0; }
+.favour-request > div:not(.markdown-text, .rich-text) { display: flex; flex-wrap: wrap; gap: 8px; }
+.favour-queue { display: grid; gap: 12px; }
+.favour-history li { margin: 0 0 10px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.favour-history p { margin: 4px 0; overflow-wrap: anywhere; }
+.favour-history blockquote { margin: 8px 0; padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); white-space: pre-wrap; }
+.favour-history .granted h4 small { color: var(--gold); }
+
+/* DM Controls now holds more than a long rest, so it scrolls when the screen is short. */
+.dm-controls-menu { max-height: calc(100vh - 80px); overflow-y: auto; }
+.dm-controls-toggle b { display: inline-block; min-width: 18px; margin-left: 8px; padding: 2px 5px; border-radius: 9px; background: #b3322f; color: #fff; font-size: 11px; }
+.dm-controls-part { margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.dm-controls-part .favour-request { margin-top: 8px; padding: 10px; }
+.dm-controls-menu .favour-request h4 { font: 600 14px/1.3 var(--font-body); }
+.dm-controls-part select { width: 100%; margin: 0; }
+.dm-controls-link { margin-top: 8px; padding: 4px 0; border: 0; background: none; color: var(--gold); font: 14px var(--font-body); text-decoration: underline; cursor: pointer; }
+
+
+@media (max-width: 560px) {
+  .entrance-card { gap: 10px; padding: 18px 16px; }
+  .entrance-card .chat-avatar { width: 60px; height: 60px; margin: 12px; }
+  .entrance-card .chat-avatar.framed-dungeon-master { width: 60px; height: 60px; margin: 12px 33px 15px; }
+  .entrance-card strong { font-size: 26px; }
+  .entrance-card p { font-size: 16px; }
+  .chat-whisper-menu.round-menu { left: auto; right: -110px; }
+  .market-front { align-items: stretch; flex-direction: column; justify-content: flex-end; }
+  .market-purse { display: flex; align-items: baseline; justify-content: space-between; }
+  .market-good, .favour-menu > li { grid-template-columns: minmax(0, 1fr); }
+  .market-price { display: flex; align-items: center; justify-content: space-between; }
+}

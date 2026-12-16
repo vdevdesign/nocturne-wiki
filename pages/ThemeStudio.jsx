@@ -14,7 +14,6 @@ window.ThemeStudio = function ThemeStudio() {
         }
       }, '← Exit'),
       h('div', { className: 'theme-studio-page-title' },
-        h('p', { className: 'eyebrow' }, 'Appearance'),
         h('h2', null, 'Theme Studio'),
         h('p', null, 'Edit your theme and preview the real Home page.')
       ),
@@ -1564,7 +1563,6 @@ function CssColorStudio({ onExit }) {
   return h('div', { id: 'css-color-studio', className: 'css-color-studio', 'aria-label': 'Theme color and background editor' },
     h('header', { className: 'css-color-studio-header' },
       h('div', null,
-        h('p', { className: 'eyebrow' }, 'Appearance tools'),
         h('h2', null, 'CSS Color Studio'),
         h('p', { className: 'theme-studio-hint' }, 'Edit the existing theme CSS variables with precise RGB or HSL controls.')
       ),
