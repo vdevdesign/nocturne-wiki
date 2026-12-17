@@ -2463,7 +2463,7 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
 <script type="text/babel" src="pages/games/RuneDuel.jsx?v=20261215-arena"></script>
 <script type="text/babel" src="pages/games/SharedConstellation.jsx?v=20261215-saved-stars"></script>
 <script type="text/babel" src="pages/games/GoldGambling.jsx"></script>
-<script type="text/babel" src="pages/games/PotionBrewing.jsx?v=20261216-narrow"></script>
+<script type="text/babel" src="pages/games/PotionBrewing.jsx?v=20261217-reconnect"></script>
 <script type="text/babel" src="pages/GoldShopPage.jsx?v=20261216-realm-mini-title-lines"></script>
 <script type="text/babel" src="pages/TavernRound.jsx?v=20261216-realm"></script>
 <script type="text/babel" src="pages/RealmShops.jsx?v=20261216-draft"></script>
@@ -6543,7 +6543,9 @@ async function loadCharacters() {
   }
 
   const shown = (data || []).filter(char => isDM || (char.visible_to_players ?? true))
-    .sort((a, b) => Number(characterBelongsToCurrentUser(b)) - Number(characterBelongsToCurrentUser(a)));
+    // Active players first, then the viewer's own characters; otherwise keep the name order.
+    .sort((a, b) => Number(isCharacterActive(b.activity)) - Number(isCharacterActive(a.activity))
+      || Number(characterBelongsToCurrentUser(b)) - Number(characterBelongsToCurrentUser(a)));
   html += shown.length
     ? `<ul class="player-list">${shown.map(renderPlayerCard).join('')}</ul>`
     : '<p class="empty-note">No characters recorded yet.</p>';

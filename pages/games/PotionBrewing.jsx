@@ -32,6 +32,8 @@
   const icon = id => `assets/potions/ingredients/${id}.svg`;
   // Midnight UTC, on the reader's own clock. The database uses the same moment.
   const restockTime = () => new Date(new Date().setUTCHours(24, 0, 0, 0)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  // What browsers say when a request gets no answer at all: Chrome, Firefox, Safari.
+  const connectionLost = error => /failed to fetch|networkerror|load failed/i.test(error?.message || '');
   const mixKey = ids => [...ids].sort().join('+');
 
   // sweep is the milliseconds the marker takes to cross once. A hotter flame also makes the stirring gauge faster and its gold zone narrower.
@@ -350,17 +352,20 @@
     const [clues, setClues] = React.useState(null); // stays null, hiding the offers, until supabase-gold-market.sql has been run
     const [clueError, setClueError] = React.useState('');
     const alive = React.useRef(true);
+    const loaded = React.useRef(false);
     const cutInButton = React.useRef(null);
 
     const load = React.useCallback(async () => {
       const { data, error } = await sb.rpc('get_potion_book', { p_as_player: window.previewAsPlayer === true });
       if (!alive.current) return;
       if (error) {
+        if (connectionLost(error) && loaded.current) return; // keep the bench on screen and try again on the next load
         setLoadError(error.code === 'PGRST202'
           ? 'The workshop is not open yet. The DM needs to run the latest supabase-potions.sql in the Supabase SQL editor.'
           : error.message);
       } else {
         setLoadError('');
+        loaded.current = true;
         setBook(data);
       }
       const bought = await sb.from('potion_clues').select('page, ingredient').eq('user_id', window.currentUserId);
@@ -427,12 +432,26 @@
     async function pour(spilled) {
       setStir(null);
       setBrewing(true);
+      const send = () => sb.rpc('brew_potion', { p_base: base, p_ingredients: mix, p_ground: ground, p_heat: heat, p_spilled: spilled, p_as_player: window.previewAsPlayer === true });
+      // The database may have counted a try whose answer got lost. Sending a well-timed pour again is
+      // harmless, but a mistimed one could cost a second chance, so that is left to the player.
+      const sendTwice = async () => {
+        const first = await send();
+        if (spilled || !connectionLost(first.error)) return first;
+        await new Promise(resolve => setTimeout(resolve, 1200));
+        return send();
+      };
       const [{ data, error }] = await Promise.all([
-        sb.rpc('brew_potion', { p_base: base, p_ingredients: mix, p_ground: ground, p_heat: heat, p_spilled: spilled, p_as_player: window.previewAsPlayer === true }),
+        sendTwice(),
         new Promise(resolve => setTimeout(resolve, spilled ? 250 : 900))
       ]);
       if (!alive.current) return;
       setBrewing(false);
+      if (connectionLost(error)) {
+        setOutcome({ kind: 'error', text: 'The connection dropped before the cauldron could answer. Check your internet, then stir again.' });
+        load(); // shows the true count of chances if the try did arrive
+        return;
+      }
       if (error) {
         setOutcome({ kind: 'error', text: error.code === 'PGRST202' ? 'The DM needs to run the latest supabase-potions.sql before anyone can brew.' : error.message });
         return;
@@ -450,7 +469,8 @@
         setMix(mix.filter(id => data.bench.stock[id] > 0));
         if (data.bench.stock[ground] <= 0) setGround(null);
       }
-      setOutcome({ kind: data.result, potion: data.potion, note: data.note, spilled: data.spilled, lost: data.lost || [], chances: data.bench.chances, endless: data.bench.endless });
+      // 'known' here means the discovery was made by a try whose answer got lost.
+      setOutcome({ kind: data.result === 'known' ? 'discovered' : data.result, potion: data.potion, note: data.note, spilled: data.spilled, lost: data.lost || [], chances: data.bench.chances, endless: data.bench.endless });
     }
 
     function mainAction() {
