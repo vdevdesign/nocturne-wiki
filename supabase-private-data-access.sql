@@ -11,8 +11,6 @@
 --
 -- The older rules on these tables are replaced. To keep a copy of them, run this by itself first and save the result:
 --   SELECT tablename, policyname, cmd, roles, qual, with_check FROM pg_policies WHERE schemaname = 'public';
---
--- Run this file again if supabase-public-loot-and-summary-visibility.sql is ever run after it.
 
 BEGIN;
 
@@ -35,6 +33,10 @@ BEGIN
   END IF;
 END
 $$;
+
+-- The DM's "visible to players" switch on loot and summaries. Does nothing where it already exists.
+ALTER TABLE public.loot ADD COLUMN IF NOT EXISTS visible_to_players boolean NOT NULL DEFAULT true;
+ALTER TABLE public.session_summaries ADD COLUMN IF NOT EXISTS visible_to_players boolean NOT NULL DEFAULT true;
 
 -- ---------------------------------------------------------------------------
 -- 1. Visitors who are not signed in
