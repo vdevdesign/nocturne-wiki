@@ -1,6 +1,7 @@
 // DM Controls: a button in the top-right bar (see SiteSearch.jsx), shown only to the DM. While the DM is
 // previewing the site as a player, "Exit preview" takes its place.
-// Holds the party's location (which realm shops are open), favour requests and long rests.
+// Holds the party's location (which realm shops are open), favour requests, long rests and whether new
+// players can sign up (supabase-signups.sql).
 // Long rests are recorded in the database (supabase-potions.sql), which works out what each one resets.
 window.DmControls = function DmControls() {
   const [isDM, setIsDM] = React.useState(false);
@@ -10,6 +11,7 @@ window.DmControls = function DmControls() {
   const [busy, setBusy] = React.useState(false);
   const [lastRest, setLastRest] = React.useState(null);
   const [status, setStatus] = React.useState(null);
+  const [signups, setSignups] = React.useState(null); // null until known
   const root = React.useRef(null);
   const toggle = React.useRef(null);
   const market = window.useMarket();
@@ -37,6 +39,9 @@ window.DmControls = function DmControls() {
     setStatus(null);
     sb.from('long_rests').select('rested_at').order('id', { ascending: false }).limit(1).maybeSingle()
       .then(({ data }) => { if (active) setLastRest(data?.rested_at || null); });
+    sb.rpc('signups_open').then(({ data, error }) => {
+      if (active) setSignups(error ? { error: error.code === 'PGRST202' ? 'Run supabase-signups.sql in the Supabase SQL editor to use this.' : error.message } : { open: data });
+    });
     function onPointerDown(event) {
       if (!root.current?.contains(event.target)) setOpen(false);
     }
@@ -71,6 +76,17 @@ window.DmControls = function DmControls() {
       window.dispatchEvent(new CustomEvent('nocturne-long-rest'));
     }
     setConfirming(false);
+    setBusy(false);
+  }
+
+  async function changeSignups(allow) {
+    setBusy(true);
+    const { data, error } = await sb.rpc('set_signups_open', { p_open: allow });
+    if (error) setStatus({ isError: true, text: `Sign-ups were not changed: ${error.message}` });
+    else {
+      setSignups({ open: data });
+      setStatus({ text: data ? 'Sign-ups are open.' : 'Sign-ups are closed.' });
+    }
     setBusy(false);
   }
 
@@ -115,6 +131,16 @@ window.DmControls = function DmControls() {
           <div className="dm-controls-actions">
             <button className="btn" type="button" disabled={busy} onClick={declareRest}>{confirming ? 'Confirm long rest' : 'Long rest'}</button>
             {confirming ? <button className="btn btn-secondary" type="button" disabled={busy} onClick={() => setConfirming(false)}>Cancel</button> : null}
+          </div>
+          <div className="dm-controls-preview">
+            <h4>New sign-ups</h4>
+            <p>When this is off, nobody can create an account. Existing players can still sign in.</p>
+            {signups?.error ? <p className="dm-controls-status error">{signups.error}</p> : (
+              <label className="npc-visible">
+                <input type="checkbox" checked={signups?.open === true} disabled={busy || !signups} onChange={event => changeSignups(event.target.checked)} />
+                Allow new sign-ups
+              </label>
+            )}
           </div>
           {window.currentUserId === 'dev-user' ? null : (
             <div className="dm-controls-preview">

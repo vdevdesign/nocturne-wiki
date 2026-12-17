@@ -27,7 +27,7 @@
     const username = usernameOf(account.data);
     const isDM = String(account.data.role || '').trim().toLowerCase() === 'dm';
     const [character, schedule, style, purchases] = await Promise.all([
-      sb.from('characters').select('*').eq('id', username).maybeSingle(),
+      window.readShared('characters', rows => rows.select('*').eq('id', username).maybeSingle()),
       isDM ? { data: null } : sb.from('player_course_schedules').select('schedule').eq('user_id', userId).maybeSingle(),
       sb.from('chat_styles').select('*').eq('user_id', userId).maybeSingle(),
       own ? sb.from('shop_purchases').select('item_id').eq('user_id', userId) : { data: [] }

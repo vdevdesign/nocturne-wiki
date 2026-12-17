@@ -19,7 +19,7 @@
     };
     const [profiles, characters, wallets, items, schedules, changes, favours] = await Promise.all([
       read('players', sb.from('profiles').select('id, email, role').order('email')),
-      read('characters', sb.from('characters').select('*').order('name')),
+      read('characters', readShared('characters', rows => rows.select('*').order('name'))),
       read('gold', sb.from('gold_wallets').select('user_id, balance')),
       read('inventories', sb.from('player_inventories').select('*, loot(*)')),
       read('classes', sb.from('player_course_schedules').select('user_id, schedule')),

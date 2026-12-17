@@ -44,7 +44,10 @@
     const failed = [];
     const add = (group, id, title, text, open, tag = '') => found.push({ group, key: `${group}:${id}`, title: title || 'Untitled', text: window.markdownToText(String(text || '').replace(/!\[[^\]]*\]\([^)]*\)/g, '')), tag, open });
     const seen = row => dm || row.visible_to_players !== false;
-    const table = (name, columns, label, each) => sb.from(name).select(columns).then(({ data, error }) => {
+    const read = (name, columns) => ['characters', 'session_summaries'].includes(name)
+      ? window.readShared(name, rows => rows.select(columns))
+      : sb.from(name).select(columns);
+    const table = (name, columns, label, each) => read(name, columns).then(({ data, error }) => {
       if (error) { failed.push(label); return; }
       (data || []).forEach(each);
     });

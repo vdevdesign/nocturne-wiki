@@ -1,6 +1,7 @@
 -- Allow every authenticated player to read public campaign loot and session
 -- summaries while keeping private records and all writes DM-only.
 -- Run once in the Supabase SQL editor.
+-- Run supabase-private-data-access.sql after this: on its own, this file lets players read a summary's DM secret.
 
 ALTER TABLE public.loot
   ADD COLUMN IF NOT EXISTS visible_to_players boolean NOT NULL DEFAULT true;

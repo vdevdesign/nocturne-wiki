@@ -49,7 +49,7 @@ window.ClassesPage = function ClassesPage() {
             sbApi.from('player_course_schedules').select('schedule').eq('user_id', userId).maybeSingle(),
             sbApi.from('class_change_requests').select('id, requested_schedule, created_at')
               .eq('requested_by', userId).eq('status', 'pending').maybeSingle(),
-            sbApi.from('characters').select('name').eq('id', String(window.currentPlayerName || '').toLowerCase()).maybeSingle()
+            window.readShared('characters', rows => rows.select('id, name').eq('id', String(window.currentPlayerName || '').toLowerCase()).maybeSingle())
           ]);
           if (profileResult.error) throw new Error('Could not load your account house: ' + profileResult.error.message);
           if (scheduleResult.error) throw new Error('Could not load your account schedule: ' + scheduleResult.error.message + '. Run supabase-character-courses.sql to enable account schedules.');

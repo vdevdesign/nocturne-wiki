@@ -2441,9 +2441,9 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
 <script src="pages/TextEditor.js?v=20261216-flush"></script>
 <script src="pages/DndChoices.js?v=20261216-editor"></script>
 <script src="pages/NpcDirectory.js?v=20261216-npcs"></script>
-<script src="pages/PartyOverview.js?v=20261217-gold"></script>
+<script src="pages/PartyOverview.js?v=20261217-private"></script>
 <script type="text/babel" src="pages/ChatComposer.jsx?v=20261216-active"></script>
-<script type="text/babel" src="pages/ChatProfile.jsx?v=20261216-editor"></script>
+<script type="text/babel" src="pages/ChatProfile.jsx?v=20261217-private"></script>
 <script type="text/babel" src="pages/StarredMessages.jsx?v=20261216-stars"></script>
 <script type="text/babel" src="pages/PageSection.jsx?v=20261216-titles"></script>
 <script type="text/babel" src="pages/ThemeStudio.jsx?v=20261111-savelayout"></script>
@@ -2457,7 +2457,7 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
 <script type="text/babel" src="pages/QuestBoardPage.jsx"></script>
 <script type="text/babel" src="pages/LootPage.jsx?v=20261216-inventory3"></script>
 <script type="text/babel" src="pages/PrimerPage.jsx"></script>
-<script type="text/babel" src="pages/ClassesPage.jsx?v=20261216-profiles"></script>
+<script type="text/babel" src="pages/ClassesPage.jsx?v=20261217-private"></script>
 <script type="text/babel" src="pages/RestrictedPage.jsx"></script>
 <script type="text/babel" src="pages/HouseProjects.jsx?v=20261216-realm"></script>
 <script type="text/babel" src="pages/CommonRoomScene.jsx?v=20261216-flush"></script>
@@ -2471,8 +2471,8 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
 <script type="text/babel" src="pages/TavernRound.jsx?v=20261216-realm"></script>
 <script type="text/babel" src="pages/RealmShops.jsx?v=20261216-draft"></script>
 <script type="text/babel" src="pages/FavoursPage.jsx?v=20261216-editor"></script>
-<script type="text/babel" src="pages/DmControls.jsx?v=20261216-search"></script>
-<script type="text/babel" src="pages/SiteSearch.jsx?v=20261217-gold"></script>
+<script type="text/babel" src="pages/DmControls.jsx?v=20261217-signups"></script>
+<script type="text/babel" src="pages/SiteSearch.jsx?v=20261217-private"></script>
 <script src="pages/games/AshbornEngine.js?v=20261215-nights"></script>
 <script src="pages/games/AshbornRenderer.js?v=20261215-nights"></script>
 <script type="text/babel" src="pages/games/FiveNightsAtAshborns.jsx?v=20261215-nights"></script>
@@ -2810,6 +2810,18 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
   }
 
   /** Update one row. Returns an error object, including when no row was changed. */
+  /**
+   * Read characters or session summaries with everything this account may not see left out.
+   * The database does the leaving out, in supabase-private-data-access.sql. Until that has been run,
+   * this reads the table itself, as the site always has.
+   * A column used to filter or sort must also be in select().
+   */
+  async function readShared(table, query) {
+    const result = await query(sb.rpc(`visible_${table}`, {}, { get: true }));
+    return result.error?.code === 'PGRST202' ? query(sb.from(table)) : result;
+  }
+  window.readShared = readShared;
+
   async function updateRow(table, id, values) {
     const { data, error } = await sb.from(table).update(values).eq('id', id).select('id');
     if (error) return error;
@@ -2840,6 +2852,16 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
     document.getElementById('tabSignUp').classList.toggle('active', mode === 'signup');
     document.getElementById('authSubmitBtn').innerText = mode === 'signin' ? 'Sign In' : 'Create Account';
     document.getElementById('authError').textContent = '';
+    if (mode === 'signup') signupsClosed().then(closed => {
+      if (closed && authMode === 'signup') document.getElementById('authError').textContent = SIGNUPS_CLOSED;
+    });
+  }
+
+  /** Whether the DM has closed sign-ups. They count as open until supabase-signups.sql has been run. */
+  const SIGNUPS_CLOSED = 'New sign-ups are closed. Ask your DM to open them.';
+  async function signupsClosed() {
+    const { data } = await sb.rpc('signups_open');
+    return data === false;
   }
 
   function toggleAuthPassword() {
@@ -2888,6 +2910,10 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
     submitButton.textContent = submittingMode === 'signin' ? 'Signing in…' : 'Creating account…';
 
     try {
+      if (submittingMode === 'signup' && await signupsClosed()) {
+        document.getElementById('authError').textContent = SIGNUPS_CLOSED;
+        return;
+      }
       const requestAuth = () => submittingMode === 'signin'
         ? sb.auth.signInWithPassword({ email, password })
         : sb.auth.signUp({
@@ -2987,10 +3013,10 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
       .select('*').eq('status', 'pending').order('created_at', { ascending: false });
     const { data: suggestions, error: suggestionError } = await sb.from('player_suggestions')
       .select('*').eq('status', 'pending').order('created_at', { ascending: false });
-    const { data: imageRequests, error: imageRequestError } = await sb.from('characters')
+    const { data: imageRequests, error: imageRequestError } = await readShared('characters', rows => rows
       .select('id, name, image_url_pending, image_approval_status')
       .not('image_url_pending', 'is', null)
-      .neq('image_url_pending', '');
+      .neq('image_url_pending', ''));
     if (error || suggestionError) {
       inbox.innerHTML = `<div class="inline-status error">Could not load DM requests: ${escapeHtml((error || suggestionError).message)}</div>`;
       count.style.display = 'none';
@@ -4495,8 +4521,7 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
       toolbar.innerHTML = '';
     }
 
-    const { data, error } = await sb.from('session_summaries')
-      .select('*');
+    const { data, error } = await readShared('session_summaries', rows => rows.select('*'));
 
     if (error) {
       container.innerHTML = `<p class="error-msg">Failed to load summaries: ${escapeHtml(error.message)}</p>`;
@@ -4738,11 +4763,10 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
     const container = document.getElementById('campaign-dashboard-content');
     if (!container) return;
 
-    let summaryQuery = sb.from('session_summaries')
-      .select('*')
-      .order('session_date', { ascending: false, nullsFirst: false })
-      .limit(1);
-    if (!isDM) summaryQuery = summaryQuery.eq('visible_to_players', true);
+    const summaryQuery = readShared('session_summaries', rows => {
+      const latest = rows.select('*').order('session_date', { ascending: false, nullsFirst: false }).limit(1);
+      return isDM ? latest : latest.eq('visible_to_players', true);
+    });
 
     const [summaryResult, questResult, dashboardResult, pointsResult, latestWinResult] = await Promise.all([
       summaryQuery,
@@ -5078,7 +5102,7 @@ function normalizePlayerProfiles(profiles) {
 /** Accounts whose characters are all marked inactive. They are left out of every menu of players. */
 let inactivePlayers = new Set();
 async function loadInactivePlayers() {
-  const { data, error } = await sb.from('characters').select('id, tags, activity');
+  const { data, error } = await readShared('characters', rows => rows.select('id, tags, activity'));
   if (error) return; // better to list everybody than nobody
   const active = new Set();
   const inactive = new Set();
@@ -6439,7 +6463,7 @@ async function loadCommonRoom() {
   }
 
   setAssignment(previous => ({ ...previous, loading: true, error: '', dm: false }));
-  const { data, error } = await sb.from('characters').select('*');
+  const { data, error } = await readShared('characters', rows => rows.select('*'));
   if (error) {
     setAssignment({
       loading: false,
@@ -6527,7 +6551,7 @@ async function loadCharacters() {
   if (!container) return;
 
   const [{ data, error }] = await Promise.all([
-    sb.from('characters').select('*').order('name'),
+    readShared('characters', rows => rows.select('*').order('name')),
     loadCourseSchedules()
   ]);
 
@@ -6568,7 +6592,7 @@ async function addNewCharacter() {
     name: 'New Character',
     bio: '',
     visible_to_players: true
-  }).select();
+  }).select('id');
 
   if (error) {
     alert("Failed to add character: " + error.message);
@@ -6778,10 +6802,10 @@ async function approveCharacterImage(charId) {
   if (!isDM) return;
   let character = characterDirectoryRows.find(row => String(row.id) === String(charId));
   if (!character || !hasPendingCharacterImage(character)) {
-    const { data, error: loadError } = await sb.from('characters')
+    const { data, error: loadError } = await readShared('characters', rows => rows
       .select('id, image_url_pending')
       .eq('id', charId)
-      .maybeSingle();
+      .maybeSingle());
     if (loadError) {
       alert(`Failed to load the pending character image: ${loadError.message}`);
       return;
@@ -6833,7 +6857,7 @@ async function openCharacterInfo(charId) {
   let character = characterDirectoryRows.find(row => String(row.id) === String(charId));
   if (!character) {
     container.innerHTML = '<p class="empty-note">Loading character information…</p>';
-    const { data, error } = await sb.from('characters').select('*').eq('id', charId).maybeSingle();
+    const { data, error } = await readShared('characters', rows => rows.select('*').eq('id', charId).maybeSingle());
     if (requestId !== activeCharacterInfoRequest) return;
     if (error) {
       container.innerHTML = `<p class="error-msg">Failed to load character information: ${escapeHtml(error.message)}</p>`;
