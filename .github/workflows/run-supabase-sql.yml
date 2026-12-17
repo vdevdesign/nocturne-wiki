@@ -1,0 +1,71 @@
+name: Run changed Supabase SQL
+
+# When a supabase-*.sql file changes on main, run it against the Supabase
+# database, the same as pasting it into the SQL editor.
+# Each file runs in its own transaction: if any line fails, nothing in
+# that file is kept, and the run shows the error.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase-*.sql"
+  workflow_dispatch:
+    inputs:
+      files:
+        description: "SQL file names to run, separated by spaces (e.g. supabase-potions.sql)"
+        required: true
+
+concurrency:
+  group: supabase-sql
+  cancel-in-progress: false
+
+jobs:
+  run-sql:
+    runs-on: ubuntu-latest
+    env:
+      # Files that insert rows without guarding against duplicates.
+      # They are skipped on push; run them by hand from the Actions tab if needed.
+      SKIP_ON_PUSH: "supabase-library-seed.sql"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pick files to run
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            printf '%s\n' ${{ github.event.inputs.files }} > files.txt
+          else
+            BEFORE="${{ github.event.before }}"
+            if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+              git show --name-only --diff-filter=AM --format= "${{ github.sha }}" -- 'supabase-*.sql' > all.txt
+            else
+              git diff --name-only --diff-filter=AM "$BEFORE" "${{ github.sha }}" -- 'supabase-*.sql' > all.txt
+            fi
+            grep -vxF -f <(printf '%s\n' $SKIP_ON_PUSH) all.txt > files.txt || true
+          fi
+          echo "Files to run:"; cat files.txt
+
+      - name: Run SQL against Supabase
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Add the SUPABASE_DB_URL secret in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          status=0
+          while read -r f; do
+            [ -z "$f" ] && continue
+            if [ ! -f "$f" ]; then echo "::warning::$f not found, skipped"; continue; fi
+            echo "::group::$f"
+            if psql "$DATABASE_URL" -v ON_ERROR_STOP=1 --single-transaction -q -f "$f"; then
+              echo "OK  $f"
+            else
+              echo "::error file=$f::$f failed, nothing from it was kept"
+              status=1
+            fi
+            echo "::endgroup::"
+          done < files.txt
+          exit $status
