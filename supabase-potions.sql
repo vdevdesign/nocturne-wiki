@@ -71,9 +71,10 @@ ALTER TABLE public.potions
   ADD COLUMN IF NOT EXISTS heat text CHECK (heat IN ('low', 'steady', 'high')),
   ADD COLUMN IF NOT EXISTS ground text,
   ADD COLUMN IF NOT EXISTS teaser text; -- what an undiscovered page says about the effect
--- Page 51 is a mystery, which is not one of the three usual rarities.
+-- Page 51 is a mystery, which is not one of the three usual rarities. An oddity has no exact recipe: it is
+-- what comes of stirring well a mixture that is no recipe at all.
 ALTER TABLE public.potions DROP CONSTRAINT IF EXISTS potions_rarity_check;
-ALTER TABLE public.potions ADD CONSTRAINT potions_rarity_check CHECK (rarity IN ('common', 'uncommon', 'rare', 'mystery'));
+ALTER TABLE public.potions ADD CONSTRAINT potions_rarity_check CHECK (rarity IN ('common', 'uncommon', 'rare', 'mystery', 'oddity'));
 
 CREATE TABLE IF NOT EXISTS public.potion_discoveries (
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -82,15 +83,16 @@ CREATE TABLE IF NOT EXISTS public.potion_discoveries (
   PRIMARY KEY (user_id, page)
 );
 
--- Mixtures that made nothing, so the workshop can warn before a player repeats one.
+-- Mixtures stirred well that turned out to be no recipe, so the workshop can warn before a player repeats one.
 CREATE TABLE IF NOT EXISTS public.potion_failures (
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   ingredients text[] NOT NULL,
   PRIMARY KEY (user_id, ingredients)
 );
 
--- One row per failed try that had at least two ingredients of some undiscovered potion. What was right
--- and wrong about it is worked out by potion_verdict when the notebook is opened.
+-- One row per failed try and page it was judged against: the page the player is working on, or any page
+-- sharing at least two of its ingredients. What was right and wrong about it is worked out by
+-- potion_verdict when the notebook is opened.
 CREATE TABLE IF NOT EXISTS public.potion_notes (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
@@ -116,14 +118,14 @@ BEGIN
 END
 $$;
 
--- What each player has used of today's supplies. Three mistimed pours use up one of each
--- ingredient that went into them; a discovery clears the count. The day changes at midnight UTC, the
+-- What each player has used of today's supplies. The third mistimed pour uses up one of each
+-- ingredient in the cauldron at that moment; a discovery clears the count. The day changes at midnight UTC, the
 -- same as the daily gold limit. A row from an earlier day counts as a fresh start.
 CREATE TABLE IF NOT EXISTS public.potion_benches (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   day date NOT NULL,
   failed_tries smallint NOT NULL DEFAULT 0,
-  used text[] NOT NULL DEFAULT '{}', -- ingredients in the mistimed pours so far
+  used text[] NOT NULL DEFAULT '{}', -- no longer used
   spent jsonb NOT NULL DEFAULT '{}'::jsonb -- ingredient id to how many are gone today
 );
 
@@ -134,6 +136,60 @@ CREATE TABLE IF NOT EXISTS public.potion_hints (
   bought_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, page)
 );
+
+-- Clues earned by trying: one ingredient still missing from a page, shown to the player only as its rarity
+-- and the essences it might have. Common ones name the essence, which leaves two ingredients. The others
+-- have only one ingredient per essence, so a false essence is named beside the true one.
+CREATE TABLE IF NOT EXISTS public.potion_leads (
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  page smallint NOT NULL REFERENCES public.potions(page) ON DELETE CASCADE,
+  ingredient text NOT NULL,
+  essences text[] NOT NULL,
+  earned_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, page, ingredient)
+);
+
+-- The right ingredients brewed the wrong way: the latest flawed version of each page a player has made.
+CREATE TABLE IF NOT EXISTS public.potion_flaws (
+  user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  page smallint NOT NULL REFERENCES public.potions(page) ON DELETE CASCADE,
+  flaws text[] NOT NULL, -- any of hot or cool, ground, base
+  made_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, page)
+);
+-- The price of each flaw. A potion always has the same variant, its page number divided by six.
+CREATE TABLE IF NOT EXISTS public.potion_caveats (
+  flaw text NOT NULL CHECK (flaw IN ('hot', 'cool', 'ground', 'base')),
+  variant smallint NOT NULL CHECK (variant BETWEEN 0 AND 5),
+  caveat text NOT NULL,
+  PRIMARY KEY (flaw, variant)
+);
+INSERT INTO public.potion_caveats (flaw, variant, caveat) VALUES
+  ('hot', 0, 'Smoke comes out of your ears for 1 hour.'),
+  ('hot', 1, 'Everything you eat tastes of burnt toast until your next long rest.'),
+  ('hot', 2, 'Your eyebrows vanish. They grow back after a long rest, slightly uneven.'),
+  ('hot', 3, 'You hiccup sparks for 10 minutes. They are harmless, but not quiet.'),
+  ('hot', 4, 'Your footsteps leave scorch marks for 1 hour.'),
+  ('hot', 5, 'You are far too warm for 8 hours, and tell everyone so.'),
+  ('cool', 0, 'You have to chew it, which takes your whole next turn.'),
+  ('cool', 1, 'Your teeth chatter for 10 minutes, so you cannot whisper.'),
+  ('cool', 2, 'A lump of it stays in your throat, and you croak like a frog for 1 hour.'),
+  ('cool', 3, 'Your nose turns blue until your next long rest.'),
+  ('cool', 4, 'It snows on you, and only on you, for 10 minutes.'),
+  ('cool', 5, 'It takes 1 minute to start working, and grumbles in your stomach until it does.'),
+  ('ground', 0, 'Grit sticks in your teeth. For 10 minutes you can only say words of one syllable.'),
+  ('ground', 1, 'A small leaf grows behind your ear and stays until your next long rest.'),
+  ('ground', 2, 'You crunch when you move, and have Disadvantage on Dexterity (Stealth) checks for 1 hour.'),
+  ('ground', 3, 'Your stomach recites the recipe out loud, once, at a moment the DM chooses.'),
+  ('ground', 4, 'Your hair stands on end until your next long rest. No comb will help.'),
+  ('ground', 5, 'You shed a trail of fine dust for 1 hour that anyone can follow.'),
+  ('base', 0, 'You smell like a tavern floor for 8 hours.'),
+  ('base', 1, 'Your tongue turns purple until your next long rest.'),
+  ('base', 2, 'You slide a little on smooth floors for 10 minutes, usually towards the furniture.'),
+  ('base', 3, 'For 1 hour you are certain that you can sing.'),
+  ('base', 4, 'Animals avoid you for 1 hour. Geese do the opposite.'),
+  ('base', 5, 'You slosh when you walk for 1 hour.')
+ON CONFLICT DO NOTHING;
 
 -- The primary key is what limits each player to one crafted potion per long rest.
 CREATE TABLE IF NOT EXISTS public.potion_crafts (
@@ -152,20 +208,42 @@ ALTER TABLE public.potion_failures ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.potion_notes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.potion_benches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.potion_hints ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.potion_leads ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.potion_flaws ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.potion_caveats ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.potion_crafts ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.potion_ingredients, public.potions, public.potion_discoveries,
   public.potion_failures, public.potion_notes, public.potion_benches,
-  public.potion_hints, public.potion_crafts FROM PUBLIC, anon, authenticated;
+  public.potion_hints, public.potion_leads, public.potion_crafts,
+  public.potion_flaws, public.potion_caveats FROM PUBLIC, anon, authenticated;
 
 -- Every essence has two common ingredients, one uncommon and one rare.
 INSERT INTO public.potion_ingredients AS i (id, essence, rarity, per_day) VALUES
-  ('emberroot', 'ember', 'common', 4), ('drake-pepper', 'ember', 'common', 4), ('salamander-ash', 'ember', 'uncommon', 2), ('phoenix-feather', 'ember', 'rare', 1),
-  ('silver-kelp', 'tide', 'common', 4), ('brook-mint', 'tide', 'common', 4), ('moonpearl', 'tide', 'uncommon', 2), ('siren-tear', 'tide', 'rare', 1),
-  ('cloudberry', 'gale', 'common', 4), ('thistledown', 'gale', 'common', 4), ('griffin-down', 'gale', 'uncommon', 2), ('stormglass', 'gale', 'rare', 1),
-  ('ironcap', 'stone', 'common', 4), ('troll-moss', 'stone', 'common', 4), ('quartz-bloom', 'stone', 'uncommon', 2), ('basilisk-scale', 'stone', 'rare', 1),
-  ('sunpetal', 'dawn', 'common', 4), ('lark-egg', 'dawn', 'common', 4), ('honey-amber', 'dawn', 'uncommon', 2), ('unicorn-hair', 'dawn', 'rare', 1),
-  ('nightbell', 'dusk', 'common', 4), ('moth-wing', 'dusk', 'common', 4), ('raven-ink', 'dusk', 'uncommon', 2), ('ghost-orchid', 'dusk', 'rare', 1)
+  ('emberroot', 'ember', 'common', 4), ('drake-pepper', 'ember', 'common', 4), ('salamander-ash', 'ember', 'uncommon', 3), ('phoenix-feather', 'ember', 'rare', 2),
+  ('silver-kelp', 'tide', 'common', 4), ('brook-mint', 'tide', 'common', 4), ('moonpearl', 'tide', 'uncommon', 3), ('siren-tear', 'tide', 'rare', 2),
+  ('cloudberry', 'gale', 'common', 4), ('thistledown', 'gale', 'common', 4), ('griffin-down', 'gale', 'uncommon', 3), ('stormglass', 'gale', 'rare', 2),
+  ('ironcap', 'stone', 'common', 4), ('troll-moss', 'stone', 'common', 4), ('quartz-bloom', 'stone', 'uncommon', 3), ('basilisk-scale', 'stone', 'rare', 2),
+  ('sunpetal', 'dawn', 'common', 4), ('lark-egg', 'dawn', 'common', 4), ('honey-amber', 'dawn', 'uncommon', 3), ('unicorn-hair', 'dawn', 'rare', 2),
+  ('nightbell', 'dusk', 'common', 4), ('moth-wing', 'dusk', 'common', 4), ('raven-ink', 'dusk', 'uncommon', 3), ('ghost-orchid', 'dusk', 'rare', 2)
 ON CONFLICT (id) DO UPDATE SET rarity = COALESCE(i.rarity, EXCLUDED.rarity), per_day = COALESCE(i.per_day, EXCLUDED.per_day);
+
+-- The page a player is working on, and a try that could belong to several pages until they choose one.
+-- Missing columns also mean the old, smaller supplies are still in place. Those are raised once, so that
+-- later changes to per_day are kept.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'potion_benches' AND column_name = 'pending'
+  ) THEN
+    ALTER TABLE public.potion_benches
+      ADD COLUMN pursuing smallint REFERENCES public.potions(page) ON DELETE SET NULL,
+      ADD COLUMN pending jsonb;
+    UPDATE public.potion_ingredients SET per_day = 3 WHERE rarity = 'uncommon' AND per_day = 2;
+    UPDATE public.potion_ingredients SET per_day = 2 WHERE rarity = 'rare' AND per_day = 1;
+  END IF;
+END
+$$;
 
 -- Hints get vaguer with rarity: common ones give exact parts, uncommon ones only name the essences,
 -- and rare ones name a single essence. Rare potions take four ingredients, the others three.
@@ -273,6 +351,73 @@ INSERT INTO public.potions (page, name, rarity, value, effect, hint, essences, i
   -- Its essences stay empty here and are filled in with its ingredients further down.
   (51, 'The Potion That Drinks You', 'mystery', 'Priceless', 'Uncork it and it drinks you. For 1 hour you are the liquid in the bottle, with your face floating in it. You can see, hear and speak, and nothing can harm you while the glass is whole. If someone drinks you, you ride along behind their eyes for the rest of the hour and may say one sentence with their mouth. When the hour ends or the bottle breaks, you are standing beside it, dry, and holding a small object that nobody recognises. The DM knows what it is.',
     'Six things on the shelf are the rarest of their kind. Four of them made a pact. Nothing common was invited.', '{}', 'assets/potions/drinks-you.svg')
+ON CONFLICT (page) DO NOTHING;
+
+-- Happy accidents. Their essences say which mixtures make them: three different ones, or the one there is
+-- most of. 'pairs' is two of one and two of another, and 'medley' is four different ones.
+DO $$
+BEGIN
+  -- Mixtures that made nothing before can make one of these now, so they may be tried again.
+  IF NOT EXISTS (SELECT 1 FROM public.potions WHERE rarity = 'oddity') THEN DELETE FROM public.potion_failures; END IF;
+END
+$$;
+INSERT INTO public.potions (page, name, rarity, value, effect, hint, essences, image_url) VALUES
+  (52, 'Mostly Fire', 'oddity', '10 gp', 'For 1 hour you can light a candle, pipe or lamp by pointing at it. You cannot choose not to: if it would light and you point at it, it does.',
+    '', '{ember}', 'assets/potions/mostly-fire.svg'),
+  (53, 'Mostly Damp', 'oddity', '10 gp', 'For 8 hours water will not touch you. This includes any water you are trying to drink.',
+    '', '{tide}', 'assets/potions/mostly-damp.svg'),
+  (54, 'Mostly Air', 'oddity', '10 gp', 'For 1 hour you weigh half as much as usual. A strong wind counts as Difficult Terrain, and people keep offering to hold your sleeve.',
+    '', '{gale}', 'assets/potions/mostly-air.svg'),
+  (55, 'Mostly Gravel', 'oddity', '10 gp', 'For 1 minute you have Resistance to Bludgeoning damage and a Speed of 10 feet. You crunch.',
+    '', '{stone}', 'assets/potions/mostly-gravel.svg'),
+  (56, 'Mostly Morning', 'oddity', '10 gp', 'For 8 hours you feel wide awake. So does everybody who can hear you, because you will not stop humming. It does not replace a rest.',
+    '', '{dawn}', 'assets/potions/mostly-morning.svg'),
+  (57, 'Mostly Midnight', 'oddity', '10 gp', 'For 1 hour you have Darkvision with a range of 60 feet. Bright light makes you sneeze.',
+    '', '{dusk}', 'assets/potions/mostly-midnight.svg'),
+  (58, 'Argument in a Bottle', 'oddity', '10 gp', 'For 10 minutes you hear both sides of every question and have Advantage on Wisdom (Insight) checks. You also argue both sides, out loud, with yourself.',
+    '', '{pairs}', 'assets/potions/argument.svg'),
+  (59, 'Everything Soup', 'oddity', '10 gp', 'You need no food for 24 hours. Once an hour you announce, without meaning to, what you would like for pudding.',
+    '', '{medley}', 'assets/potions/everything-soup.svg'),
+  (60, 'Kettle Breath', 'oddity', '10 gp', 'For 10 minutes you can breathe out enough steam to fog a 5-foot cube. You whistle first, every time.',
+    '', '{ember,gale,tide}', 'assets/potions/kettle-breath.svg'),
+  (61, 'Bathhouse Brick', 'oddity', '10 gp', 'For 8 hours nobody within 10 feet of you feels the cold. Moss starts to grow on you. It brushes off, mostly.',
+    '', '{ember,stone,tide}', 'assets/potions/bathhouse-brick.svg'),
+  (62, 'Sunburnt Tea', 'oddity', '10 gp', 'For 8 hours you are warm, dry and faintly pink, as if you had spent the day at the beach. Gulls follow you.',
+    '', '{dawn,ember,tide}', 'assets/potions/sunburnt-tea.svg'),
+  (63, 'Smugglers Cough', 'oddity', '10 gp', 'For 1 hour only the creature you are looking at can make out your words. Everyone else hears you cough, and some will offer a remedy.',
+    '', '{dusk,ember,tide}', 'assets/potions/smugglers-cough.svg'),
+  (64, 'Chimney Cordial', 'oddity', '10 gp', 'For 1 hour you can climb the inside of anything narrower than 5 feet as easily as a ladder. You always come out covered in soot, even if there was none.',
+    '', '{ember,gale,stone}', 'assets/potions/chimney-cordial.svg'),
+  (65, 'Firework Flu', 'oddity', '10 gp', 'For 10 minutes every sneeze launches a harmless firework that can be seen for a mile. You do not decide when you sneeze.',
+    '', '{dawn,ember,gale}', 'assets/potions/firework-flu.svg'),
+  (66, 'Bonfire Gossip', 'oddity', '10 gp', 'For 1 hour the ashes of any fire will tell you what was last burned there. They exaggerate.',
+    '', '{dusk,ember,gale}', 'assets/potions/bonfire-gossip.svg'),
+  (67, 'Bakers Regret', 'oddity', '10 gp', 'For 1 hour your hands are as hot as an oven stone. You can bake bread on them. Nobody should shake them.',
+    '', '{dawn,ember,stone}', 'assets/potions/bakers-regret.svg'),
+  (68, 'Forge-Sleepers Dram', 'oddity', '10 gp', 'Within the next hour you can fall asleep anywhere, however loud it is. You snore like a bellows, so nobody else can.',
+    '', '{dusk,ember,stone}', 'assets/potions/forge-sleeper.svg'),
+  (69, 'Moths Ambition', 'oddity', '10 gp', 'For 1 hour you always know the way to the nearest open flame. You would very much like to go and look at it.',
+    '', '{dawn,dusk,ember}', 'assets/potions/moths-ambition.svg'),
+  (70, 'Cliffside Murmur', 'oddity', '10 gp', 'For 1 hour you hear the sea in anything you hold to your ear. Once, it answers a yes-or-no question about tomorrows weather. It sulks if you ask about anything else.',
+    '', '{gale,stone,tide}', 'assets/potions/cliffside-murmur.svg'),
+  (71, 'Rainbow Residue', 'oddity', '10 gp', 'For 8 hours a small rainbow hangs over you. Its end points to the nearest coin, which is usually in your own pocket.',
+    '', '{dawn,gale,tide}', 'assets/potions/rainbow-residue.svg'),
+  (72, 'Fog with Opinions', 'oddity', '10 gp', 'For 1 hour a patch of fog the size of a cat follows you. It will hide one small object for you, and returns it before it leaves, but not a moment sooner than it likes.',
+    '', '{dusk,gale,tide}', 'assets/potions/fog-opinions.svg'),
+  (73, 'Garden Variety', 'oddity', '10 gp', 'The next plant you touch within 1 hour bursts into bloom, whatever the season. It considers you its parent.',
+    '', '{dawn,stone,tide}', 'assets/potions/garden-variety.svg'),
+  (74, 'Well-Wishers Water', 'oddity', '10 gp', 'Within 1 hour, one sentence you whisper into a well is heard by somebody drinking elsewhere. You do not choose who, and they will not know it was you.',
+    '', '{dusk,stone,tide}', 'assets/potions/well-wisher.svg'),
+  (75, 'Borrowed Reflection', 'oddity', '10 gp', 'For 1 hour your reflection runs a minute late. Good for seeing who was standing behind you. Useless for shaving.',
+    '', '{dawn,dusk,tide}', 'assets/potions/borrowed-reflection.svg'),
+  (76, 'Weathercock Wine', 'oddity', '10 gp', 'For 8 hours you always know which way the wind is blowing, because you turn to face it whenever you stop paying attention.',
+    '', '{dawn,gale,stone}', 'assets/potions/weathercock-wine.svg'),
+  (77, 'Echo Deposit', 'oddity', '10 gp', 'The next sentence you say within 1 hour makes no sound. It comes out 10 minutes later from wherever you are standing, rather loudly.',
+    '', '{dusk,gale,stone}', 'assets/potions/echo-deposit.svg'),
+  (78, 'Almost Levitation', 'oddity', '10 gp', 'For 10 minutes you float exactly one inch off the ground and leave no footprints. Stairs are a problem.',
+    '', '{dawn,dusk,gale}', 'assets/potions/almost-levitation.svg'),
+  (79, 'Sundials Complaint', 'oddity', '10 gp', 'For 24 hours you always know the exact time. On the hour, you say it out loud, along with how late everyone is.',
+    '', '{dawn,dusk,stone}', 'assets/potions/sundials-complaint.svg')
 ON CONFLICT (page) DO NOTHING;
 
 -- A slight hint at the effect, never at the recipe. Edit them in the table; your changes are kept.
@@ -386,6 +531,7 @@ BEGIN
   -- What made nothing before might make something now.
   IF FOUND THEN DELETE FROM public.potion_failures; END IF;
   DELETE FROM public.potion_notes AS n USING public.potions AS p WHERE p.page = n.page AND p.ingredients IS NULL;
+  DELETE FROM public.potion_leads AS l USING public.potions AS p WHERE p.page = l.page AND p.ingredients IS NULL;
 END
 $$;
 
@@ -409,7 +555,7 @@ SET ingredients = (
       = (SELECT array_agg(e ORDER BY e) FROM unnest(p.essences) AS e)
   ORDER BY random() LIMIT 1
 )
-WHERE p.ingredients IS NULL AND p.rarity <> 'mystery';
+WHERE p.ingredients IS NULL AND p.rarity NOT IN ('mystery', 'oddity');
 
 -- The mystery is any four of the six rare ingredients. No other potion uses more than one.
 WITH picked AS (
@@ -420,9 +566,9 @@ UPDATE public.potions AS p SET ingredients = picked.ingredients, essences = pick
 FROM picked WHERE p.ingredients IS NULL AND p.rarity = 'mystery';
 
 UPDATE public.potions SET heat = (ARRAY['low', 'steady', 'high'])[1 + floor(random() * 3)::integer]
-WHERE heat IS NULL;
+WHERE heat IS NULL AND rarity <> 'oddity';
 UPDATE public.potions SET base = (ARRAY['water', 'wine', 'oil', 'spirits'])[1 + floor(random() * 4)::integer]
-WHERE base IS NULL;
+WHERE base IS NULL AND rarity <> 'oddity';
 UPDATE public.potions SET ground = ingredients[1 + floor(random() * cardinality(ingredients))::integer]
 WHERE ground IS NULL OR ground <> ALL (ingredients);
 
@@ -435,24 +581,128 @@ AS $$
       'name', p_potion.name, 'effect', p_potion.effect, 'value', p_potion.value,
       'ingredients', to_jsonb(p_potion.ingredients), 'base', p_potion.base,
       'ground', p_potion.ground, 'heat', p_potion.heat, 'image_url', p_potion.image_url
-    ) ELSE jsonb_build_object('teaser', p_potion.teaser) END
+    ) || CASE WHEN p_potion.rarity = 'oddity' THEN jsonb_build_object('essences', to_jsonb(p_potion.essences)) ELSE '{}'::jsonb END ELSE jsonb_build_object('teaser', p_potion.teaser) END
 $$;
 
--- What one try proved about one potion. heat_off is 1 when the flame was too hot and -1 when too low.
-CREATE OR REPLACE FUNCTION public.potion_verdict(p_potion public.potions, p_base text, p_ingredients text[], p_ground text, p_heat text)
-RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = public
+-- The happy accident a mixture makes.
+CREATE OR REPLACE FUNCTION public.potion_oddity(p_mix text[])
+RETURNS public.potions LANGUAGE sql STABLE SET search_path = public
+AS $$
+  WITH parts AS (
+    SELECT i.essence, count(*) AS n FROM public.potion_ingredients AS i WHERE i.id = ANY (p_mix) GROUP BY i.essence
+  ), shape AS (
+    SELECT count(*) AS kinds, max(n) AS most, sum(n) AS total FROM parts
+  )
+  SELECT p.* FROM public.potions AS p, shape
+  WHERE p.rarity = 'oddity' AND p.essences = CASE
+    WHEN kinds = 4 THEN ARRAY['medley']
+    WHEN total = 4 AND kinds = 2 AND most = 2 THEN ARRAY['pairs']
+    WHEN most = 1 THEN (SELECT array_agg(essence ORDER BY essence) FROM parts)
+    ELSE (SELECT array_agg(essence) FROM parts WHERE n = shape.most)
+  END
+$$;
+
+-- A flawed version of a potion: the same effect with a caveat for everything that went wrong, at half the price.
+CREATE OR REPLACE FUNCTION public.potion_flawed(p_potion public.potions, p_flaws text[])
+RETURNS jsonb LANGUAGE sql STABLE SET search_path = public
 AS $$
   SELECT jsonb_build_object(
     'page', p_potion.page,
-    'ingredients', (SELECT jsonb_object_agg(x, x = ANY (p_potion.ingredients)) FROM unnest(p_ingredients) AS x),
-    'complete', p_ingredients @> p_potion.ingredients AND p_ingredients <@ p_potion.ingredients,
-    'needs_more', cardinality(p_ingredients) < cardinality(p_potion.ingredients),
-    'base', p_base, 'base_right', p_base = p_potion.base,
-    'ground', p_ground, 'ground_right', p_ground = p_potion.ground,
-    'heat', p_heat, 'heat_off', sign(
-      array_position(ARRAY['low', 'steady', 'high'], p_heat) - array_position(ARRAY['low', 'steady', 'high'], p_potion.heat)
-    )
+    'name', CASE p_flaws[1] WHEN 'hot' THEN 'Scorched ' WHEN 'cool' THEN 'Half-Cooked ' WHEN 'ground' THEN 'Badly Ground ' ELSE 'Misbegotten ' END
+      || regexp_replace(p_potion.name, '^The ', ''),
+    'effect', p_potion.effect,
+    'caveats', (
+      SELECT COALESCE(jsonb_agg(c.caveat ORDER BY array_position(p_flaws, c.flaw)), '[]'::jsonb)
+      FROM public.potion_caveats AS c WHERE c.flaw = ANY (p_flaws) AND c.variant = p_potion.page % 6
+    ),
+    'value', CASE WHEN p_potion.value ~ '^[0-9]{1,6} gp$' THEN (split_part(p_potion.value, ' ', 1)::integer / 2) || ' gp' ELSE p_potion.value END,
+    'image_url', p_potion.image_url
   )
+$$;
+
+-- What one try proved about one potion. With two or more of its ingredients, everything. With only one,
+-- that one of them belongs, but not which. With none, that none of them do.
+-- heat_off is 1 when the flame was too hot and -1 when too low.
+CREATE OR REPLACE FUNCTION public.potion_verdict(p_potion public.potions, p_base text, p_ingredients text[], p_ground text, p_heat text)
+RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = public
+AS $$
+  SELECT jsonb_build_object('page', p_potion.page, 'mix', to_jsonb(p_ingredients), 'matches', shared.n)
+    || CASE
+      WHEN shared.n = 1 THEN jsonb_build_object('ingredients', '{}'::jsonb)
+      ELSE jsonb_build_object('ingredients', (SELECT jsonb_object_agg(x, x = ANY (p_potion.ingredients)) FROM unnest(p_ingredients) AS x))
+    END
+    || CASE WHEN shared.n < 2 THEN '{}'::jsonb ELSE jsonb_build_object(
+      'complete', p_ingredients @> p_potion.ingredients AND p_ingredients <@ p_potion.ingredients,
+      'base', p_base, 'base_right', p_base = p_potion.base,
+      'ground', p_ground, 'ground_right', p_ground = p_potion.ground,
+      'heat', p_heat, 'heat_off', sign(
+        array_position(ARRAY['low', 'steady', 'high'], p_heat) - array_position(ARRAY['low', 'steady', 'high'], p_potion.heat)
+      )
+    ) END
+  FROM (SELECT count(*) AS n FROM unnest(p_ingredients) AS x WHERE x = ANY (p_potion.ingredients)) AS shared
+$$;
+
+-- Ingredients of a page that a player's own tries have proven.
+CREATE OR REPLACE FUNCTION public.potion_proven(p_user uuid, p_potion public.potions)
+RETURNS text[] LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT COALESCE(array_agg(DISTINCT x), '{}')
+  FROM public.potion_notes AS n
+  CROSS JOIN LATERAL (SELECT array_agg(i) AS hits FROM unnest(n.ingredients) AS i WHERE i = ANY (p_potion.ingredients)) AS shared
+  CROSS JOIN LATERAL unnest(shared.hits) AS x
+  WHERE n.user_id = p_user AND n.page = p_potion.page AND cardinality(shared.hits) >= 2
+$$;
+
+-- Writes a try on a page and returns its verdict. The second different mixture with at least two right
+-- ingredients earns a clue, and on a rare page the fourth earns another. The mystery page never gives one.
+CREATE OR REPLACE FUNCTION public.potion_note(p_user uuid, p_page smallint, p_base text, p_mix text[], p_ground text, p_heat text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+AS $$
+DECLARE
+  v_potion public.potions;
+  v_proven text[];
+  v_bought text[] := '{}';
+  v_tries integer;
+  v_leads integer;
+  v_lead public.potion_ingredients;
+  v_decoy text;
+BEGIN
+  SELECT * INTO v_potion FROM public.potions AS p WHERE p.page = p_page;
+  INSERT INTO public.potion_notes (user_id, page, base, ingredients, ground, heat)
+  VALUES (p_user, p_page, p_base, p_mix, p_ground, p_heat) ON CONFLICT DO NOTHING;
+
+  SELECT count(DISTINCT n.ingredients) INTO v_tries FROM public.potion_notes AS n
+  WHERE n.user_id = p_user AND n.page = p_page
+    AND (SELECT count(*) FROM unnest(n.ingredients) AS x WHERE x = ANY (v_potion.ingredients)) >= 2;
+  SELECT count(*) INTO v_leads FROM public.potion_leads AS l WHERE l.user_id = p_user AND l.page = p_page;
+
+  IF v_potion.rarity <> 'mystery' AND ((v_leads = 0 AND v_tries >= 2) OR (v_leads = 1 AND v_tries >= 4 AND v_potion.rarity = 'rare')) THEN
+    v_proven := public.potion_proven(p_user, v_potion);
+    IF to_regclass('public.potion_clues') IS NOT NULL THEN -- nobody needs a clue to something they paid for
+      EXECUTE 'SELECT COALESCE(array_agg(ingredient), ''{}'') FROM public.potion_clues WHERE user_id = $1 AND page = $2'
+      INTO v_bought USING p_user, p_page;
+    END IF;
+    SELECT i.* INTO v_lead FROM public.potion_ingredients AS i
+    WHERE i.id = ANY (v_potion.ingredients) AND i.id <> ALL (v_proven) AND i.id <> ALL (v_bought)
+      AND NOT EXISTS (SELECT 1 FROM public.potion_leads AS l WHERE l.user_id = p_user AND l.page = p_page AND l.ingredient = i.id)
+    ORDER BY random() LIMIT 1;
+    IF FOUND THEN
+      IF v_lead.rarity <> 'common' THEN
+        -- An ingredient already crossed off this page would give the false essence away.
+        SELECT i.essence INTO v_decoy FROM public.potion_ingredients AS i
+        WHERE i.rarity = v_lead.rarity AND i.id <> v_lead.id AND NOT EXISTS (
+          SELECT 1 FROM public.potion_notes AS n
+          WHERE n.user_id = p_user AND n.page = p_page AND i.id = ANY (n.ingredients)
+            AND (SELECT count(*) FROM unnest(n.ingredients) AS x WHERE x = ANY (v_potion.ingredients)) <> 1
+        ) ORDER BY random() LIMIT 1;
+      END IF;
+      INSERT INTO public.potion_leads (user_id, page, ingredient, essences)
+      VALUES (p_user, p_page, v_lead.id, (SELECT array_agg(e ORDER BY e) FROM unnest(ARRAY[v_lead.essence, v_decoy]) AS e WHERE e IS NOT NULL))
+      ON CONFLICT DO NOTHING;
+    END IF;
+  END IF;
+  RETURN public.potion_verdict(v_potion, p_base, p_mix, p_ground, p_heat);
+END
 $$;
 
 -- What a player has left today. The DM's supplies never run out, for testing, unless the DM is previewing
@@ -499,6 +749,23 @@ BEGIN
       FROM public.potion_notes AS n JOIN public.potions AS p ON p.page = n.page
       WHERE n.user_id = v_user
     ),
+    -- A clue is done with once its ingredient has been proven.
+    'leads', (
+      SELECT COALESCE(jsonb_agg(jsonb_build_object('page', l.page, 'rarity', i.rarity, 'essences', to_jsonb(l.essences)) ORDER BY l.earned_at), '[]'::jsonb)
+      FROM public.potion_leads AS l
+      JOIN public.potions AS p ON p.page = l.page
+      JOIN public.potion_ingredients AS i ON i.id = l.ingredient
+      WHERE l.user_id = v_user AND l.ingredient <> ALL (public.potion_proven(v_user, p))
+    ),
+    'flaws', (
+      SELECT COALESCE(jsonb_agg(public.potion_flawed(p, f.flaws) ORDER BY f.page), '[]'::jsonb)
+      FROM public.potion_flaws AS f JOIN public.potions AS p ON p.page = f.page
+      WHERE f.user_id = v_user
+        AND NOT EXISTS (SELECT 1 FROM public.potion_discoveries AS d WHERE d.user_id = v_user AND d.page = f.page)
+    ),
+    'pursuing', (SELECT b.pursuing FROM public.potion_benches AS b WHERE b.user_id = v_user),
+    -- The pages to choose between, if the last try is still waiting for an answer.
+    'pending', (SELECT b.pending -> 'pages' FROM public.potion_benches AS b WHERE b.user_id = v_user AND (b.pending ->> 'owed')::boolean),
     'bench', public.potion_bench(v_user, p_as_player),
     'crafted_page', (
       SELECT c.page FROM public.potion_crafts AS c
@@ -513,9 +780,29 @@ DROP FUNCTION IF EXISTS public.brew_potion(text[]);
 DROP FUNCTION IF EXISTS public.brew_potion(text[], text);
 DROP FUNCTION IF EXISTS public.brew_potion(text, text[], text, text, boolean);
 
+-- Writes a waiting try on the chosen page if it is one of those it could belong to. If not, and no page has
+-- had it yet, it goes to the page it came closest to.
+CREATE OR REPLACE FUNCTION public.settle_potion_try(p_user uuid, p_pending jsonb, p_page integer)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+AS $$
+DECLARE
+  v_try jsonb := p_pending -> 'try';
+  v_page smallint;
+BEGIN
+  IF p_pending -> 'pages' @> to_jsonb(p_page) THEN v_page := p_page;
+  ELSIF (p_pending ->> 'owed')::boolean THEN v_page := (p_pending ->> 'closest')::smallint;
+  END IF;
+  IF v_page IS NULL THEN RETURN NULL; END IF;
+  RETURN public.potion_note(p_user, v_page, v_try ->> 'base', ARRAY(SELECT jsonb_array_elements_text(v_try -> 'mix')), v_try ->> 'ground', v_try ->> 'heat');
+END
+$$;
+
 -- One try. p_spilled means the player poured at the wrong moment, so it fails even if all else is right.
--- A failed try is compared with the undiscovered potion it came closest to, if it has at least two of
--- that potion's ingredients (ground or whole), and the player learns what was right and wrong about it.
+-- A failed try is judged against the page the player is working on, and against another undiscovered page
+-- if it came closer to that. With no page chosen, a try that shares two or more ingredients with several
+-- undiscovered potions waits in pending until pursue_potion says which of them it was for.
+-- A well-timed try always makes something: a flawed potion if the ingredients were right, and otherwise
+-- the happy accident those essences lead to.
 CREATE OR REPLACE FUNCTION public.brew_potion(p_base text, p_ingredients text[], p_ground text, p_heat text, p_spilled boolean, p_as_player boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
 AS $$
@@ -525,6 +812,15 @@ DECLARE
   v_mix text[];
   v_potion public.potions;
   v_closest public.potions;
+  v_closest_n integer;
+  v_pages smallint[]; -- undiscovered pages that share at least two ingredients with this mixture
+  v_note jsonb;
+  v_other jsonb;
+  v_oddity public.potions;
+  v_flaws text[];
+  v_made jsonb;
+  v_new integer;
+  v_try jsonb;
   v_bench public.potion_benches;
   v_missing text;
   v_result jsonb;
@@ -546,7 +842,6 @@ BEGIN
   IF v_bench.day <> v_today THEN
     v_bench.day := v_today;
     v_bench.failed_tries := 0;
-    v_bench.used := '{}';
     v_bench.spent := '{}'::jsonb;
   END IF;
 
@@ -557,7 +852,6 @@ BEGIN
 
   IF (public.potion_bench(v_user, p_as_player) ->> 'endless')::boolean THEN
     v_bench.failed_tries := -1; -- never reaches a third failure
-    v_bench.used := '{}';
     v_bench.spent := '{}'::jsonb; -- and refills what a player preview used up
   ELSE
     SELECT i.id INTO v_missing FROM public.potion_ingredients AS i
@@ -565,72 +859,154 @@ BEGIN
     IF FOUND THEN RAISE EXCEPTION 'You have no % left today.', initcap(replace(v_missing, '-', ' ')); END IF;
   END IF;
 
+  -- A try nobody chose a page for goes to the closest one, unless this is the same try sent again.
+  v_try := jsonb_build_object('base', p_base, 'mix', to_jsonb(v_mix), 'ground', p_ground, 'heat', p_heat);
+  IF (v_bench.pending ->> 'owed')::boolean AND v_bench.pending -> 'try' <> v_try THEN
+    PERFORM public.settle_potion_try(v_user, v_bench.pending, NULL);
+  END IF;
+  v_bench.pending := NULL;
+
   IF v_potion.base = p_base AND v_potion.ground = p_ground AND v_potion.heat = p_heat AND NOT COALESCE(p_spilled, false) THEN
     INSERT INTO public.potion_discoveries (user_id, page) VALUES (v_user, v_potion.page) ON CONFLICT DO NOTHING;
+    IF v_bench.pursuing = v_potion.page THEN v_bench.pursuing := NULL; END IF;
     v_result := jsonb_build_object('result', 'discovered', 'potion', public.potion_page(v_potion, true));
   ELSE
-    IF v_potion.page IS NULL THEN
-      INSERT INTO public.potion_failures (user_id, ingredients) VALUES (v_user, v_mix) ON CONFLICT DO NOTHING;
+    IF NOT COALESCE(p_spilled, false) THEN
+      IF v_potion.page IS NULL THEN
+        INSERT INTO public.potion_failures (user_id, ingredients) VALUES (v_user, v_mix) ON CONFLICT DO NOTHING;
+        v_oddity := public.potion_oddity(v_mix);
+        IF v_oddity.page IS NOT NULL THEN
+          INSERT INTO public.potion_discoveries (user_id, page) VALUES (v_user, v_oddity.page) ON CONFLICT DO NOTHING;
+          GET DIAGNOSTICS v_new = ROW_COUNT;
+          v_made := jsonb_build_object('kind', 'oddity', 'new', v_new > 0, 'potion', public.potion_page(v_oddity, true));
+        END IF;
+      ELSE
+        v_flaws := array_remove(ARRAY[
+          CASE sign(array_position(ARRAY['low', 'steady', 'high'], p_heat) - array_position(ARRAY['low', 'steady', 'high'], v_potion.heat))
+            WHEN 1 THEN 'hot' WHEN -1 THEN 'cool' END,
+          CASE WHEN p_ground <> v_potion.ground THEN 'ground' END,
+          CASE WHEN p_base <> v_potion.base THEN 'base' END
+        ], NULL);
+        v_made := jsonb_build_object(
+          'kind', 'flawed', 'potion', public.potion_flawed(v_potion, v_flaws),
+          'new', NOT EXISTS (SELECT 1 FROM public.potion_flaws AS f WHERE f.user_id = v_user AND f.page = v_potion.page)
+        );
+        INSERT INTO public.potion_flaws AS f (user_id, page, flaws) VALUES (v_user, v_potion.page, v_flaws)
+        ON CONFLICT (user_id, page) DO UPDATE SET flaws = EXCLUDED.flaws, made_at = now();
+      END IF;
     END IF;
+    SELECT COALESCE(array_agg(p.page ORDER BY p.page), '{}') INTO v_pages
+    FROM public.potions AS p
+    WHERE (SELECT count(*) FROM unnest(v_mix) AS x WHERE x = ANY (p.ingredients)) >= 2
+      AND NOT EXISTS (SELECT 1 FROM public.potion_discoveries AS d WHERE d.user_id = v_user AND d.page = p.page);
     -- Ties go to a potion the player already has notes, a hint or the same number of ingredients for.
     SELECT p.* INTO v_closest
     FROM public.potions AS p
     CROSS JOIN LATERAL (SELECT count(*) AS n FROM unnest(v_mix) AS x WHERE x = ANY (p.ingredients)) AS shared
-    WHERE shared.n >= 2
-      AND NOT EXISTS (SELECT 1 FROM public.potion_discoveries AS d WHERE d.user_id = v_user AND d.page = p.page)
+    WHERE p.page = ANY (v_pages)
     ORDER BY (p.ingredients = v_mix) DESC, shared.n DESC,
       EXISTS (SELECT 1 FROM public.potion_notes AS n WHERE n.user_id = v_user AND n.page = p.page) DESC,
       EXISTS (SELECT 1 FROM public.potion_hints AS h WHERE h.user_id = v_user AND h.page = p.page) DESC,
       (cardinality(p.ingredients) = cardinality(v_mix)) DESC, p.page
     LIMIT 1;
-    IF FOUND THEN
-      INSERT INTO public.potion_notes (user_id, page, base, ingredients, ground, heat)
-      VALUES (v_user, v_closest.page, p_base, v_mix, p_ground, p_heat) ON CONFLICT DO NOTHING;
-      v_result := jsonb_build_object('result', 'close', 'note', public.potion_verdict(v_closest, p_base, v_mix, p_ground, p_heat));
-    ELSE
-      v_result := jsonb_build_object('result', 'nothing');
+    v_closest_n := (SELECT count(*) FROM unnest(v_mix) AS x WHERE x = ANY (v_closest.ingredients));
+
+    IF v_bench.pursuing IS NOT NULL THEN
+      v_note := public.potion_note(v_user, v_bench.pursuing, p_base, v_mix, p_ground, p_heat);
+      IF v_closest_n > (v_note ->> 'matches')::integer THEN
+        v_other := public.potion_note(v_user, v_closest.page, p_base, v_mix, p_ground, p_heat);
+      END IF;
+      v_pages := array_remove(v_pages, v_bench.pursuing);
+    ELSIF cardinality(v_pages) = 1 OR v_closest.ingredients = v_mix THEN
+      -- Only one page it could be, so the player is working on that one now.
+      v_bench.pursuing := v_closest.page;
+      v_note := public.potion_note(v_user, v_closest.page, p_base, v_mix, p_ground, p_heat);
+      v_pages := array_remove(v_pages, v_closest.page);
     END IF;
-    v_result := v_result || jsonb_build_object('spilled', COALESCE(p_spilled, false), 'real', v_potion.page IS NOT NULL);
+    IF cardinality(v_pages) > 0 THEN
+      v_bench.pending := jsonb_build_object('try', v_try, 'pages', to_jsonb(v_pages), 'closest', v_closest.page, 'owed', v_note IS NULL);
+    END IF;
+    v_result := jsonb_build_object(
+      'result', CASE WHEN v_note IS NULL AND cardinality(v_pages) = 0 THEN 'nothing' ELSE 'close' END,
+      'note', v_note, 'other', v_other, 'made', v_made, 'choices', to_jsonb(v_pages),
+      'spilled', COALESCE(p_spilled, false), 'real', v_potion.page IS NOT NULL
+    );
   END IF;
 
   IF v_result ->> 'result' = 'discovered' THEN
     v_bench.failed_tries := 0;
-    v_bench.used := '{}';
   ELSIF v_bench.failed_tries >= 0 AND COALESCE(p_spilled, false) THEN -- a well-timed pour never costs a chance
     v_bench.failed_tries := v_bench.failed_tries + 1;
-    SELECT array_agg(DISTINCT x ORDER BY x) INTO v_bench.used FROM unnest(v_bench.used || v_mix) AS x;
     IF v_bench.failed_tries >= 3 THEN
-      v_lost := v_bench.used;
+      v_lost := v_mix;
       SELECT v_bench.spent || jsonb_object_agg(x, COALESCE((v_bench.spent ->> x)::integer, 0) + 1)
       INTO v_bench.spent FROM unnest(v_lost) AS x;
       v_bench.failed_tries := 0;
-      v_bench.used := '{}';
     END IF;
   END IF;
   UPDATE public.potion_benches SET day = v_bench.day, failed_tries = greatest(v_bench.failed_tries, 0),
-    used = v_bench.used, spent = v_bench.spent
+    used = '{}', spent = v_bench.spent, pursuing = v_bench.pursuing, pending = v_bench.pending
   WHERE user_id = v_user;
-  RETURN v_result || jsonb_build_object('lost', to_jsonb(v_lost), 'bench', public.potion_bench(v_user, p_as_player));
+  RETURN v_result || jsonb_build_object(
+    'lost', to_jsonb(v_lost), 'bench', public.potion_bench(v_user, p_as_player), 'book', public.get_potion_book(p_as_player)
+  );
 END
 $$;
 
+-- Chooses the page to work on, or none with NULL. A waiting try goes to the chosen page if it could
+-- belong there, and otherwise to the page it came closest to.
+CREATE OR REPLACE FUNCTION public.pursue_potion(p_page integer, p_as_player boolean DEFAULT false)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
+AS $$
+DECLARE
+  v_user uuid := auth.uid();
+  v_bench public.potion_benches;
+  v_note jsonb;
+BEGIN
+  IF v_user IS NULL THEN RAISE EXCEPTION 'Sign in before brewing.'; END IF;
+  IF p_page IS NOT NULL THEN
+    IF NOT EXISTS (SELECT 1 FROM public.potions AS p WHERE p.page = p_page) THEN
+      RAISE EXCEPTION 'That page is not in the notebook.';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.potions AS p WHERE p.page = p_page AND p.rarity = 'oddity') THEN
+      RAISE EXCEPTION 'Nobody sets out to make one of these.';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.potion_discoveries AS d WHERE d.user_id = v_user AND d.page = p_page) THEN
+      RAISE EXCEPTION 'You already know this recipe.';
+    END IF;
+  END IF;
+  INSERT INTO public.potion_benches (user_id, day) VALUES (v_user, (clock_timestamp() AT TIME ZONE 'UTC')::date) ON CONFLICT DO NOTHING;
+  SELECT * INTO v_bench FROM public.potion_benches AS b WHERE b.user_id = v_user FOR UPDATE;
+  v_note := public.settle_potion_try(v_user, v_bench.pending, p_page);
+  UPDATE public.potion_benches SET pursuing = p_page, pending = NULL WHERE user_id = v_user;
+  RETURN jsonb_build_object('note', v_note, 'book', public.get_potion_book(p_as_player));
+END
+$$;
+
+-- Bottles a discovered potion, or the flawed version of one that has not been made properly yet.
 CREATE OR REPLACE FUNCTION public.craft_potion(p_page integer)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
 AS $$
 DECLARE
   v_user uuid := auth.uid();
   v_potion public.potions;
+  v_bottle jsonb;
   v_new integer;
 BEGIN
   IF v_user IS NULL THEN RAISE EXCEPTION 'Sign in before crafting a potion.'; END IF;
   IF EXISTS (SELECT 1 FROM public.profiles AS p WHERE p.id = v_user AND lower(trim(p.role)) = 'dm') THEN
     RAISE EXCEPTION 'DM accounts have no inventory to put a potion in.';
   END IF;
-  SELECT p.* INTO v_potion
-  FROM public.potions AS p
-  JOIN public.potion_discoveries AS d ON d.page = p.page AND d.user_id = v_user
-  WHERE p.page = p_page;
-  IF NOT FOUND THEN RAISE EXCEPTION 'You have not discovered that potion yet.'; END IF;
+  SELECT * INTO v_potion FROM public.potions AS p WHERE p.page = p_page;
+  IF EXISTS (SELECT 1 FROM public.potion_discoveries AS d WHERE d.page = p_page AND d.user_id = v_user) THEN
+    v_bottle := jsonb_build_object('name', v_potion.name, 'effect', v_potion.effect, 'value', v_potion.value);
+  ELSE
+    SELECT public.potion_flawed(v_potion, f.flaws) INTO v_bottle
+    FROM public.potion_flaws AS f WHERE f.page = p_page AND f.user_id = v_user;
+    IF NOT FOUND THEN RAISE EXCEPTION 'You have not discovered that potion yet.'; END IF;
+    v_bottle := jsonb_set(v_bottle, '{effect}', to_jsonb((v_bottle ->> 'effect') || ' Caveat: '
+      || (SELECT string_agg(c, ' ') FROM jsonb_array_elements_text(v_bottle -> 'caveats') AS c)));
+  END IF;
 
   INSERT INTO public.potion_crafts (user_id, rest_id, page)
   VALUES (v_user, public.current_long_rest(), v_potion.page)
@@ -641,16 +1017,19 @@ BEGIN
   END IF;
 
   INSERT INTO public.player_inventories (user_id, loot_id, item_name, item_description, item_value, quantity, image_url)
-  VALUES (v_user, NULL, v_potion.name, v_potion.effect, v_potion.value, 1, v_potion.image_url);
-  RETURN jsonb_build_object('page', v_potion.page, 'name', v_potion.name);
+  VALUES (v_user, NULL, v_bottle ->> 'name', v_bottle ->> 'effect', v_bottle ->> 'value', 1, v_potion.image_url);
+  RETURN jsonb_build_object('page', v_potion.page, 'name', v_bottle ->> 'name');
 END
 $$;
 
 REVOKE ALL ON FUNCTION public.current_long_rest(), public.declare_long_rest(),
   public.potion_page(public.potions, boolean), public.potion_verdict(public.potions, text, text[], text, text),
   public.potion_bench(uuid, boolean), public.get_potion_book(boolean),
+  public.potion_oddity(text[]), public.potion_flawed(public.potions, text[]),
+  public.potion_proven(uuid, public.potions), public.potion_note(uuid, smallint, text, text[], text, text),
+  public.settle_potion_try(uuid, jsonb, integer), public.pursue_potion(integer, boolean),
   public.brew_potion(text, text[], text, text, boolean, boolean), public.craft_potion(integer) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.declare_long_rest(), public.get_potion_book(boolean),
+GRANT EXECUTE ON FUNCTION public.declare_long_rest(), public.get_potion_book(boolean), public.pursue_potion(integer, boolean),
   public.brew_potion(text, text[], text, text, boolean, boolean), public.craft_potion(integer) TO authenticated;
 
 -- Lets open workshops notice a long rest the moment it is declared.

@@ -49,6 +49,7 @@
       (data || []).forEach(each);
     });
     PAGES.forEach(([id, title, words]) => found.push({ group: 'Pages', key: `page:${id}`, title, text: '', words, tag: '', open: page(id) }));
+    if (dm) found.push({ group: 'Pages', key: 'page:party', title: 'Party overview', text: '', words: 'dm players status gold inventory items classes', tag: 'Restricted Archives', open: () => { window.navigateTo('restricted', true); window.openPartyOverview(); } });
     if (dm) found.push({ group: 'Pages', key: 'page:restricted', title: 'Restricted Archives', text: '', words: 'dm secrets encounters lore house points', tag: '', open: page('restricted') });
     (window.AcademyCourses?.catalog ? [...AcademyCourses.catalog.core, ...AcademyCourses.catalog.elective] : [])
       .forEach(course => add('Classes', course.id, course.name, `${course.description} ${course.perk}`, page('classes'), course.teacher === 'TBA' ? '' : course.teacher));

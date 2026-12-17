@@ -338,8 +338,8 @@ window.GamesHub = function GamesHub() {
           <article className="game-launch-card potion-launch-card">
             <div className="game-launch-topline"><span className="games-kicker">Mix and discover</span><span className="games-session-status">Solo game</span></div>
             <h3>Potion Workshop</h3>
-            <p>Work out the base, ingredients and flame behind each potion in your notebook. Three badly timed pours cost you the ingredients you used.</p>
-            <div className="game-launch-activity"><span>50 potions to discover</span><span>Craft one real potion per long rest</span></div>
+            <p>Work out the base, ingredients and flame behind each potion in your notebook. Every third badly timed pour costs you what is in the cauldron.</p>
+            <div className="game-launch-activity"><span>79 potions to discover</span><span>Craft one real potion per long rest</span></div>
             <button className="btn game-launch-action" type="button" onClick={() => setSelectedScene('potions')}>Enter workshop</button>
           </article>
 

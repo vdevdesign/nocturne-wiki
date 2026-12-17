@@ -1477,7 +1477,6 @@
 @media (min-width: 621px) and (max-width: 1150px) {
   .restricted-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .restricted-tabs button { white-space: normal; }
-  .restricted-tabs button:last-child { grid-column: span 2; }
 }
 .character-private-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-top: 12px; }
 .character-private-detail { padding: 10px; border: 1px solid rgba(138,104,214,0.25); border-radius: 7px; background: rgba(138,104,214,0.05); }
@@ -1498,7 +1497,6 @@
   .inventory-item-thumb { width: 48px; height: 48px; }
   .restricted-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .restricted-tabs button { min-height: 42px; white-space: normal; }
-  .restricted-tabs button:first-child { grid-column: 1 / -1; }
 }
 
 :root[data-theme="alucard"] .block-card,
@@ -1626,6 +1624,8 @@
   .top-bar { top: 10px; right: 12px; z-index: 1301; }
   .has-top-bar .mobile-nav-bar { padding-right: 60px; }
   .has-top-bar.has-dm-controls .mobile-nav-bar { padding-right: 172px; }
+  /* The count sits on the button's corner, so it cannot push the search button over the menu bar. */
+  .top-bar .dm-controls-toggle b { position: absolute; top: -6px; right: -6px; margin: 0; }
   .has-top-bar #appMain.session-chats-active { padding-top: 10px; }
   .mobile-nav-bar {
     display: flex;
@@ -1656,6 +1656,7 @@
   .mobile-nav-toggle:hover,
   .mobile-nav-toggle:focus-visible { border-color: var(--gold); color: var(--gold); }
   .mobile-nav-title { flex: 1; font-family: var(--font-title); font-size: 23px; font-weight: 600; }
+  @media (max-width: 350px) { .has-dm-controls .mobile-nav-title { display: none; } }
   .mobile-theme-studio-btn {
     display: inline-flex;
     position: relative;
@@ -2424,11 +2425,12 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
 <link rel="stylesheet" href="pages/common-room.css?v=20261216-editor">
 <link rel="stylesheet" href="pages/text-editor.css?v=20261216-space">
 <link rel="stylesheet" href="pages/npcs.css?v=20261216-npcs">
+<link rel="stylesheet" href="pages/party-overview.css?v=20261217-gold">
 <link rel="stylesheet" href="pages/site-search.css?v=20261216-search">
 <link rel="stylesheet" href="pages/gold-shop.css?v=20261216-backdrops2-dmframe-title-home-lines-big">
 <link rel="stylesheet" href="pages/gold-market.css?v=20261216-editor">
 <link rel="stylesheet" href="pages/chat-profile.css?v=20261216-profiles-stars-mini-dmframe-home-big-savebar-name-box">
-<link rel="stylesheet" href="pages/games/potion-brewing.css?v=20261216-stir">
+<link rel="stylesheet" href="pages/games/potion-brewing.css?v=20261217-accidents">
 </head>
 <body>
 
@@ -2439,6 +2441,7 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
 <script src="pages/TextEditor.js?v=20261216-flush"></script>
 <script src="pages/DndChoices.js?v=20261216-editor"></script>
 <script src="pages/NpcDirectory.js?v=20261216-npcs"></script>
+<script src="pages/PartyOverview.js?v=20261217-gold"></script>
 <script type="text/babel" src="pages/ChatComposer.jsx?v=20261216-active"></script>
 <script type="text/babel" src="pages/ChatProfile.jsx?v=20261216-editor"></script>
 <script type="text/babel" src="pages/StarredMessages.jsx?v=20261216-stars"></script>
@@ -2463,18 +2466,18 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
 <script type="text/babel" src="pages/games/RuneDuel.jsx?v=20261215-arena"></script>
 <script type="text/babel" src="pages/games/SharedConstellation.jsx?v=20261215-saved-stars"></script>
 <script type="text/babel" src="pages/games/GoldGambling.jsx"></script>
-<script type="text/babel" src="pages/games/PotionBrewing.jsx?v=20261217-reconnect"></script>
+<script type="text/babel" src="pages/games/PotionBrewing.jsx?v=20261217-accidents"></script>
 <script type="text/babel" src="pages/GoldShopPage.jsx?v=20261216-realm-mini-title-lines"></script>
 <script type="text/babel" src="pages/TavernRound.jsx?v=20261216-realm"></script>
 <script type="text/babel" src="pages/RealmShops.jsx?v=20261216-draft"></script>
 <script type="text/babel" src="pages/FavoursPage.jsx?v=20261216-editor"></script>
 <script type="text/babel" src="pages/DmControls.jsx?v=20261216-search"></script>
-<script type="text/babel" src="pages/SiteSearch.jsx?v=20261216-search"></script>
+<script type="text/babel" src="pages/SiteSearch.jsx?v=20261217-gold"></script>
 <script src="pages/games/AshbornEngine.js?v=20261215-nights"></script>
 <script src="pages/games/AshbornRenderer.js?v=20261215-nights"></script>
 <script type="text/babel" src="pages/games/FiveNightsAtAshborns.jsx?v=20261215-nights"></script>
 <script type="text/babel" src="pages/games/DragonchessScene.jsx?v=20261215-online"></script>
-<script type="text/babel" src="pages/games/GamesHub.jsx?v=20261216-pour"></script>
+<script type="text/babel" src="pages/games/GamesHub.jsx?v=20261217-pursue"></script>
 <script type="text/babel" src="App.jsx?v=20261216-search"></script>
 <div id="legacy-app" style="display:none;">
 
@@ -5871,6 +5874,7 @@ async function saveInlineLootEdit(itemId) {
   function renderRestrictedNavigation(activeSection) {
     const tabs = [
       ['overview', 'Overview', "showRestrictedHub()"],
+      ['party', 'Party', 'openPartyOverview()'],
       ['encounters', 'Encounters', "openRestrictedSubSection('encounters', 'Encounters & Stat Blocks', 'Monsters, NPC combat stats, and tactical notes with HP trackers.', 'Encounter')"],
       ['lore', 'Deep Lore', "openRestrictedSubSection('lore', 'Deep Lore', 'Behind-the-scenes world history, truths, and campaign secrets.', 'Lore Entry')"],
       ['session_skeletons', 'Session Outlines', "openRestrictedSubSection('session_skeletons', 'Session Skeletons', 'Upcoming session outlines, beats, and contingencies.', 'Session Skeleton')"],
@@ -5892,6 +5896,11 @@ async function saveInlineLootEdit(itemId) {
     container.innerHTML = `
       ${renderRestrictedNavigation('overview')}
       <div class="restricted-grid">
+        <div class="hub-card" onclick="openPartyOverview()">
+          <h4>Party</h4>
+          <p class="hub-desc">Every player's status, gold, inventory and classes at a glance.</p>
+        </div>
+
         <div class="hub-card" onclick="openRestrictedSubSection('encounters', 'Encounters & Stat Blocks', 'Monsters, NPC combat stats, and tactical notes with HP trackers.', 'Encounter')">
           <h4>⚔️ Encounters</h4>
           <p class="hub-desc">Monsters, NPC combat stats, and tactical notes with HP trackers.</p>

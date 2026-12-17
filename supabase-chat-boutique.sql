@@ -6,7 +6,7 @@
 
 ALTER TABLE public.gold_transactions DROP CONSTRAINT IF EXISTS gold_transactions_transaction_type_check;
 ALTER TABLE public.gold_transactions ADD CONSTRAINT gold_transactions_transaction_type_check
-  CHECK (transaction_type IN ('game_win', 'wager', 'purchase', 'refund'));
+  CHECK (transaction_type IN ('game_win', 'wager', 'purchase', 'refund', 'dm_adjustment'));
 
 CREATE TABLE IF NOT EXISTS public.shop_items (
   id text PRIMARY KEY,
