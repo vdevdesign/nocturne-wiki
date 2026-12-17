@@ -22,8 +22,8 @@
 .npc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); align-items: start; gap: 16px; padding-top: 16px; }
 .npc-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: #0a0714; color: #efeaf7; }
 .npc-card[hidden], .npc-group[hidden], .npc-editing[hidden] { display: none; }
-.npc-card-picture { height: 250px; }
-.npc-card-picture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
+.npc-card-picture { aspect-ratio: 3 / 4; min-height: 0; max-height: 460px; overflow: hidden; }
+.npc-card-picture img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; }
 .npc-card-text { position: relative; display: grid; gap: 10px; margin-top: -96px; padding: 64px 16px 16px; background: linear-gradient(to bottom, transparent, rgba(10, 7, 20, 0.88) 46px, #0a0714 92px); }
 .npc-card.no-picture .npc-card-picture { display: none; }
 .npc-card.no-picture .npc-card-text { margin-top: 0; padding-top: 18px; background: none; }

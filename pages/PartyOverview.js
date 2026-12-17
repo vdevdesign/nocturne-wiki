@@ -24,7 +24,7 @@
       read('inventories', sb.from('player_inventories').select('*, loot(*)')),
       read('classes', sb.from('player_course_schedules').select('user_id, schedule')),
       read('class change requests', sb.from('class_change_requests').select('requested_by').eq('status', 'pending')),
-      read('favour requests', sb.from('favour_requests').select('user_id, favour_name').eq('status', 'pending'))
+      window.SITE_FEATURES.favours ? read('favour requests', sb.from('favour_requests').select('user_id, favour_name').eq('status', 'pending')) : null
     ]);
     const linked = new Set();
     const players = normalizePlayerProfiles(profiles).map(profile => {

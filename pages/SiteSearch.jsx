@@ -7,7 +7,7 @@
     ['home', 'Home', 'dashboard welcome next session'], ['session-chats', 'Session Chat', 'messages whisper dice'],
     ['characters', 'Players', 'party characters'], ['loot', 'Inventory', 'items bag gold loot'],
     ['quest-board', 'Quest & Rumor Board', 'quests rumours'], ['summaries', 'Session Summaries', 'recap notes'],
-    ['shop', 'Chat Boutique', 'gold frames titles profile backgrounds colours'], ['favours', 'DM Favours', 'gold ask'],
+    ['shop', 'Chat Boutique', 'gold frames titles profile backgrounds colours'], ...(window.SITE_FEATURES.favours ? [['favours', 'DM Favours', 'gold ask']] : []),
     ['common-rooms', 'Common Rooms', 'house noticeboard trophies points'], ['games', 'House Games', 'rune duel dragonchess ashborn potion brewing tavern constellation'],
     ['classes', 'Classes', 'courses schedule major'], ['library', 'Library', 'books'], ['market', 'Shops', 'realm stores buy'],
     ['npcs', 'NPCs & Friendship Points', 'people friends'], ['worldbook', 'Worldbook', 'map places lore'],

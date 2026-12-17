@@ -86,7 +86,7 @@ Run [supabase-chat-boutique.sql](supabase-chat-boutique.sql) after the gold-gamb
 Then run [supabase-gold-market.sql](supabase-gold-market.sql), which also needs the potions setup, for everything else gold can buy:
 
 - **Realm shops:** The DM sets where the party is in DM Controls, and that area's shops appear on the Shops page under The Realm. Goods go into the buyer's inventory. Stock resets on a long rest, and treasures can be bought once per player. Add or edit areas, shops and goods from "Edit areas and shops" in DM Controls.
-- **DM Favours:** Players pay to ask for a rumour, a reroll, a cameo and so on. Requests appear in DM Controls; declining one returns the gold. The menu is in the `dm_favours` table.
+- **DM Favours (switched off):** The page is hidden. To bring it back, set `favours` to `true` in `SITE_FEATURES` in [index.html](index.html). Requests made before it was hidden still appear in DM Controls until they are answered. Players pay to ask for a rumour, a reroll, a cameo and so on. Requests appear in DM Controls; declining one returns the gold. The menu is in the `dm_favours` table.
 - **House projects:** Housemates pool gold in their common room for a window garden, floating candles and a house cat. Costs are in the `house_projects` table.
 - **Tavern rounds, potion hints and ingredients:** Rounds are bought with the tankard button in Session Chat. An undiscovered page of the potion-notebook sells help with the recipe: 10 gold for its hint, or 10, 25 or 50 gold (common, uncommon, rare) to learn one ingredient.
 

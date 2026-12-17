@@ -2424,7 +2424,7 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
 </style>
 <link rel="stylesheet" href="pages/common-room.css?v=20261216-editor">
 <link rel="stylesheet" href="pages/text-editor.css?v=20261216-space">
-<link rel="stylesheet" href="pages/npcs.css?v=20261216-npcs">
+<link rel="stylesheet" href="pages/npcs.css?v=20261217-tall">
 <link rel="stylesheet" href="pages/party-overview.css?v=20261217-gold">
 <link rel="stylesheet" href="pages/site-search.css?v=20261216-search">
 <link rel="stylesheet" href="pages/gold-shop.css?v=20261216-backdrops2-dmframe-title-home-lines-big">
@@ -2435,13 +2435,15 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
 <body>
 
 <div id="react-root"></div>
+<!-- Set favours to true to bring back the DM Favours page, its menu entry and its search result. -->
+<script>window.SITE_FEATURES = { favours: false };</script>
 <script src="pages/ChatIdentity.js?v=20261216-realm-mini-dmframe"></script>
 <script src="pages/ChatFlourish.js?v=20261216-backdrops"></script>
 <script src="pages/AcademyCourses.js?v=20261216-profiles"></script>
 <script src="pages/TextEditor.js?v=20261216-flush"></script>
 <script src="pages/DndChoices.js?v=20261216-editor"></script>
 <script src="pages/NpcDirectory.js?v=20261216-npcs"></script>
-<script src="pages/PartyOverview.js?v=20261217-private"></script>
+<script src="pages/PartyOverview.js?v=20261217-favours"></script>
 <script type="text/babel" src="pages/ChatComposer.jsx?v=20261216-active"></script>
 <script type="text/babel" src="pages/ChatProfile.jsx?v=20261217-private"></script>
 <script type="text/babel" src="pages/StarredMessages.jsx?v=20261216-stars"></script>
@@ -2472,13 +2474,13 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
 <script type="text/babel" src="pages/RealmShops.jsx?v=20261216-draft"></script>
 <script type="text/babel" src="pages/FavoursPage.jsx?v=20261216-editor"></script>
 <script type="text/babel" src="pages/DmControls.jsx?v=20261217-signups"></script>
-<script type="text/babel" src="pages/SiteSearch.jsx?v=20261217-private"></script>
+<script type="text/babel" src="pages/SiteSearch.jsx?v=20261217-favours"></script>
 <script src="pages/games/AshbornEngine.js?v=20261215-nights"></script>
 <script src="pages/games/AshbornRenderer.js?v=20261215-nights"></script>
 <script type="text/babel" src="pages/games/FiveNightsAtAshborns.jsx?v=20261215-nights"></script>
 <script type="text/babel" src="pages/games/DragonchessScene.jsx?v=20261215-online"></script>
 <script type="text/babel" src="pages/games/GamesHub.jsx?v=20261217-pursue"></script>
-<script type="text/babel" src="App.jsx?v=20261216-search"></script>
+<script type="text/babel" src="App.jsx?v=20261217-favours"></script>
 <div id="legacy-app" style="display:none;">
 
 <!-- ================= AUTH SCREEN ================= -->

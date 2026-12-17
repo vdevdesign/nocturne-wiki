@@ -127,7 +127,7 @@ const navigationGroups = [
   ['At the Table', [
     ['characters', 'Players'], ['loot', 'Inventory'],
     ['quest-board', 'Quest & Rumor Board'], ['summaries', 'Session Summaries'],
-    ['shop', 'Chat Boutique'], ['favours', 'DM Favours']
+    ['shop', 'Chat Boutique'], ...(window.SITE_FEATURES.favours ? [['favours', 'DM Favours']] : [])
   ]],
   ['Academy Life', [
     ['common-rooms', 'Common Rooms'], ['games', 'House Games'],
@@ -1951,7 +1951,7 @@ function Sidebar() {
 function ContentSections() {
   return h('main', { id: 'appMain', className: 'site-main', style: { display: 'none' } },
     h(HomePage), h(WorldbookPage), h(LibraryPage), h(NpcsPage), h(CharactersPage), h(ClassesPage),
-    h(CommonRoomsPage), h(GamesHub), h(GoldShopPage), h(FavoursPage), h(MarketPage), h(SummariesPage), h(QuestBoardPage), h(LootPage), h(PrimerPage), h(RestrictedPage),
+    h(CommonRoomsPage), h(GamesHub), h(GoldShopPage), window.SITE_FEATURES.favours && h(FavoursPage), h(MarketPage), h(SummariesPage), h(QuestBoardPage), h(LootPage), h(PrimerPage), h(RestrictedPage),
     h(SessionChatsPage), h(ThemeStudio)
   );
 }
