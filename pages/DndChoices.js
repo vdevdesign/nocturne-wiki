@@ -25,7 +25,12 @@
         ['More backgrounds', list('Anthropologist, Archaeologist, City Watch, Courtier, Far Traveler, Folk Hero, Gladiator, Guild Artisan, Haunted One, Investigator, Knight, Mercenary Veteran, Outlander, Pirate, Spy, Urchin')]
       ]
     },
-    hometown: { name: 'Hometown', groups: [['Nocturne', list('Elthizar, Evron, Kirael, Vardok, Zenith')]] },
+    hometown: {
+      name: 'Home',
+      groups: [['Regions', list('Elthizar, Ember Isles, Evron, Kirael, Vardok')], ['Capitals', list('Golvane, Kore, Umbra, Zenith')]],
+      // shown beside the name in the menu; only the name is saved
+      notes: { Golvane: 'Vardok, Capital', Kore: 'Evron, Capital', Umbra: 'Ember Isles, Capital', Zenith: 'Kirael, Capital' }
+    },
     value: { name: 'Value or rarity', custom: 'Custom price or value', placeholder: 'Such as 50 gp', groups: [['Rarity', list('Common, Uncommon, Rare, Very Rare, Legendary, Artifact')]] },
     item: {
       name: 'Item', empty: 'Choose an item', custom: 'Custom item', placeholder: 'Item name',
@@ -41,6 +46,7 @@
     }
   };
   const CUSTOM = '__custom__';
+  const optionLabel = (info, name) => (info.notes && info.notes[name] ? `${name} (${info.notes[name]})` : name);
 
   // `used` adds choices already in the campaign, such as factions or an NPC's own race.
   function menu(kind, value, { groups, used = [] } = {}) {
@@ -58,7 +64,7 @@
     const name = options.name || info.name || 'Choice';
     const { all, picked } = menu(kind, value, options);
     const safeId = escapeHtml(String(id));
-    const option = text => `<option value="${escapeHtml(text)}"${picked === text ? ' selected' : ''}>${escapeHtml(text)}</option>`;
+    const option = text => `<option value="${escapeHtml(text)}"${picked === text ? ' selected' : ''}>${escapeHtml(optionLabel(info, text))}</option>`;
     const attributes = `id="${safeId}" class="input-field" aria-label="Custom ${escapeHtml(name.toLowerCase())}" placeholder="${escapeHtml(options.placeholder || info.placeholder || 'Type your own')}"${options.maxLength ? ` maxlength="${options.maxLength}"` : ''}${picked === CUSTOM ? '' : ' hidden'}`;
     return `<span class="dnd-choice">
       <select id="${safeId}-choice" class="input-field" data-dnd-choice aria-label="${escapeHtml(name)}">
@@ -82,7 +88,7 @@
     const { all, picked } = menu(kind, value, options);
     const [custom, setCustom] = React.useState(picked === CUSTOM);
     const create = React.createElement;
-    const option = name => create('option', { key: name, value: name }, name);
+    const option = name => create('option', { key: name, value: name }, optionLabel(info, name));
     const name = label || info.name || 'Choice';
     return create('span', { className: 'dnd-choice' },
       create('select', {

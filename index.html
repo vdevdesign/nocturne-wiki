@@ -1425,6 +1425,11 @@
 .inventory-card-grid > .block-card, .loot-card-grid > .block-card { height: 100%; margin: 0; }
 #loot .inventory-item-card { min-width: 0; padding: 16px; background: color-mix(in srgb, var(--surface-2) 92%, transparent); }
 .inventory-item-card[hidden] { display: none; }
+.undo-toast { position: fixed; z-index: 3000; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); padding: 10px 12px 10px 16px; border: 1px solid var(--gold-dim); border-radius: 8px; background: var(--surface); color: var(--text, #eee); box-shadow: 0 10px 30px rgba(0,0,0,.5); animation: undo-toast-in .18s ease-out; }
+.undo-toast[hidden] { display: none; }
+.undo-toast span { overflow-wrap: anywhere; }
+.undo-toast button { flex: none; }
+@keyframes undo-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 .inventory-item-view { display: flex; align-items: flex-start; justify-content: flex-start !important; gap: 14px; }
 .inventory-item-copy { flex: 1; min-width: 0; }
 .inventory-item-thumb { flex: 0 0 auto; width: 58px; height: 58px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); object-fit: cover; }
@@ -2613,7 +2618,7 @@ button.ashborn-room:hover { border-color: #7fe0b0; background: #1d3a30; color: #
       </header>
       <div class="inventory-toolbar">
         <input id="player-inventory-search" class="input-field" type="search" aria-label="Search these items" placeholder="Search these items" oninput="filterPlayerInventoryCards(this.value)" />
-        <button class="btn" type="button" onclick="showNewInventoryItemForm()">Add item</button>
+        <button class="btn" type="button" id="addInventoryItemBtn" onclick="showNewInventoryItemForm()" hidden>Add item</button>
       </div>
       <div id="player-private-inventory-list">
         <p class="empty-note">Loading items...</p>
@@ -5083,6 +5088,7 @@ let activeLootItems = [];
 let playerInventorySearch = '';
 let playerInventoryProfiles = [];
 let currentInventoryItems = [];
+const pendingInventoryRemovals = new Map(); // item id -> delete timer, while its Undo pop-up is open
 let inventoryTargetUserId = '';
 let openTradeInvId = null;
 let tradeRequestInFlight = false;
@@ -5208,6 +5214,8 @@ async function populatePlayerSelector() {
   if (!selector) return;
   const dmView = document.getElementById('inventoryDmView');
   if (dmView) dmView.hidden = !isDM;
+  const addButton = document.getElementById('addInventoryItemBtn');
+  if (addButton) addButton.hidden = !isDM; // only the DM puts items into inventories
   const heading = document.getElementById('inventoryHeading');
   if (heading) heading.textContent = isDM ? 'Player inventory' : 'Your items';
   const savedForDm = isDM ? (window.localStorage.getItem('nocturne-dm-inventory-view') || '') : '';
@@ -5316,7 +5324,7 @@ async function loadPlayerPrivateInventory() {
     return;
   }
 
-  const normalized = (data || []).map(inv => {
+  const normalized = (data || []).filter(inv => !pendingInventoryRemovals.has(String(inv.id))).map(inv => {
     const item = inv.loot || {};
     return {
       ...inv,
@@ -5338,6 +5346,7 @@ async function loadPlayerPrivateInventory() {
     idPrefix: 'inventory',
     dataAttr: 'data-inventory-search',
     canManage: isDM || inv.isOwned,
+    canEdit: isDM, // players may give or drop what they hold, but only the DM changes an item or its quantity
     canTrade: isDM || inv.isOwned,
     editFieldPrefix: 'inventory',
     saveAction: 'saveInventoryItem',
@@ -5352,7 +5361,7 @@ async function loadPlayerPrivateInventory() {
     <div id="new-inventory-item-form"></div>
     ${inventoryItems
       ? `<div class="inventory-card-grid">${inventoryItems}</div>`
-      : '<div class="inventory-empty-state"><p>Nothing here yet. Use “Add item” to put something in.</p></div>'}
+      : `<div class="inventory-empty-state"><p>${isDM ? 'Nothing here yet. Use “Add item” to put something in.' : 'Nothing here yet.'}</p></div>`}
     <p id="inventory-no-search-results" class="empty-note" hidden>No items match that search.</p>
   `;
   filterPlayerInventoryCards(document.getElementById('player-inventory-search')?.value || playerInventorySearch);
@@ -5537,6 +5546,7 @@ function filterLootPoolCards(value) {
 window.filterLootPoolCards = filterLootPoolCards;
 
 function showNewInventoryItemForm() {
+  if (!isDM) return;
   const formContainer = document.getElementById('new-inventory-item-form');
   if (!formContainer) return;
   formContainer.innerHTML = `
@@ -5597,9 +5607,9 @@ async function addInventoryItem() {
     }
     return;
   }
-  if (!isDM && userId !== currentUser?.id) {
+  if (!isDM) {
     if (errorEl) {
-      errorEl.textContent = 'You can only add items to your own inventory.';
+      errorEl.textContent = 'Only the DM can add items.';
       errorEl.style.display = 'block';
     }
     return;
@@ -5632,6 +5642,7 @@ async function addInventoryItem() {
 }
 
 async function saveInventoryItem(invId) {
+  if (!isDM) return;
   const card = document.getElementById(`inventory-item-${invId}`);
   if (!card) return;
   const name = document.getElementById(`edit-inventory-name-${invId}`)?.value.trim();
@@ -5697,17 +5708,55 @@ async function giveItemToSelectedPlayer(lootId) {
 }
 window.giveItemToSelectedPlayer = giveItemToSelectedPlayer;
 
-async function removeInventoryItem(invId) {
-  const name = currentInventoryItems.find(item => String(item.id) === String(invId))?.itemName || 'this item';
-  if (!confirm(`Remove “${name}” from this inventory? This cannot be undone.`)) return;
+// Removing an item hides it at once and deletes it a few seconds later, so the Undo pop-up can bring it back.
+// Holding the delete back (rather than re-adding the row) keeps undo working for players, who may not add items.
+const INVENTORY_UNDO_MS = 8000;
+
+async function commitInventoryRemoval(invId) {
+  const key = String(invId);
+  if (!pendingInventoryRemovals.has(key)) return;
+  clearTimeout(pendingInventoryRemovals.get(key));
+  pendingInventoryRemovals.delete(key);
   const { error } = await sb.from('player_inventories').delete().eq('id', invId);
   if (error) {
-    alert("Failed to remove item: " + error.message);
-  } else {
-    openTradeInvId = null;
+    alert('Failed to remove item: ' + error.message);
     loadPlayerPrivateInventory();
   }
 }
+
+function showUndoToast(message, onUndo) {
+  let toast = document.getElementById('undoToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'undoToast';
+    toast.className = 'undo-toast';
+    toast.setAttribute('role', 'status');
+    toast.innerHTML = '<span></span><button class="btn btn-sm" type="button">Undo</button>';
+    document.body.appendChild(toast);
+  }
+  clearTimeout(toast._hideTimer);
+  toast.querySelector('span').textContent = message;
+  toast.querySelector('button').onclick = () => { toast.hidden = true; onUndo(); };
+  toast.hidden = false;
+  toast._hideTimer = setTimeout(() => { toast.hidden = true; }, INVENTORY_UNDO_MS);
+}
+
+function removeInventoryItem(invId) {
+  const key = String(invId);
+  if (pendingInventoryRemovals.has(key)) return;
+  const name = currentInventoryItems.find(item => String(item.id) === key)?.itemName || 'Item';
+  pendingInventoryRemovals.set(key, setTimeout(() => commitInventoryRemoval(invId), INVENTORY_UNDO_MS));
+  if (String(openTradeInvId) === key) openTradeInvId = null;
+  document.getElementById(`inventory-item-${invId}`)?.remove();
+  loadPlayerPrivateInventory();
+  showUndoToast(`Removed “${name}”.`, () => {
+    clearTimeout(pendingInventoryRemovals.get(key));
+    pendingInventoryRemovals.delete(key);
+    loadPlayerPrivateInventory();
+  });
+}
+// leaving the page carries out removals still waiting on their undo window
+window.addEventListener('pagehide', () => pendingInventoryRemovals.forEach((timer, key) => commitInventoryRemoval(key)));
 window.removeInventoryItem = removeInventoryItem;
 window.toggleInventoryItemEdit = toggleInventoryItemEdit;
 window.saveInventoryItem = saveInventoryItem;
@@ -5734,6 +5783,7 @@ function renderItemCard(options) {
     giverName = '',
     isVisible = true,
     canManage = false,
+    canEdit = canManage,
     canTrade = false,
     editFieldPrefix = idPrefix,
     saveAction = 'saveInventoryItem',
@@ -5760,7 +5810,7 @@ function renderItemCard(options) {
       <div class="inventory-item-actions">
         ${canOpenTrade ? `<button class="btn btn-sm" type="button" onclick="toggleTradePanel('${tradeItemId}')">Give</button>` : ''}
         ${idPrefix === 'loot' && playerInventoryProfiles.length ? `<button class="btn btn-sm loot-give" type="button" onclick="giveItemToSelectedPlayer('${id}')">${escapeHtml(lootGiveLabel())}</button>` : ''}
-        <button class="btn btn-sm btn-secondary" type="button" onclick="${toggleEditAction}('${id}')">Edit</button>
+        ${canEdit ? `<button class="btn btn-sm btn-secondary" type="button" onclick="${toggleEditAction}('${id}')">Edit</button>` : ''}
         <button class="btn btn-sm btn-secondary inventory-remove" type="button" onclick="${removeAction}('${id}')">${removeLabel}</button>
         ${visibilityControls}
       </div>
@@ -5789,7 +5839,7 @@ function renderItemCard(options) {
         </div>
       </div>
       ${tradePanel}
-      ${canManage ? `
+      ${canEdit ? `
         <div class="inventory-item-edit" style="display:none;">
           <div class="form-group">
             <label for="edit-${editFieldPrefix}-name-${id}-choice">Item</label>
@@ -6691,7 +6741,7 @@ function renderCharacterEditor(char) {
                 <div>
                   <label for="edit-char-class-${char.id}-choice">Class</label>${dndChoice('class', `edit-char-class-${char.id}`, char.class, { used: characterDirectoryRows.map(row => row.class) })}
                 </div>
-                <div><label for="edit-char-hometown-${char.id}-choice">Hometown</label>${dndChoice('hometown', `edit-char-hometown-${char.id}`, char.hometown, { used: characterDirectoryRows.map(row => row.hometown) })}</div>
+                <div><label for="edit-char-hometown-${char.id}-choice">Home</label>${dndChoice('hometown', `edit-char-hometown-${char.id}`, char.hometown, { used: characterDirectoryRows.map(row => row.hometown) })}</div>
                 <div>
                   <label for="edit-char-house-${char.id}">House</label>
                   <select id="edit-char-house-${char.id}" class="input-field">

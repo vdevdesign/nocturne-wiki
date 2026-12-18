@@ -1,4 +1,5 @@
 -- Run this in the Supabase SQL editor to enable custom items in the shared player inventory table.
+-- Only the DM adds or edits items; players keep, give away and remove their own. See supabase-inventory-dm-controls.sql.
 ALTER TABLE public.player_inventories
   ADD COLUMN IF NOT EXISTS item_name text,
   ADD COLUMN IF NOT EXISTS item_description text,
@@ -61,8 +62,7 @@ BEGIN
       ON public.player_inventories AS PERMISSIVE
       FOR INSERT TO authenticated
       WITH CHECK (
-        user_id = (SELECT auth.uid())
-        OR EXISTS (
+        EXISTS (
           SELECT 1 FROM public.profiles
           WHERE profiles.id = (SELECT auth.uid())
             AND profiles.role = 'dm'
@@ -80,8 +80,7 @@ BEGIN
       ON public.player_inventories AS RESTRICTIVE
       FOR INSERT TO authenticated
       WITH CHECK (
-        user_id = (SELECT auth.uid())
-        OR EXISTS (
+        EXISTS (
           SELECT 1 FROM public.profiles
           WHERE profiles.id = (SELECT auth.uid())
             AND profiles.role = 'dm'
@@ -99,16 +98,14 @@ BEGIN
       ON public.player_inventories AS PERMISSIVE
       FOR UPDATE TO authenticated
       USING (
-        user_id = (SELECT auth.uid())
-        OR EXISTS (
+        EXISTS (
           SELECT 1 FROM public.profiles
           WHERE profiles.id = (SELECT auth.uid())
             AND profiles.role = 'dm'
         )
       )
       WITH CHECK (
-        user_id = (SELECT auth.uid())
-        OR EXISTS (
+        EXISTS (
           SELECT 1 FROM public.profiles
           WHERE profiles.id = (SELECT auth.uid())
             AND profiles.role = 'dm'
@@ -126,16 +123,14 @@ BEGIN
       ON public.player_inventories AS RESTRICTIVE
       FOR UPDATE TO authenticated
       USING (
-        user_id = (SELECT auth.uid())
-        OR EXISTS (
+        EXISTS (
           SELECT 1 FROM public.profiles
           WHERE profiles.id = (SELECT auth.uid())
             AND profiles.role = 'dm'
         )
       )
       WITH CHECK (
-        user_id = (SELECT auth.uid())
-        OR EXISTS (
+        EXISTS (
           SELECT 1 FROM public.profiles
           WHERE profiles.id = (SELECT auth.uid())
             AND profiles.role = 'dm'

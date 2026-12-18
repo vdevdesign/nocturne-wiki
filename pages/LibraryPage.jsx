@@ -4,7 +4,7 @@
 // Supabase is the only source of books, so "Private" is enforced by the
 // library_books read policy rather than by this page. library/books.json only
 // holds the styling for the original twelve, matched by title.
-const LIBRARY_VERSION = '20261218-back-cover';
+const LIBRARY_VERSION = '20261218-overview';
 const LIBRARY_BUCKET = 'library-covers';
 const LIBRARY_LOCAL_KEY = 'nocturne-library-books';
 const LIBRARY_COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp', 'image/tiff', 'image/heic', 'image/heif', 'image/svg+xml'];
@@ -91,6 +91,35 @@ async function parseLibraryFile(file) {
 
 const fillLibraryPictures = (body, pictures, key) => body.replace(/\]\((picture-\d+)\)/g, (match, name) => pictures[name] ? `](${pictures[name][key]})` : match);
 
+// Splits book Markdown into the sections the reader turns into pages (title page, then one per ## heading)
+// and finds every picture, with its character range so the editor can jump to it.
+function libraryOutline(body) {
+  const sections = [];
+  const lines = body.split('\n');
+  let at = 0;
+  let section = null;
+  let inTitle = /^#\s/.test(body.trimStart());
+  const open = (name, start, kind) => { section = { name, start, kind, words: 0, pictures: [] }; sections.push(section); };
+  open(inTitle ? 'Title page' : 'Opening', 0, inTitle ? 'title' : 'text');
+  lines.forEach((line, index) => {
+    const trimmed = line.trim();
+    if (inTitle && (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed) || /^#{2,3}\s/.test(trimmed) || trimmed.startsWith('|'))) {
+      inTitle = false;
+      if (!/^##\s/.test(trimmed)) open('Opening', at, 'text');
+    }
+    if (/^##\s/.test(trimmed)) open(trimmed.replace(/^##\s+/, '').replace(/[*_`]/g, '') || 'Untitled page', at, 'text');
+    const found = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|<img\b[^>]*\bsrc=["']([^"']+)["'][^>]*>/gi;
+    let match;
+    while ((match = found.exec(line))) {
+      const alt = match[1] !== undefined ? match[1] : ((match[0].match(/\balt=["']([^"']*)["']/i) || [])[1] || '');
+      section.pictures.push({ alt, src: match[2] || match[3], start: at + match.index, end: at + match.index + match[0].length, line: index + 1 });
+    }
+    if (!/^(#{1,6}\s|-{3,}$|\*{3,}$|_{3,}$)/.test(trimmed)) section.words += (line.replace(/!\[[^\]]*\]\([^)]*\)|<[^>]+>/g, '').match(/[\p{L}\p{N}'’-]+/gu) || []).length;
+    at += line.length + 1;
+  });
+  return sections.filter((item, index) => index === 0 || item.kind !== 'text' || item.words || item.pictures.length || item.name !== 'Opening');
+}
+
 function scopeLibraryRules(rules, rootSelector) {
   Array.from(rules || []).forEach(rule => {
     if (rule.type === CSSRule.STYLE_RULE) {
@@ -152,7 +181,8 @@ function LibraryEditor({ book, originalCover, onClose, onSaved }) {
   // same shape for the back cover; with no picture the drawn cloth back is used
   const [backCover, setBackCover] = React.useState(null);
   const [pictures, setPictures] = React.useState({});
-  const [showPreview, setShowPreview] = React.useState(false);
+  const [view, setView] = React.useState('write'); // write, preview or overview
+  const jumpRef = React.useRef(null); // text range to select once the writing box is back
   const [error, setError] = React.useState('');
   const [note, setNote] = React.useState('');
   const [saving, setSaving] = React.useState(false);
@@ -265,6 +295,26 @@ function LibraryEditor({ book, originalCover, onClose, onSaved }) {
     }
   }
 
+  // after leaving the overview, select the chosen picture or heading in the writing box and scroll it into view
+  React.useEffect(() => {
+    const range = jumpRef.current;
+    const box = textRef.current;
+    if (view !== 'write' || !range || !box) return;
+    jumpRef.current = null;
+    box.focus();
+    box.setSelectionRange(range.start, range.end);
+    const lineHeight = parseFloat(getComputedStyle(box).lineHeight) || 20;
+    box.scrollTop = Math.max(0, (body.slice(0, range.start).split('\n').length - 3) * lineHeight);
+  }, [view]);
+  const jumpTo = (start, end) => { jumpRef.current = { start, end }; setView('write'); };
+  const removePicture = picture => {
+    if (!window.confirm(`Take “${picture.alt || 'this picture'}” out of the book?`)) return;
+    edit(setBody)(`${body.slice(0, picture.start)}${body.slice(picture.end)}`.replace(/\n{3,}/g, '\n\n'));
+  };
+  const pictureSrc = src => (pictures[src] ? pictures[src].preview : src);
+  const outline = view === 'overview' ? libraryOutline(body) : [];
+  const pictureCount = outline.reduce((sum, item) => sum + item.pictures.length, 0);
+
   const coverImage = cover ? cover.preview : book.cover_url;
   const backImage = backCover ? backCover.preview : book.back_cover_url;
   return h('div', { className: 'library-modal-backdrop' },
@@ -308,13 +358,33 @@ function LibraryEditor({ book, originalCover, onClose, onSaved }) {
         ),
         h('div', { className: 'library-body-bar' },
           h('strong', null, 'Contents'),
-          h('button', { type: 'button', className: 'btn btn-secondary btn-sm', 'aria-pressed': showPreview, onClick: () => setShowPreview(!showPreview) }, showPreview ? 'Back to writing' : 'Preview'),
-          !showPreview && h('label', { className: 'btn btn-secondary btn-sm library-file' }, 'Insert picture', h('input', { type: 'file', name: 'picture', accept: 'image/*', onChange: addPicture })),
+          h('div', { className: 'library-views', role: 'group', 'aria-label': 'Show contents as' },
+            [['write', 'Write'], ['preview', 'Preview'], ['overview', 'Overview']].map(([key, name]) =>
+              h('button', { key, type: 'button', className: 'btn btn-secondary btn-sm', 'aria-pressed': view === key, onClick: () => setView(key) }, name))),
+          view === 'write' && h('label', { className: 'btn btn-secondary btn-sm library-file' }, 'Insert picture', h('input', { type: 'file', name: 'picture', accept: 'image/*', onChange: addPicture })),
           h('label', { className: 'btn btn-secondary btn-sm library-file' }, 'Import .md file', h('input', { type: 'file', name: 'book_file', accept: '.md,.markdown,.txt,text/markdown,text/plain', onChange: importFile }))
         ),
-        showPreview
-          ? h('div', { className: 'library-preview', dangerouslySetInnerHTML: { __html: window.renderLibraryMarkdown(fillLibraryPictures(body, pictures, 'preview')) } })
-          : h(RichText, { sourceOnly: true, sourceRef: textRef, rows: 16, label: 'Book contents', value: body, onChange: edit(setBody) }),
+        view === 'preview' && h('div', { className: 'library-preview', dangerouslySetInnerHTML: { __html: window.renderLibraryMarkdown(fillLibraryPictures(body, pictures, 'preview')) } }),
+        view === 'overview' && h('div', { className: 'library-overview' },
+          h('p', { className: 'library-overview-sum' },
+            `${outline.length} ${outline.length === 1 ? 'section' : 'sections'}, ${pictureCount} ${pictureCount === 1 ? 'picture' : 'pictures'}. `,
+            'Long sections run over several pages in the book. Choose a heading or picture to find it in the text.'),
+          h('ol', { className: 'library-sections' }, outline.map((item, index) =>
+            h('li', { key: `${index}-${item.start}`, className: 'library-section' },
+              h('div', { className: 'library-section-head' },
+                h('button', { type: 'button', className: 'library-link', onClick: () => jumpTo(item.start, item.start) }, item.name),
+                h('span', null, `${item.words} ${item.words === 1 ? 'word' : 'words'}`)),
+              item.pictures.length
+                ? h('ul', { className: 'library-thumbs' }, item.pictures.map(picture =>
+                  h('li', { key: picture.start },
+                    h('button', { type: 'button', className: 'library-thumb', onClick: () => jumpTo(picture.start, picture.end), 'aria-label': `Show ${picture.alt || 'picture'} in the text, line ${picture.line}` },
+                      h('img', { src: pictureSrc(picture.src), alt: '' })),
+                    h('span', { className: 'library-thumb-name' }, picture.alt || 'No description'),
+                    h('span', { className: 'library-thumb-line' }, `Line ${picture.line}${pictures[picture.src] ? ' · not saved yet' : ''}`),
+                    h('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => removePicture(picture) }, 'Remove'))))
+                : h('p', { className: 'library-none' }, 'No pictures')))),
+          !body.trim() && h('p', { className: 'library-none' }, 'The book has no text yet.')),
+        view === 'write' && h(RichText, { sourceOnly: true, sourceRef: textRef, rows: 16, label: 'Book contents', value: body, onChange: edit(setBody) }),
         h('p', { className: 'library-hint' }, 'Markdown. Text above the first --- becomes the title page, and each ## heading starts a new page.')
       )
     )
@@ -375,6 +445,7 @@ window.LibraryPage = function LibraryPage() {
           coverUrl: row.cover_url || '', backCoverUrl: row.back_cover_url || '', tags: [row.collection === 'world' ? 'world' : 'lib'], isPublic: row.visible_to_players !== false, row
         };
       });
+      books.sort((a, b) => b.isPublic - a.isPublic); // public books first; sort is stable, so the saved order holds within each group
       shelfRef.current.setBooks(books, { canManage: dm, emptyText: dm ? 'The shelves are empty. Choose “New book” to add one.' : 'The shelves are empty for now. Check back after the next session.' });
 
       let local = [];
@@ -480,6 +551,23 @@ window.LibraryPage = function LibraryPage() {
       #library .library-preview :is(h1,h2,h3){color:#3b2a66;font-family:'Cormorant Garamond',Georgia,serif}
       #library .library-preview :is(p,li,td,th,em,strong){color:inherit}
       #library .library-preview img{display:block;max-width:min(100%,360px);height:auto;margin:12px auto}
+      #library .library-views{display:flex;gap:4px}
+      #library .library-views .btn[aria-pressed=true]{background:var(--theme-accent,var(--gold));color:var(--button-text,#22180a);border-color:var(--theme-accent,var(--gold))}
+      #library .library-overview{min-height:340px;max-height:60vh;overflow:auto;padding:14px;border:1px solid var(--line);border-radius:6px;background:var(--surface-2)}
+      #library .library-overview-sum{margin:0 0 12px;color:var(--text-dim);font-size:.88rem}
+      #library .library-sections{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:sec}
+      #library .library-section{padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);counter-increment:sec}
+      #library .library-section-head{display:flex;align-items:baseline;gap:10px;justify-content:space-between}
+      #library .library-section-head span{color:var(--text-dim);font-size:.8rem;white-space:nowrap}
+      #library .library-link{border:0;background:none;padding:0;color:var(--gold);font:600 1rem 'Cormorant Garamond',Georgia,serif;text-align:left;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+      #library .library-link::before{content:counter(sec) '. ';color:var(--text-dim)}
+      #library .library-thumbs{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+      #library .library-thumbs li{display:grid;gap:4px;align-content:start}
+      #library .library-thumb{padding:0;border:1px solid var(--line);border-radius:4px;background:#f3ead3;cursor:pointer;aspect-ratio:1;overflow:hidden}
+      #library .library-thumb img{width:100%;height:100%;object-fit:contain;display:block}
+      #library .library-thumb-name{font-size:.82rem;overflow-wrap:anywhere}
+      #library .library-thumb-line{font-size:.74rem;color:var(--text-dim)}
+      #library .library-none{margin:6px 0 0;color:var(--text-dim);font-size:.82rem}
       #library .library-hint{margin:0;color:var(--text-dim);font-size:.84rem}
       #library .library-note{margin:0;color:var(--gold)}
       #library .library-error{margin:0;padding:10px 12px;border:1px solid var(--rose);border-radius:6px}
