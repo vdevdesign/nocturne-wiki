@@ -17,7 +17,9 @@ CREATE TABLE IF NOT EXISTS public.library_books (
 
 ALTER TABLE public.library_books
   ADD COLUMN IF NOT EXISTS collection text NOT NULL DEFAULT 'library',
-  ADD COLUMN IF NOT EXISTS color text NOT NULL DEFAULT '#5a4290';
+  ADD COLUMN IF NOT EXISTS color text NOT NULL DEFAULT '#5a4290',
+  ADD COLUMN IF NOT EXISTS back_cover_url text,
+  ADD COLUMN IF NOT EXISTS back_cover_path text;
 
 CREATE INDEX IF NOT EXISTS library_books_visibility_sort_idx
   ON public.library_books (visible_to_players, sort_order, created_at);

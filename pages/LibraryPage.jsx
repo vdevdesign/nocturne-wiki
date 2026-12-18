@@ -4,7 +4,7 @@
 // Supabase is the only source of books, so "Private" is enforced by the
 // library_books read policy rather than by this page. library/books.json only
 // holds the styling for the original twelve, matched by title.
-const LIBRARY_VERSION = '20261215-supabase';
+const LIBRARY_VERSION = '20261218-back-cover';
 const LIBRARY_BUCKET = 'library-covers';
 const LIBRARY_LOCAL_KEY = 'nocturne-library-books';
 const LIBRARY_COVER_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif', 'image/bmp', 'image/tiff', 'image/heic', 'image/heif', 'image/svg+xml'];
@@ -140,14 +140,17 @@ const AlexiosShelf = React.memo(function AlexiosShelf({ rootRef }) {
   return h('div', { id: 'alexios-native-root', ref: rootRef });
 }, () => true);
 
-function LibraryEditor({ book, onClose, onSaved }) {
+// originalCover: the picture the book shipped with (library/books.json), if it is one of the original twelve
+function LibraryEditor({ book, originalCover, onClose, onSaved }) {
   const [title, setTitle] = React.useState(book.title || '');
   const [author, setAuthor] = React.useState(book.author || '');
   const [body, setBody] = React.useState(book.body || '');
   const [collection, setCollection] = React.useState(book.collection === 'world' ? 'world' : 'library');
   const [isPublic, setIsPublic] = React.useState(book.id ? book.visible_to_players !== false : false);
-  // null = keep the current cover, { remove: true } = no cover, otherwise a new file
+  // null = keep the current cover, { remove: true } = no cover, { original: true } = the shipped picture, otherwise a new file
   const [cover, setCover] = React.useState(null);
+  // same shape for the back cover; with no picture the drawn cloth back is used
+  const [backCover, setBackCover] = React.useState(null);
   const [pictures, setPictures] = React.useState({});
   const [showPreview, setShowPreview] = React.useState(false);
   const [error, setError] = React.useState('');
@@ -195,6 +198,7 @@ function LibraryEditor({ book, onClose, onSaved }) {
   });
 
   const pickCover = event => withFile(event, async file => setCover({ file, preview: await checkLibraryImage(file) }));
+  const pickBackCover = event => withFile(event, async file => setBackCover({ file, preview: await checkLibraryImage(file) }));
 
   const addPicture = event => withFile(event, async file => {
     const preview = await checkLibraryImage(file);
@@ -223,6 +227,19 @@ function LibraryEditor({ book, onClose, onSaved }) {
       } else if (cover?.remove) {
         row.cover_url = null;
         row.cover_path = null;
+      } else if (cover?.original) {
+        row.cover_url = originalCover;
+        row.cover_path = null;
+      }
+      // back-cover columns are only written when the back changes, so saving still works before they are added in Supabase
+      if (backCover?.file) {
+        const saved = await uploadLibraryImage(client, 'covers', backCover.file);
+        uploaded.push(saved.path);
+        row.back_cover_url = saved.url;
+        row.back_cover_path = saved.path;
+      } else if (backCover?.remove) {
+        row.back_cover_url = null;
+        row.back_cover_path = null;
       }
       const links = {};
       for (const [name, picture] of Object.entries(pictures)) {
@@ -236,9 +253,10 @@ function LibraryEditor({ book, onClose, onSaved }) {
       const { data, error: saveError } = book.id
         ? await table.update(row).eq('id', book.id).select().maybeSingle()
         : await table.insert({ ...row, sort_order: book.sort_order || 0, created_by: window.currentUserId }).select().maybeSingle();
-      if (saveError) throw new Error(saveError.message);
+      if (saveError) throw new Error(/back_cover/.test(saveError.message) ? 'Back covers need two new columns. Run supabase-library-books.sql in the Supabase SQL editor, then save again.' : saveError.message);
       if (!data) throw new Error('Nothing was saved. Check that this account has the dm role in Supabase.');
-      if (cover && book.cover_path) await client.storage.from(LIBRARY_BUCKET).remove([book.cover_path]);
+      const replaced = [cover && book.cover_path, backCover && book.back_cover_path].filter(Boolean);
+      if (replaced.length) await client.storage.from(LIBRARY_BUCKET).remove(replaced);
       onSaved(`Saved “${row.title}” as ${isPublic ? 'public' : 'private'}.`);
     } catch (problem) {
       if (uploaded.length) client.storage.from(LIBRARY_BUCKET).remove(uploaded).catch(() => {});
@@ -248,15 +266,35 @@ function LibraryEditor({ book, onClose, onSaved }) {
   }
 
   const coverImage = cover ? cover.preview : book.cover_url;
+  const backImage = backCover ? backCover.preview : book.back_cover_url;
   return h('div', { className: 'library-modal-backdrop' },
     h('div', { className: 'library-modal', role: 'dialog', 'aria-modal': true, 'aria-label': book.id ? 'Edit book' : 'New book' },
-      h('h3', null, book.id ? `Edit “${book.title}”` : 'New book'),
-      h('form', { className: 'library-form', onSubmit: save },
+      // header stays pinned while the modal scrolls, so Save is always in reach
+      h('div', { className: 'library-modal-head' },
+        h('div', { className: 'library-modal-title' },
+          h('h3', null, book.id ? `Edit “${book.title}”` : 'New book'),
+          h('div', { className: 'library-form-row' },
+            h('button', { type: 'button', className: 'btn btn-secondary', disabled: saving, onClick: requestClose }, 'Cancel'),
+            h('button', { type: 'submit', form: 'library-book-form', className: 'btn', disabled: saving }, saving ? 'Saving…' : 'Save book'))),
+        note && h('p', { className: 'library-note', role: 'status' }, note),
+        error && h('p', { className: 'library-error', role: 'alert' }, error)
+      ),
+      h('form', { id: 'library-book-form', className: 'library-form', onSubmit: save },
         h('div', { className: 'library-form-top' },
-          h('div', { className: 'library-cover-box' },
-            coverImage ? h('img', { src: coverImage, alt: 'Cover preview' }) : h('div', { className: 'library-no-cover' }, 'No cover. A plain one with the title will be drawn.'),
-            h('label', { className: 'btn btn-sm library-file' }, coverImage ? 'Change cover' : 'Upload cover', h('input', { type: 'file', name: 'cover', accept: 'image/*', onChange: pickCover })),
-            coverImage && h('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => edit(setCover)({ remove: true }) }, 'Remove cover')
+          h('div', { className: 'library-covers' },
+            h('div', { className: 'library-cover-box' },
+              h('strong', null, 'Front cover'),
+              coverImage ? h('img', { src: coverImage, alt: 'Front cover preview' }) : h('div', { className: 'library-no-cover' }, 'No cover. A plain one with the title will be drawn.'),
+              h('label', { className: 'btn btn-sm library-file' }, coverImage ? 'Change front' : 'Upload front', h('input', { type: 'file', name: 'cover', accept: 'image/*', onChange: pickCover })),
+              coverImage && h('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => edit(setCover)({ remove: true }) }, 'Remove front'),
+              originalCover && coverImage !== originalCover && h('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => edit(setCover)({ original: true, preview: originalCover }) }, 'Reset to original cover')
+            ),
+            h('div', { className: 'library-cover-box' },
+              h('strong', null, 'Back cover'),
+              backImage ? h('img', { src: backImage, alt: 'Back cover preview' }) : h('div', { className: 'library-no-cover' }, 'No picture. The plain cloth back will be drawn.'),
+              h('label', { className: 'btn btn-sm library-file' }, backImage ? 'Change back' : 'Upload back', h('input', { type: 'file', name: 'back_cover', accept: 'image/*', onChange: pickBackCover })),
+              backImage && h('button', { type: 'button', className: 'btn btn-secondary btn-sm', onClick: () => edit(setBackCover)({ remove: true }) }, 'Remove back')
+            )
           ),
           h('div', { className: 'library-fields' },
             h('label', null, 'Title', h('input', { name: 'title', className: 'input-field', value: title, required: true, maxLength: 120, onChange: event => edit(setTitle)(event.target.value) })),
@@ -277,12 +315,7 @@ function LibraryEditor({ book, onClose, onSaved }) {
         showPreview
           ? h('div', { className: 'library-preview', dangerouslySetInnerHTML: { __html: window.renderLibraryMarkdown(fillLibraryPictures(body, pictures, 'preview')) } })
           : h(RichText, { sourceOnly: true, sourceRef: textRef, rows: 16, label: 'Book contents', value: body, onChange: edit(setBody) }),
-        h('p', { className: 'library-hint' }, 'Markdown. Text above the first --- becomes the title page, and each ## heading starts a new page.'),
-        note && h('p', { className: 'library-note', role: 'status' }, note),
-        error && h('p', { className: 'library-error', role: 'alert' }, error),
-        h('div', { className: 'library-form-row' },
-          h('button', { type: 'button', className: 'btn btn-secondary', disabled: saving, onClick: requestClose }, 'Cancel'),
-          h('button', { type: 'submit', className: 'btn', disabled: saving }, saving ? 'Saving…' : 'Save book'))
+        h('p', { className: 'library-hint' }, 'Markdown. Text above the first --- becomes the title page, and each ## heading starts a new page.')
       )
     )
   );
@@ -339,7 +372,7 @@ window.LibraryPage = function LibraryPage() {
         used.add(id);
         return {
           ...(style || { c1: row.color || '#4a357a' }), id, title: row.title, author: row.author || '', body: row.body || '',
-          coverUrl: row.cover_url || '', tags: [row.collection === 'world' ? 'world' : 'lib'], isPublic: row.visible_to_players !== false, row
+          coverUrl: row.cover_url || '', backCoverUrl: row.back_cover_url || '', tags: [row.collection === 'world' ? 'world' : 'lib'], isPublic: row.visible_to_players !== false, row
         };
       });
       shelfRef.current.setBooks(books, { canManage: dm, emptyText: dm ? 'The shelves are empty. Choose “New book” to add one.' : 'The shelves are empty for now. Check back after the next session.' });
@@ -398,7 +431,8 @@ window.LibraryPage = function LibraryPage() {
         const { data, error } = await client.from('library_books').delete().eq('id', row.id).select('id');
         if (error) throw new Error(error.message);
         if (!data.length) throw new Error('Nothing was deleted. Check that this account has the dm role in Supabase.');
-        if (row.cover_path) await client.storage.from(LIBRARY_BUCKET).remove([row.cover_path]);
+        const files = [row.cover_path, row.back_cover_path].filter(Boolean);
+        if (files.length) await client.storage.from(LIBRARY_BUCKET).remove(files);
         return `Deleted “${row.title}”.`;
       });
     }
@@ -420,9 +454,14 @@ window.LibraryPage = function LibraryPage() {
       #library .library-status{margin:0;padding:12px max(3vw,16px);color:var(--text);background:var(--surface-2)}
       #library .library-modal-backdrop{position:fixed;z-index:1000;inset:0;display:grid;place-items:center;padding:16px;background:rgba(5,5,8,.8)}
       #library .library-modal{width:min(860px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:22px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text)}
-      #library .library-modal h3{margin:0 0 16px}
+      #library .library-modal h3{margin:0}
+      #library .library-modal-head{position:sticky;top:-22px;z-index:2;margin:-22px -22px 16px;padding:16px 22px 12px;background:var(--surface);border-bottom:1px solid var(--line)}
+      #library .library-modal-title{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+      #library .library-modal-head .library-form-row{margin:0}
+      #library .library-modal-head p{margin:10px 0 0}
       #library .library-form,#library .library-fields{display:grid;gap:14px;min-width:0}
-      #library .library-form-top{display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px}
+      #library .library-form-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px}
+      #library .library-covers{display:grid;grid-template-columns:repeat(2,140px);gap:14px;align-content:start}
       #library .library-fields>label{display:grid;gap:6px;font-size:.88rem}
       #library .library-form .input-field{width:100%;box-sizing:border-box}
       #library .library-form textarea.te-source{min-height:340px;resize:vertical;font-family:var(--font-mono,monospace);font-size:14px;line-height:1.55}
@@ -445,7 +484,7 @@ window.LibraryPage = function LibraryPage() {
       #library .library-note{margin:0;color:var(--gold)}
       #library .library-error{margin:0;padding:10px 12px;border:1px solid var(--rose);border-radius:6px}
       #library .library-form-row{display:flex;justify-content:flex-end;gap:8px}
-      @media(max-width:560px){#library .library-form-top{grid-template-columns:1fr}#library .library-cover-box{max-width:150px}#library .library-modal{padding:16px}}
+      @media(max-width:560px){#library .library-form-top{grid-template-columns:1fr}#library .library-covers{grid-template-columns:repeat(2,minmax(0,140px))}#library .library-modal{padding:16px}#library .library-modal-head{top:-16px;margin:-16px -16px 14px;padding:12px 16px 10px}}
     `),
     isDM && ready && h('div', { className: 'library-dm' },
       h('p', null, 'Only you can see private books and these controls.'),
@@ -455,6 +494,6 @@ window.LibraryPage = function LibraryPage() {
       h('button', { type: 'button', className: 'btn btn-secondary', disabled: busy, onClick: moveLocalBooks }, 'Move into the library')),
     status && h('p', { className: 'library-status', role: 'status' }, status),
     h(AlexiosShelf, { rootRef }),
-    editor && h(LibraryEditor, { key: editor.id || 'new', book: editor, onClose: () => setEditor(null), onSaved: message => { setEditor(null); setStatus(message); loadBooks(); } })
+    editor && h(LibraryEditor, { key: editor.id || 'new', book: editor, originalCover: editor.id ? (manifestRef.current || []).find(item => libraryTitleKey(item.title) === libraryTitleKey(editor.title))?.cover || '' : '', onClose: () => setEditor(null), onSaved: message => { setEditor(null); setStatus(message); loadBooks(); } })
   );
 };

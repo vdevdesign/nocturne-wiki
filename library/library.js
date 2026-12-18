@@ -93,7 +93,7 @@ function renderShelf(){
   $('filters').innerHTML=`<button class="chip" aria-pressed="${filter==='all'}" data-f="all">All books</button>`+S.tags.map(t=>chip(t,filter===t.id,`data-f="${esc(t.id)}"`)).join('');
   const list=BOOKS.filter(b=>filter==='all'||S.assign[b.id].includes(filter));
   $('manageBtn').hidden=!BOOKS.length;
-  $('shelf').innerHTML=list.length?list.map(b=>`<div class="card-wrap"><a class="card" href="#book-${b.id}" aria-label="Open ${esc(b.title)}">${coverHTML(b)}<h3>${esc(b.title)}</h3><div class="ctags">${S.assign[b.id].map(id=>{const t=tagById(id);return t?`<span class="tag"><span class="dot" style="background:${t.color}"></span>${esc(t.name)}</span>`:''}).join('')}</div></a>${canManage&&b.row?`<div class="dmrow"><button class="btn vis" type="button" data-public="${b.isPublic}" data-act="visibility" data-id="${esc(b.id)}" aria-label="${esc(b.title)} is ${b.isPublic?'public. Make it private':'private. Make it public'}">${b.isPublic?'Public':'Private'}</button><button class="btn" type="button" data-act="edit" data-id="${esc(b.id)}" aria-label="Edit ${esc(b.title)}">Edit</button><button class="btn warn" type="button" data-act="delete" data-id="${esc(b.id)}" aria-label="Delete ${esc(b.title)}">Delete</button></div>`:''}</div>`).join(''):`<p class="empty">${BOOKS.length?'No books carry this tag yet. Add it to a book under Manage location tags.':esc(emptyText)}</p>`;
+  $('shelf').innerHTML=list.length?list.map(b=>`<div class="card-wrap${canManage&&b.row&&!b.isPublic?' private':''}"><a class="card" href="#book-${b.id}" aria-label="Open ${esc(b.title)}">${coverHTML(b)}<h3>${esc(b.title)}</h3><div class="ctags">${S.assign[b.id].map(id=>{const t=tagById(id);return t?`<span class="tag"><span class="dot" style="background:${t.color}"></span>${esc(t.name)}</span>`:''}).join('')}</div></a>${canManage&&b.row?`<div class="dmrow"><button class="btn vis" type="button" data-public="${b.isPublic}" data-act="visibility" data-id="${esc(b.id)}" aria-label="${esc(b.title)} is ${b.isPublic?'public. Make it private':'private. Make it public'}">${b.isPublic?'Public':'Private'}</button><button class="btn" type="button" data-act="edit" data-id="${esc(b.id)}" aria-label="Edit ${esc(b.title)}">Edit</button><button class="btn warn" type="button" data-act="delete" data-id="${esc(b.id)}" aria-label="Delete ${esc(b.title)}">Delete</button></div>`:''}</div>`).join(''):`<p class="empty">${BOOKS.length?'No books carry this tag yet. Add it to a book under Manage location tags.':esc(emptyText)}</p>`;
   renderManage()}
 function renderManage(){
   const m=$('manage');m.hidden=!manageOpen;$('manageBtn').setAttribute('aria-expanded',manageOpen);
@@ -187,6 +187,7 @@ function pageHTML(i,side){
   if(i<0||i>=N)return '';
   const th=B.theme||'';
   if(i===0)return `<div class="page ${side}">${coverHTML(B)}</div>`;
+  if(i===N-1&&B.backCoverUrl)return `<div class="page ${side} back"><div class="cover uploaded" style="--c1:${B.c1};--c2:${B.c2};--g:${B.g}"><img src="${esc(B.backCoverUrl)}" alt=""></div></div>`;
   if(i===N-1)return `<div class="page ${side} back"><div class="cover${B.plain?' plain':''}" style="--c1:${B.c1};--c2:${B.c2};--g:${B.g}"><div class="fr"></div>${MOTIF[B.motif]}</div></div>`;
   if(i===1)return `<div class="page ${side} ${th}">${bookplate(B)}</div>`;
   const ci=i-2;let html=B.pages[ci];if(html&&B.toc&&html.includes('<!--TOC-->'))html=html.replace('<!--TOC-->',tocList(B));
@@ -273,7 +274,7 @@ root.insertAdjacentHTML('afterbegin',PENCIL);
 
 renderShelf();
 return {
-  // books: [{id,title,author,body|loadBody,coverUrl,c1,c2,g,motif,theme,tags,isPublic,row}]
+  // books: [{id,title,author,body|loadBody,coverUrl,backCoverUrl,c1,c2,g,motif,theme,tags,isPublic,row}]
   setBooks(list,options={}){
     BOOKS=list.map(b=>({sub:'',short:b.title,c1:'#4a357a',c2:'#171222',g:'#d8b45c',motif:'primer',theme:'',...b}));
     canManage=!!options.canManage;emptyText=options.emptyText||'';
